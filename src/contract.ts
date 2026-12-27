@@ -144,7 +144,7 @@ export type Mode = "free" | "today";
 
 export type GameEvent =
   | JarEvent
-  | { readonly kind: "ready"; readonly holds: Kind; readonly next: Kind }
+  | { readonly kind: "ready"; readonly holds: Kind; readonly next: Kind; readonly lesson?: string }
   | { readonly kind: "drop"; readonly of: Kind; readonly x: number }
   /** `chain` is 1 for the first merge after a drop, and goes up with each one that follows from it. `times` is the multiplier on this merge. */
   | { readonly kind: "score"; readonly gain: number; readonly times?: number; readonly total: number; readonly chain: number; readonly x: number; readonly y: number; readonly of: Kind }
