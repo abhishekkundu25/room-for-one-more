@@ -11,6 +11,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   game.start("today");
   let throws = day;
   const useStar = star(game, timing, () => ((throws = Math.imul(throws, 1664525) + 1013904223) >>> 0) / 4294967296);
+  let empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
   let clear = 0, firstStar = 0, floats = 0, air = 0, rescues = 0, gold = 0, wild = 0;
   const trial = player === "planner" ? jar(0) : undefined;
   let seed = Math.imul(day, 2654435761);
@@ -23,7 +24,16 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   function hear(e: GameEvent) {
     if (e.kind === "star" && !firstStar) firstStar = tick / 60;
     if (e.kind === "float" && e.on) floats++;
-    if (e.kind === "float" && !e.on) { air += e.merges; last = tick; }
+    if (e.kind === "float" && !e.on) {
+      if (!e.merges) empty++;
+      air += e.merges;
+      last = lastReturn = tick;
+    }
+    if (e.kind === "word") {
+      if (tick - previousWord < 300) close++;
+      previousWord = tick;
+      words++;
+    }
     if (e.kind === "word" && e.text === "Saved!") rescues++;
     if (e.kind === "word" && e.text === "Clear sky") clear++;
     if (e.kind === "merge" && e.guest === 1) wild++;
@@ -43,6 +53,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
       sinceMerge = (tick - lastMerge) / 60;
       lead = warned / 60;
       highLead = high / 60;
+      if (state.floats || tick - lastReturn < 120) invalid = true;
       if (!j.id[spill] || j.place[spill] !== 3 || j.x[spill] * e.side < .5 || j.y[spill] < JAR.rim) invalid = true;
       let area = 0;
       for (let i = 0; i < j.end; i++) if (j.id[i] && j.place[i]) area += Math.PI * RADIUS[j.kind[i]] ** 2;
@@ -78,7 +89,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   }
   return {
     day, drops: state.drops, score: state.total, seconds: tick / 60, first, lead, invalid, half,
-    tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
+    empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
     sinceMerge, hot: 100 * hot / tick, highLead, unfinished: state.phase !== "over", highest, longest, largest,
   };
 }
@@ -91,18 +102,20 @@ mkdirSync(".builds/02/peak", { recursive: true });
 for (const player of players) {
   if (player === "planner" && !only) continue;
   if (only && !only.split(",").includes(player)) continue;
-  const interval = pace ? Number(pace) : player === "rush" || player === "still" ? 27 : 72;
+  const interval = pace ? Number(pace) : player === "rush" || player === "still" ? 27 : 120;
   const begin = performance.now();
   const rows = Array.from({ length: Number(count) }, (_, i) =>
     play(which === "stiff" ? makeStiffJar : makeJar, player, Number(start) + i, interval, timing));
   writeFileSync(`.builds/02/peak/${which}-${player}-${timing}${firstGame ? "-new" : ""}-${interval}-${start}.json`, JSON.stringify(rows));
-  const mean = (field: "drops" | "score" | "seconds" | "hot" | "lead" | "firstStar" | "floats" | "air" | "rescues" | "wild" | "gold" | "clear") => (rows.reduce((sum, r) => sum + r[field], 0) / rows.length).toFixed(1);
-  const n = (test: (r: typeof rows[number]) => boolean) => rows.filter(test).length;
+  type Row = typeof rows[number];
+  const mean = (field: keyof Row) => (rows.reduce((sum, r) => sum + Number(r[field]), 0) / rows.length).toFixed(1);
+  const n = (test: (r: Row) => boolean) => rows.filter(test).length;
   console.log(which, player, timing, count, mean("drops"), mean("score"), mean("seconds"),
     "early", n(r => r.first > 0 && r.first <= 6), "warned", n(r => r.lead >= 2),
     "hot", mean("hot"), "highLead", n(r => r.highLead >= 2), "lead", mean("lead"), "invalid", n(r => r.invalid), "half", n(r => r.half), "unfinished", n(r => r.unfinished),
     "9", n(r => r.largest >= 9), "10", n(r => r.largest >= 10),
-    "star", mean("firstStar"), "floats", mean("floats"), "air", mean("air"), "rescues", mean("rescues"), "clear", mean("clear"), "wild", mean("wild"), "gold", mean("gold"), "two", n(r => r.tens >= 2), "near", n(r => r.near), "secret", n(r => r.largest > 10),
+    "star", mean("firstStar"), "floats", mean("floats"), "air", mean("air"), "rescues", mean("rescues"), "clear", mean("clear"),
+    "empty", mean("empty"), "words", mean("words"), "wild", mean("wild"), "gold", mean("gold"), "two", n(r => r.tens >= 2), "near", n(r => r.near), "secret", n(r => r.largest > 10),
     "peak", Math.max(...rows.map(r => r.highest)).toFixed(2), "above", Math.max(...rows.map(r => r.longest)),
     ((performance.now() - begin) / 1000).toFixed(1) + "s");
 }
