@@ -1,6 +1,7 @@
-import { JAR, RADIUS, RING, type Jellies, type MakeJuice } from "../contract.ts";
+import { RADIUS, RING, type Jellies, type MakeJuice } from "../contract.ts";
 
-const cap = 600,
+const ceiling = 1.64,
+  cap = 600,
   cells = 32,
   stride = cells + 2;
 export const makeJuice: MakeJuice = (seed) => {
@@ -12,8 +13,9 @@ export const makeJuice: MakeJuice = (seed) => {
     radius = field(),
     life = field(),
     kind = new Int8Array(cap);
-  const heads = new Int16Array(stride * (Math.ceil(cells * JAR.rim) + 2)),
+  const heads = new Int16Array(stride * (Math.ceil(cells * ceiling) + 2)),
     next = new Int16Array(cap);
+  let airborne = false;
   let end = 0,
     old = 0,
     state = seed,
@@ -39,7 +41,7 @@ export const makeJuice: MakeJuice = (seed) => {
       n = 6 + of * 2;
     for (let side = -1; side <= 1; side += 2) {
       const speed = (second ? 0.66 : 1) * (1.1 + random() * 0.5 + r * 2);
-      const curl = (random() - 0.5) * 1.3 + across * 0.22;
+      const curl = side * (0.45 + random() * 0.6) + across * 0.22;
       for (let row = 0; row < rows; row++) {
         const lane = row - (rows - 1) * 0.5,
           reach = 0.76 + 0.24 * random();
@@ -48,9 +50,9 @@ export const makeJuice: MakeJuice = (seed) => {
           const t = k / n,
             mist = k === n - 1 && random() < 0.55;
           const distance = side * (r * (second ? 1.08 : 0.42) + k * 0.009),
-            offset = lane * 0.011 + t * t * curl * 0.033;
+            offset = lane * 0.011 + t * t * curl * 0.065;
           const kick = side * speed * reach * (0.19 + t) * (mist ? 1.28 : 1) + 0.18 * along;
-          const twist = t * (t * curl + lane * 0.29) + (mist ? random() - 0.5 : 0);
+          const twist = t * ((t - 0.4) * curl + lane * 0.43) + (mist ? random() - 0.5 : 0);
           x[i] = cx + dx * distance - dy * offset;
           y[i] = cy + dy * distance + dx * offset;
           vx[i] = dx * kick - dy * twist;
@@ -123,7 +125,7 @@ export const makeJuice: MakeJuice = (seed) => {
   function coat(j: Jellies, k: number, floats: boolean) {
     let l = 0.5,
       r = -0.5,
-      b: number = JAR.rim,
+      b: number = ceiling,
       t = 0;
     for (let p = k * 2 * RING; p < (k + 1) * 2 * RING; p += 2) {
       l = Math.min(l, j.ring[p]);
@@ -134,19 +136,31 @@ export const makeJuice: MakeJuice = (seed) => {
     const left = Math.max(0, Math.floor((l + 0.48) * cells)),
       right = Math.min(cells - 1, Math.floor((r + 0.52) * cells));
     const bottom = Math.max(0, Math.floor((b - 0.02) * cells)),
-      top = Math.min(Math.ceil(JAR.rim * cells) - 1, Math.floor((t + 0.02) * cells));
+      top = Math.min(Math.ceil(ceiling * cells) - 1, Math.floor((t + 0.02) * cells));
     for (let row = bottom; row <= top; row++)
       for (let col = left; col <= right; col++)
         for (let i = heads[(row + 1) * stride + col + 1]; i >= 0; i = next[i]) wet(j, k, i, floats);
   }
 
   function flow(j: Jellies, floats: boolean) {
+    if (airborne !== floats) {
+      airborne = floats;
+      for (let i = 0; i < end; i++) {
+        if (floats) {
+          // A continuous wave lifts the pool in scallops, so neighbouring drops leave together.
+          const u = x[i] * 5.5,
+            wave = 1 - 4 * (u - Math.round(u)) ** 2;
+          vy[i] += (0.33 + 0.95 * wave) * (1 - Math.min(1, y[i] / ceiling));
+          vx[i] += 0.24 * (Math.round(u) - u);
+        } else vy[i] -= 1.15;
+      }
+    }
     heads.fill(-1);
     for (let i = 0; i < end; i++) {
-      vx[i] *= floats ? 0.95 : 0.99;
-      vy[i] = floats ? vy[i] * 0.95 : vy[i] * 0.99 - 0.057;
+      vx[i] *= floats ? 0.966 : 0.99;
+      vy[i] = floats ? vy[i] * 0.966 : vy[i] * 0.99 - 0.057;
       x[i] = Math.max(-0.499, Math.min(0.499, x[i] + vx[i] / 60));
-      y[i] = Math.max(0.001, Math.min(JAR.rim - 0.001, y[i] + vy[i] / 60));
+      y[i] = Math.max(0.001, Math.min(ceiling - 0.001, y[i] + vy[i] / 60));
       const cell = (1 + Math.floor(y[i] * cells)) * stride + 1 + Math.floor((x[i] + 0.5) * cells);
       for (let row = cell - stride; row <= cell + stride; row += stride)
         for (let c = row - 1; c <= row + 1; c++) for (let k = heads[c]; k >= 0; k = next[k]) join(i, k);
@@ -163,11 +177,14 @@ export const makeJuice: MakeJuice = (seed) => {
       }
       if (y[i] < r) {
         y[i] = r;
-        vy[i] *= -0.08;
+        if (vy[i] < -1.1) {
+          vx[i] += vy[i] * (random() - 0.5) * 0.86;
+          vy[i] *= -0.32;
+        } else vy[i] *= -0.08;
         vx[i] *= 0.85;
       }
-      if (y[i] > JAR.rim - r) {
-        y[i] = JAR.rim - r;
+      if (y[i] > ceiling - r) {
+        y[i] = ceiling - r;
         vy[i] *= -0.22;
       }
       if (floats) continue;
@@ -199,6 +216,7 @@ export const makeJuice: MakeJuice = (seed) => {
     clear() {
       end = old = ticks = 0;
       state = seed;
+      airborne = false;
     },
     hear(event, j) {
       if (event.kind === "melt") {
