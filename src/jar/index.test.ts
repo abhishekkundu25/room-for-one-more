@@ -245,3 +245,91 @@ it("threads a narrow gap, then widens on the other side", () => {
   expect(wide).toBeGreaterThan(1.2);
   expect(j.y[i]).toBeLessThan(0.08);
 });
+
+it("rescues a jelly over the lip, holds it above the rim, then brings it back safely", () => {
+  const jar = makeJar(7),
+    s = jar.jellies;
+  jar.load({ version: 1, jellies: [circle(2, 0.499, JAR.rim + 0.1)] });
+  const events: JarEvent[] = [];
+  const hear = (e: JarEvent) => events.push({ ...e });
+  jar.float!(true);
+  jar.step(0.8, hear);
+  expect(jar.grab!(s.x[0], s.y[0])).toBe(0);
+  jar.drag!(1, 2);
+  jar.step(0.7, hear);
+  expect(s.y[0]).toBeGreaterThan(JAR.rim);
+  expect(bounds(jar)[1]).toBeLessThanOrEqual(0.500001);
+  expect(bounds(jar)[3]).toBeLessThanOrEqual(1.600001);
+  jar.float!(false);
+  jar.step(2, hear);
+  expect(events.some((e) => e.kind === "out")).toBe(false);
+  expect(s.y[0]).toBeLessThan(0.12);
+  expect(s.bands![0].slot).toBe(-1);
+  expect(jar.grab!(s.x[0], s.y[0])).toBe(-1);
+});
+
+it("previews each grip without taking it, saves both bands, and releases them on a merge", () => {
+  const jar = makeJar(10),
+    s = jar.jellies;
+  jar.load({ version: 1, jellies: [circle(2, -0.3, 0.25), circle(2, 0.3, 0.25)] });
+  jar.float!(true);
+  jar.step(0.8, quiet);
+  expect(s.end).toBe(2);
+  for (const i of [0, 1] as const) {
+    expect(jar.target!(s.x[i], s.y[i], i)).toBe(i);
+    expect(s.bands![i].slot).toBe(-1);
+    expect(jar.grab!(s.x[i], s.y[i], i)).toBe(i);
+    expect(jar.target!(s.x[i], s.y[i], i === 0 ? 1 : 0)).toBe(-1);
+    jar.drag!(0, 0.9, i);
+  }
+  const copy = makeJar(10);
+  copy.load(JSON.parse(JSON.stringify(jar.save())));
+  for (let k = 0; k < 60; k++) copy.step(1 / 60, quiet);
+  jar.step(1, quiet);
+  expect(copy.jellies.ring).toEqual(s.ring);
+  expect(s.bands!.map((b) => b.slot)).toEqual([-1, -1]);
+  expect(s.end).toBe(1);
+  expect(s.kind[0]).toBe(3);
+});
+
+it("carries a flick between frames and hits its mate across the jar", () => {
+  const jar = makeJar(12),
+    s = jar.jellies;
+  jar.load({ version: 1, jellies: [circle(1, -0.34, 0.4), circle(1, 0.34, 0.4)] });
+  jar.float!(true);
+  jar.grab!(s.x[0], s.y[0]);
+  jar.drag!(s.x[1], s.y[1] + 0.04);
+  jar.letGo!();
+  expect(s.vx[0]).toBeGreaterThan(3);
+  jar.step(0.6, quiet);
+  expect(s.end).toBe(1);
+  expect(s.kind[0]).toBe(2);
+});
+
+it("remembers wild and gold in the hand and pile and clears the guest on expiry or merge", () => {
+  for (const special of [1, 2] as const)
+    for (const ofKind of [3, 10]) {
+      const jar = makeJar(6),
+        s = jar.jellies;
+      jar.hold(ofKind, 0);
+      jar.drop();
+      jar.step(2, quiet);
+      const slot = jar.hold(special === 1 ? 0 : ofKind, 0, special);
+      jar.load(JSON.parse(JSON.stringify(jar.save())));
+      expect(s.guest![slot]).toBe(special);
+      jar.drop();
+      jar.step(0.1, quiet);
+      jar.load(JSON.parse(JSON.stringify(jar.save())));
+      expect(s.guest![slot]).toBe(special);
+      if (special === 2 && ofKind === 10) jar.tame!(slot);
+      const merges: JarEvent[] = [];
+      jar.step(2, (e) => {
+        if (e.kind === "merge") merges.push({ ...e });
+      });
+      if (ofKind === 10 && special === 1) expect(merges).toHaveLength(0);
+      else {
+        expect(merges).toEqual([expect.objectContaining({ of: ofKind, guest: ofKind === 10 ? 0 : special })]);
+        expect(s.guest!.some(Boolean)).toBe(false);
+      }
+    }
+});

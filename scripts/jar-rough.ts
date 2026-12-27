@@ -2,6 +2,10 @@ import { JAR, MOST, RADIUS, RING, type JarEvent } from "../src/contract.ts";
 import { makeJar } from "../src/jar/index.ts";
 
 const frames = [1 / 144, 1 / 120, 1 / 90, 1 / 60, 1 / 30, 1 / 20];
+const peakMode = process.argv.includes("--float");
+let floats = 0,
+  swept = 0,
+  protectedUntil = -1;
 const first = Number(process.argv[2] ?? 0),
   games = Number(process.argv[3] ?? 100);
 const modes = [17, 123456789, 0xf00d];
@@ -36,6 +40,7 @@ function hear(e: JarEvent) {
       }
   } else if (e.kind === "out") {
     spills++;
+    if (clock <= protectedUntil) fail("out in safety period", e.slot);
     if (!firstSpill) firstSpill = drops;
     if (lowId[e.slot] === s.id[e.slot] && clock - lowAt[e.slot] < 1) {
       flags++;
@@ -118,16 +123,49 @@ function check() {
 for (let g = 0; g < games; g++) {
   jar.clear();
   firstSpill = 0;
+  protectedUntil = -1;
   prevId.fill(0);
   lowId.fill(0);
   const fixed = g % 3 === 0 ? 0 : g % 3 === 1 ? random() - 0.5 : null;
   for (let n = 0; n < 150; n++) {
     const k = Math.floor(random() * 5),
       at = fixed ?? random() - 0.5;
-    if (jar.hold(k, at) < 0) fail("full", MOST - 1);
+    if (jar.hold(k, at, peakMode && n % 17 === 4 ? (n % 2 ? 1 : 2) : 0) < 0) fail("full", MOST - 1);
     jar.drop();
     drops++;
+    const when = peakMode && random() < 0.035 ? random() * 0.45 : Infinity;
     for (let t = 0; t < 0.45;) {
+      if (t >= when && t < when + 0.05 && clock > protectedUntil) {
+        floats++;
+        jar.float!(true);
+        protectedUntil = Infinity;
+        const duration = 6 + random() * 3;
+        for (let time = 0, next = 0; time < duration;) {
+          if (time >= next) {
+            for (const finger of [0, 1] as const) {
+              jar.letGo!(finger);
+              const i = Math.floor(random() * s.end);
+              if (s.id[i] && jar.grab!(s.x[i], s.y[i], finger) >= 0) {
+                swept++;
+                jar.drag!(random() * 1.2 - 0.6, random() * 1.8 - 0.1, finger);
+              }
+            }
+            next += random() * 0.5;
+          }
+          const dt = frames[Math.floor(random() * frames.length)];
+          time += dt;
+          // Two opposite throws can pass cleanly around one another in a 20 Hz frame.
+          // Check each internal step for crossings.
+          for (let left = dt; left > 1e-9; left -= 1 / 120) {
+            const h = Math.min(left, 1 / 120);
+            clock += h;
+            jar.step(h, hear);
+            check();
+          }
+        }
+        jar.float!(false);
+        protectedUntil = clock + 2 - 1e-8;
+      }
       const dt = frames[Math.floor(random() * frames.length)];
       clock += dt;
       jar.step(dt, hear);
@@ -145,5 +183,18 @@ for (let g = 0; g < games; g++) {
   if (jar.unrest > 0) fail("trembling", 0);
   longest = Math.max(wait * 0.05, longest);
 }
-console.log({ first, games, drops, snapshots, spills, flags, initial, peak, longest, maxRadius: Math.sqrt(maxRadius) });
+console.log({
+  first,
+  games,
+  floats,
+  swept,
+  drops,
+  snapshots,
+  spills,
+  flags,
+  initial,
+  peak,
+  longest,
+  maxRadius: Math.sqrt(maxRadius),
+});
 if (flags) process.exitCode = 1;

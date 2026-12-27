@@ -107,7 +107,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     if (band && mate[i] < 0) {
       const dx = band.x - x[i],
         dy = band.y - y[i];
-      const gain = Math.min(31, 4.8 / Math.sqrt(dx * dx + dy * dy));
+      // A band stretches instead of driving through a packed corner.
+      const gain = Math.min(31, (4.8 - 4.3 * press[i] ** 4) / Math.sqrt(dx * dx + dy * dy));
       vx[i] += (dx * gain - vx[i]) * 0.34;
       vy[i] += (dy * gain - vy[i]) * 0.34;
     } else {
@@ -392,10 +393,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     const r = radius[i],
       s = j < 0 ? 0 : radius[j];
     let w = j < 0 ? 1 : (s * s) / (r * r + s * s);
-    if (floating && j >= 0 && !joined && Boolean(flight[i]) !== Boolean(flight[j])) {
+    if (floating && j >= 0 && mate[i] < 0 && mate[j] < 0 && Boolean(flight[i]) !== Boolean(flight[j])) {
       // A fast throw parts its neighbours. As it slows it has their weight again.
       const moving = flight[i] ? i : j;
-      const force = Math.min(1, (vx[moving] ** 2 + vy[moving] ** 2) * 0.5);
+      const force = Math.min(1, (vx[moving] ** 2 + vy[moving] ** 2) * 0.5) * Math.max(0, 1 - press[moving] ** 4);
       friction[k] *= 1 - 0.92 * force;
       w += ((moving === i ? 0.075 : 0.925) - w) * force;
     }
@@ -410,6 +411,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
 
     normal[k] = tangent[k] = 0;
     bias[k] = clamp(dent * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
+    if (floating && joined) {
+      softness[k] = 0.1;
+      bias[k] = clamp(depth * HZ * 0.32, 2.8);
+    }
     if (floating && j < 0 && speed > 0.48) {
       softness[k] = 0.16;
       bias[k] = Math.max(bias[k], speed * 0.48);
@@ -472,7 +477,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
       const match =
         guest[i] === 1 ? kind[j] < RADIUS.length - 1 : guest[j] === 1 ? kind[i] < RADIUS.length - 1 : kind[i] === kind[j];
-      if (!match && floating && (flight[i] || flight[j]) && depth > -0.4 * sum && mate[i] < 0 && mate[j] < 0) {
+      if (
+        !match &&
+        floating &&
+        Boolean(flight[i]) !== Boolean(flight[j]) &&
+        depth > -0.4 * sum &&
+        mate[i] < 0 &&
+        mate[j] < 0
+      ) {
         // Part the water ahead of a throw. The neighbour takes the shorter route around it.
         const m = flight[i] ? i : j,
           k = m === i ? j : i;
@@ -483,7 +495,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           const along = ux * (x[k] - x[m]) + uy * (y[k] - y[m]);
           if (along > 0) {
             const side = ux * (y[k] - y[m]) - uy * (x[k] - x[m]);
-            const push = (side < 0 ? -1 : 1) * Math.max(0, 1 - Math.abs(side) / sum) * speed * 0.16;
+            const push = (side < 0 ? -1 : 1) * Math.max(0, 1 - Math.abs(side) / sum) * speed * 0.21;
             vx[k] -= uy * push;
             vy[k] += ux * push;
           }
@@ -498,7 +510,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           vx[j] -= nx * tug;
           vy[j] -= ny * tug;
         }
-        if (parting || depth < (guided ? -0.22 * small : -0.001)) touch[p] = 0;
+        if (parting || (floating && d > 1.18 * sum) || depth < (guided ? -0.22 * small : -0.001)) touch[p] = 0;
         else if (++touch[p] >= (guided ? 2 : floating ? 5 : 0.1 * HZ)) {
           mate[i] = j;
           mate[j] = i;
@@ -514,7 +526,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
   }
   function solve() {
-    for (let pass = 0; pass < (give === 1 ? 5 : 14); pass++)
+    for (let pass = 0; pass < (give === 1 ? (floating ? 9 : 5) : 14); pass++)
       for (let k = 0; k < count; k++) {
         const i = left[k],
           j = right[k],
@@ -1011,8 +1023,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           d = Math.sqrt(dx * dx + dy * dy);
         if (d > 0.035 && dx * vx[i] + dy * vy[i] < d * 0.35) {
           const gain = Math.min(21, 4 / d);
+          // A flick on the first beat rides the rising water with its target.
           vx[i] = dx * gain;
-          vy[i] = dy * gain;
+          vy[i] = dy * gain + (opening ? 0.6 * Math.max(0, vy[i]) : 0);
         }
         flight[i] = Math.abs(vx[i]) + Math.abs(vy[i]) > 0.18 ? 72 : 0;
       }
