@@ -5,14 +5,14 @@ The owner, after phase 1: "a visual polish run too and bouncy squeezy fun factor
 **What stays:** the quiet dark room, one action in play, the rules, no jelly shot out of the jar, everything comes to rest, same calls give the same jar, all limits of the design. A fresh playtest comes after this phase.
 
 ## 07 Squeeze and bounce (`src/jar/`)
-- [ ] Softer. In a full jar (.one-more-work/looks/r7-desk-55.png) most still look like balls that touch. They should press into each other over broad faces and fill the gaps between them, most of all low in the pile. Measure the share of empty space inside a resting pile before and after.
-- [ ] Landing: a clear splat (a small one dropped from the hand goes to about 0.6 to 0.7 of its height for a moment), a small bounce that lifts it, then four or five swings that one can see, over 0.6 to 1.0 s. A large one is slower and heavier.
-- [ ] The blow goes on through the pile: neighbours shiver one after the other, weaker with distance, like a wave.
-- [ ] In the hand it is alive: it hangs behind a quick hand, leans and stretches, wobbles when the hand stops, and draws itself together for a blink before it falls. In the air it is a little longer than wide. The place where it lands stays exactly under the hand.
-- [ ] Squeezing through a gap: long and thin, then plop, round again with a swing.
-- [ ] Birth: the new one swells a little past its size, swings, and its push runs through the neighbours.
-- [ ] `poke(x, y, strength)`, an optional addition to the contract: a finger that presses into the jelly at a place, which gives way and springs back. Strength 0 lets go. The page uses it only after the end, so it changes no game.
-- [ ] Phase 1 tests stay green, the rough test runs again. Then 02 measures the balance again.
+- [x] Softer. In a full jar (.one-more-work/looks/r7-desk-55.png) most still look like balls that touch. They should press into each other over broad faces and fill the gaps between them, most of all low in the pile. Measure the share of empty space inside a resting pile before and after.
+- [x] Landing: a clear splat (a small one dropped from the hand goes to about 0.6 to 0.7 of its height for a moment), a small bounce that lifts it, then four or five swings that one can see, over 0.6 to 1.0 s. A large one is slower and heavier.
+- [x] The blow goes on through the pile: neighbours shiver one after the other, weaker with distance, like a wave.
+- [x] In the hand it is alive: it hangs behind a quick hand, leans and stretches, wobbles when the hand stops, and draws itself together for a blink before it falls. In the air it is a little longer than wide. The place where it lands stays exactly under the hand.
+- [x] Squeezing through a gap: long and thin, then plop, round again with a swing.
+- [x] Birth: the new one swells a little past its size, swings, and its push runs through the neighbours.
+- [x] `poke(x, y, strength)`, an optional addition to the contract: a finger that presses into the jelly at a place, which gives way and springs back. Strength 0 lets go. The page uses it only after the end, so it changes no game.
+- [x] Phase 1 tests stay green, the rough test runs again. Then 02 measures the balance again.
 
 ## 08 Polish (`src/picture/`)
 Look at a full jar with 20 or more and take away what repeats or looks stuck on:
