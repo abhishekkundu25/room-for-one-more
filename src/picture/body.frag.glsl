@@ -141,6 +141,8 @@ void main() {
   c+=mix(sqrt(syrup),syrup,.42)*(.32*band*(.61+.41*light)+.46*skim);
   c+=edge*(vec3(.39,.35,.37)+.66*syrup)*(.25+.72*abs(n.y));
   c+=reflection*thin*.32;
+  vec3 starlight=mix(vec3(.65,.5,1.),vec3(.39,.89,1.),.5+.5*n.x);
+  c+=air*(starlight*(.35*edge+.27*skim+.12*band)+.12*through*sqrt(syrup)+.17*spec);
   c*=1.-.73*(1.-fuse)*smoothstep(.32,.8,wet.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck*(1.-fuse));
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
@@ -151,5 +153,6 @@ void main() {
   vec2 upright=mat2(co,s,-s,co)*local.xy;
   c=mix(eye(c,mix(q,upright,.58*(1.-motion.z)),n),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
+  if(join.w==0.) aa*=1.-smoothstep(0.,.64,air);
   outColor=vec4(c,aa);
 }

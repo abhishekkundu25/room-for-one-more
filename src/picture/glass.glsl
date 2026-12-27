@@ -49,6 +49,11 @@ vec3 room(vec2 p, vec4 glow) {
   table+=(.022+.14*table)*stone;
   vec3 c=mix(table,wall,smoothstep(.07,.145,p.y));
   c+=honey*.037*line(p.y-.107,.007)*gleam(x*.94);
+  if(air>0.){
+    vec3 openSky=night(p)+.17*glow.rgb;
+    openSky+=table*.24*gleam(y*4.);
+    c=mix(c,openSky,smoothstep(0.,1.,air));
+  }
   return c+.009*(grain(gl_FragCoord.xy)-.5);
 }
 #endif
@@ -60,6 +65,7 @@ void main(){
   float bow=sqrt(max(0.,1.-sq(x/.534)));
   vec4 glow=texture(lightMap,lightUV(p));
   vec3 warm=mix(honey,sky,smoothstep(-.44,.27,p.x));
+  warm=mix(warm,mix(vec3(.72,.51,1.),vec3(.38,.85,1.),smoothstep(-.5,.5,p.x)),air);
   float low=-.043-.035*bow;
   float foot=low+.025;
   float turn=max(0.,.003-p.y);
@@ -111,7 +117,7 @@ void main(){
   float shade=0.;
   float vessel=band*shell;
   c+=vessel*(.018*sky+glow.rgb*.27);
-  c+=vessel*honey*.11*spot((p-vec2(-.05,.3))*vec2(2.9,2.7));
+  c+=vessel*mix(honey,warm,air)*.11*spot((p-vec2(-.05,.3))*vec2(2.9,2.7));
   c+=vessel*(.092*warm+.28*glow.rgb)*gleam((wall+.024)/.052);
   c*=1.-.63*gleam((wall+.011)/.008)*band;
   light+=(.54*warm+.46*glow.rgb)*line(wall+.019,.003)*band;

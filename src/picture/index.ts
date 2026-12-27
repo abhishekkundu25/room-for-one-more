@@ -8,7 +8,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
   const bodies = new Bodies()
   const stage = makeStage(canvas, bodies)
-  const { aim, time, lean, eclipse } = stage.uniforms
+  const { aim, time, lean, eclipse, air } = stage.uniforms
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let speed = 0,
     density = 1,
@@ -48,9 +48,14 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         if (late >= 9 && density > 1) resize(frame.width, frame.height, Math.max(1, density * 0.75))
         late = samples = 0
       }
+      const floating = (game.state.floats ?? 0) > 0
+      const start = !game.state.drops && game.state.phase === 'ready'
+      air.value = start ? 0 : Math.min(1, Math.max(0, air.value + dt * (floating ? 1.8 : -1.45)))
+      stage.uniforms.still.value = still.matches
       frame.follow(j, dt, still.matches)
       bodies.update(j, faces, dt)
       landing(j, bodies.hand, aim.value)
+      if (floating) aim.value.set(0, 0, 0)
       if (still.matches) {
         lean.value.set(0, 0)
         speed = 0
@@ -62,7 +67,6 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         speed = (speed - 410 * step * lean.value.y) * Math.exp(-step * 15)
         lean.value.y += speed * step
       }
-      const start = !game.state.drops && game.state.phase === 'ready'
       if (start) eclipse.value.z = 0
       if (start || still.matches) stage.beads.clear()
       stage.paint(frame, juice)

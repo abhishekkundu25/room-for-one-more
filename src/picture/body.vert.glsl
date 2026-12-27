@@ -22,6 +22,7 @@ vec2 point(int i) {
 void main() {
   vec4 info = readBody(0);
   origin=info.xyz;
+
 #ifndef LIGHT
   body=info.xyz;
   dye=readBody(1);
@@ -51,6 +52,10 @@ void main() {
   tint*=1.+.18*wave.w+.08*wave.z;
   shift=clamp(wave.yx,vec2(-.65),vec2(.65))*vec2(-.52,.34);
   vec2 p=origin.xy+ray*r*3.;
+  if(readBody(6).w==0.){
+    tint*=1.-smoothstep(0.,.64,air);
+    p.y+=(still?0.:.21*air);
+  }
   if(readBody(6).w==3.) p.y-=.052*(1.-smoothstep(.28,1.,origin.y));
   gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
   uv=r*3.*vec2(cos(position.x*.261799388),sin(position.x*.261799388));
@@ -78,6 +83,7 @@ void main() {
     world+=axis*neck*r*body.z*.31*(1.-smoothstep(.55,.96,join.z));
     normal.xy-=axis*dot(normal.xy,axis)*neck;
   }
+  if(join.w==0.){ world.y+=(still?0.:.21*air); body.y+=(still?0.:.21*air); }
   if(join.w==3.) world.y-=.052*(1.-smoothstep(.28,1.,body.y));
   gl_Position=project(world,local.z*body.z);
 #endif

@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferGeometry, Camera, GLSL3, Mesh,
+  AdditiveBlending, BufferGeometry, Camera, DataTexture, GLSL3, LinearFilter, Mesh, RedFormat, RepeatWrapping,
   PlaneGeometry, RawShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { JAR, type Juice } from '../contract'
@@ -11,6 +11,7 @@ import bodyVertex from './body.vert.glsl?raw'
 import bodyFragment from './body.frag.glsl?raw'
 import { makeFilm, current, mass, filmVertex } from './juice'
 import filmFragment from './juice.frag.glsl?raw'
+import night from './night.glsl?raw'
 import glass from './glass.glsl?raw'
 
 const shared = `
@@ -19,7 +20,8 @@ precision highp int;
 precision highp sampler2D;
 uniform vec4 frame;
 uniform vec2 lean;
-uniform float time, pixel, rimY;
+uniform float time, pixel, rimY, air;
+uniform bool still;
 uniform vec3 aim, eclipse;
 uniform sampler2D lightMap, neighbours;
 vec2 lightUV(vec2 p){return (p-vec2(0.,.75))*.5+.5;}
@@ -46,7 +48,18 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
   const plane = new PlaneGeometry(2, 2)
   const film = makeFilm(plane, gpu.extensions.has('EXT_color_buffer_float') || gpu.extensions.has('EXT_color_buffer_half_float'))
+  const noise = new Uint8Array(256 * 256)
+  let seed = 13
+  for (let i = 0; i < noise.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    noise[i] = seed >>> 24
+  }
+  const mist = new DataTexture(noise, 256, 256, RedFormat)
+  mist.magFilter = mist.minFilter = LinearFilter
+  mist.wrapS = mist.wrapT = RepeatWrapping
+  mist.needsUpdate = true
   const uniforms = {
+    mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},
@@ -84,7 +97,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const beads = makeBeads(plane)
   const wet = mesh(beads.geometry, flight, water)
   wet.material.transparent = wet.material.premultipliedAlpha = true
-  const back = mesh(plane, screen, glass)
+  const back = mesh(plane, screen, night + glass)
   const front = mesh(plane, screen, '#define FRONT\n' + glass)
   front.material.transparent = front.material.premultipliedAlpha = true
   const jelly = mesh(dome(), bodyVertex, INSIDE + bodyFragment)
@@ -97,7 +110,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
     paint(f: Frame, juice?: Juice) {
-      uniforms.gaze.value = bodies.spilled ? .38 : .22
+      uniforms.gaze.value = bodies.spilled ? .38 : .22 + .09 * uniforms.air.value
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
@@ -122,7 +135,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     },
     dispose() {
       for (const obj of [back, jelly, front, halos, wet, drops, liquid]) obj.material.dispose()
-      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry]) buffer.dispose()
+      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry, mist]) buffer.dispose()
       gpu.dispose()
     },
   }
