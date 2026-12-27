@@ -41,7 +41,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   const jar = makeJar(0);
   const saved = read(keep);
   const made: number[] = saved?.made ?? Array(KINDS).fill(0);
-  const goals = feats(saved?.feats);
+  const goals = feats(saved);
   const state: { -readonly [K in keyof State]-?: State[K] } = {
     mode: saved?.mode ?? "free", phase: "ready", holds: 0, next: 0, total: 0, best: saved?.best ?? 0,
     drops: 0, danger: 0, made, juice: 0, hasStar: false, floats: 0, pace: 1, get feat() { return goals.current; },
@@ -50,7 +50,17 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
   let out = -1, falling = 0, quiet = 0, level = 0, settle = 0;
   const queue = (e: GameEvent) => events.push(e);
-  let uses = 0, merges = 0, safe = 0, lastGain = 0, ground = 0;
+  let uses = 0, merges = 0, safe = 0, airGain = 0, ground = 0, grace = 0;
+  let lessons = saved?.lessons ?? 0;
+  let praise: Extract<GameEvent, { kind: "word" }> | undefined;
+  let pause = 0;
+  // A keyboard throw can grab and release between two steps.
+  const grab = jar.grab?.bind(jar);
+  if (grab) jar.grab = (x, y, finger) => {
+    const slot = grab(x, y, finger);
+    if (slot >= 0 && grace) { grace = 0; save(); }
+    return slot;
+  };
   let visit = 0, hand: Guest = 0, gold = 0;
   let edge = -1, slow = 0, silence = 0;
   let held = -1, dropped = -1, aim = 0, direct = false;
@@ -61,13 +71,13 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const { mode, best, total, drops, holds, next } = state;
     const run = out < 0 ? {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
-      star: { juice: state.juice, floats: state.floats, uses, merges, safe, gain: lastGain, ground },
+      star: { juice: state.juice, floats: state.floats, uses, merges, safe, airGain, grace, ground },
       guests: { visit, hand, gold },
       shot: { dropped, aim, direct },
       slow: Math.max(0, slow), pace: state.pace,
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
-    const record: Save = { version: 2, mode, best, made, feats: goals.bits, run };
+    const record: Save = { version: 2, mode, best, made, feats: goals.bits, records: goals.records, lessons, run };
     try {
       keep.set("game", JSON.stringify(record));
     } catch {
@@ -92,7 +102,12 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   function ready() {
     state.phase = "ready";
     held = jar.hold(state.holds, x, hand);
-    events.push({ kind: "ready", holds: state.holds, next: state.next });
+    let lesson: string | undefined;
+    if (hand && !(lessons & hand)) {
+      lessons |= hand;
+      lesson = hand === 2 ? "Gold: melt it soon for x10" : "This one melts with anything";
+    }
+    events.push({ kind: "ready", holds: state.holds, next: state.next, lesson });
   }
 
   function start(mode: Mode) {
@@ -104,7 +119,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     out = edge = dropped = -1;
     direct = false;
     state.pace = 1;
-    hand = gold = slow = silence = lastGain = 0;
+    hand = gold = slow = silence = airGain = grace = 0;
+    praise = undefined;
     visit = made.some(n => n > 0) ? 15 + (Math.floor(seed) % 6) : 0;
     uses = merges = safe = ground = state.floats = state.juice = 0;
     state.hasStar = false;
@@ -124,7 +140,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (slow) state.pace = run.pace ?? .3;
     if (run.guests) ({ visit, hand, gold } = run.guests);
     if (run.star) {
-      lastGain = run.star.gain ?? 0;
+      airGain = run.star.airGain ?? 0;
+      grace = run.star.grace ?? 0;
       ground = run.star.ground ?? (run.star.uses ? 0 : run.total);
       ({ uses, merges, safe } = run.star);
       state.juice = run.star.juice;
@@ -159,6 +176,14 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     silence = 7;
   }
 
+  function finishWord(tell: (event: GameEvent) => void) {
+    if (praise && !silence) {
+      tell(praise);
+      silence = 7;
+    }
+    praise = undefined;
+  }
+
   function listen(event: JarEvent) {
     heard(event);
     if (event.kind === "out" && out < 0) {
@@ -177,15 +202,16 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
     const base = Math.round(10 * 1.6 ** of);
-    let gain = base * (direct ? 3 : 1) + 10 * chain;
+    const goldBonus = event.guest === 2 ? 10 : 1;
+    const multiplier = (state.hasStar ? STAR_BONUS : 1) * goldBonus;
+    const times = state.floats ? ++merges * goldBonus : (direct ? 3 : 1) * multiplier;
+    let gain = base * times;
+    if (!state.floats) gain += 10 * chain * multiplier;
     chain++;
-    if (state.hasStar) gain *= STAR_BONUS;
     if (state.floats) {
-      merges++;
-      gain = Math.max(lastGain + 10, 50 + 10 * of);
       goals.reach("air", merges, heard);
     } else if (!state.hasStar && out < 0) {
-      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / (120 + uses * 45));
+      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / Math.max(60, 120 - uses * 10));
       heard({ kind: "juice", level: state.juice });
       if (state.juice === 1) {
         state.hasStar = true;
@@ -193,25 +219,25 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
         goals.reach("star", 1, heard);
       }
     }
-    if (event.guest === 2) gain *= 10;
     if (event.guest) goals.reach(event.guest === 2 ? "gold" : "wild", 1, heard);
     if (state.floats) {
       // Gold multiplies the merge, never the points earned before this float.
       if (!pairs(jar)) gain += Math.min(12000, 500 + Math.floor(ground / 2));
-      lastGain = gain;
+      airGain += gain;
     } else {
       ground += gain;
       goals.reach("chain", chain, heard);
       if (of >= 7 || chain === 4) slowDown();
     }
-    if (!silence && !state.floats) {
-      if (event.guest === 2) word("Gold ×10", x, y, 2);
-      else if (event.guest === 1 && of >= 5 && slot >= 0) word("Wild +1", x, y, 1);
-      else if (of >= 7 && of < 10) word(of === 9 ? "Giant!" : "Huge!", x, y, 3);
-      else if (chain >= 4) word(chain + " in a row!", x, y, 2);
+    if (!state.floats && slot >= 0) {
+      const text = chain >= 4 ? chain + " in a row!"
+        : of >= 7 ? (of === 9 ? "Giant!" : "Huge!")
+        : event.guest === 2 ? "Gold ×10" : event.guest === 1 && of >= 5 ? "Wild +1" : "";
+      if (text) praise = { kind: "word", text, x, y, size: of >= 7 ? 3 : 2 };
+      pause = .7;
     }
     state.total += gain;
-    heard({ kind: "score", gain, total: state.total, chain, x, y, of });
+    heard({ kind: "score", gain, base, times, total: state.total, chain, x, y, of });
     if (slot >= 0) {
       goals.reach("kind", of + 1, heard);
       largest = Math.max(largest, of + 1);
@@ -236,7 +262,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     state.hasStar = false;
     state.juice = state.danger = merges = chain = 0;
     state.pace = 1;
-    slow = lastGain = safe = 0;
+    slow = airGain = safe = 0;
+    grace = 2.5;
+    if (edge < 0) finishWord(queue);
+    else praise = undefined;
     direct = false;
     dropped = -1;
     if (edge >= 0) {
@@ -270,21 +299,30 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     jar.step(elapsed, listen);
     let changed = before !== state.total;
     const remaining = Math.ceil(state.floats);
+    const readingBefore = Math.ceil(grace);
     const clear = state.floats > 0 && !pairs(jar);
-    if (clear) state.floats = Math.min(state.floats, .65);
+    if (clear) {
+      grace = 0;
+      state.floats = Math.min(state.floats, .65);
+    }
+    const reading = Math.min(grace, dt);
+    grace -= reading;
     safe = Math.max(0, safe - elapsed);
-    if (state.floats && (state.floats -= dt) <= 1e-9) {
+    if (state.floats && (state.floats -= dt - reading) <= 1e-9) {
       state.floats = 0;
       jar.letGo?.();
       jar.float?.(false);
       safe = 2;
       settle = 2;
-      heard({ kind: "float", on: false, seconds: 0, merges });
+      heard({ kind: "float", on: false, seconds: 0, merges, gain: airGain });
       if (clear) word("Clear sky", 0, .75, 3);
       else if (merges) word(merges === 1 ? "One merge!" : merges + " merges!", 0, .75, 3);
       ground = chain = 0;
     }
-    if (Math.ceil(state.floats) !== remaining) changed = true;
+    if (Math.ceil(state.floats) !== remaining || Math.ceil(grace) !== readingBefore) changed = true;
+    if (praise && (pause -= elapsed) <= 0 && !jar.jellies.mate.some((mate, i) => mate >= 0 && jar.jellies.id[i])) {
+      finishWord(heard);
+    }
     const lip = state.floats || safe || out >= 0 ? -1 : onRim(jar);
     const tipping = lip >= 0 && overhang(jar, lip) >= .5 ? lip : -1;
     if (tipping >= 0 && tipping !== edge) slowDown(.1);
@@ -341,6 +379,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     },
     drop() {
       if (state.floats || state.phase !== "ready") return;
+      finishWord(queue);
       state.phase = "falling";
       state.drops++;
       goals.reach("drops", state.drops, queue);

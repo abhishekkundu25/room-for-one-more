@@ -11,7 +11,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   game.start("today");
   let throws = day;
   const useStar = star(game, timing, () => ((throws = Math.imul(throws, 1664525) + 1013904223) >>> 0) / 4294967296);
-  let at70 = 0, airPoints = 0, empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
+  let inFlight = 0, at70 = 0, airPoints = 0, empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
   let clear = 0, firstStar = 0, floats = 0, air = 0, rescues = 0, gold = 0, wild = 0;
   const trial = player === "planner" ? jar(0) : undefined;
   let seed = Math.imul(day, 2654435761);
@@ -24,11 +24,14 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   function hear(e: GameEvent) {
     if (e.kind === "score") {
       if (state.drops <= 70) at70 = e.total;
-      if (state.floats) airPoints += e.gain;
+      if (state.floats) inFlight += e.gain;
     }
     if (e.kind === "star" && !firstStar) firstStar = tick / 60;
     if (e.kind === "float" && e.on) floats++;
     if (e.kind === "float" && !e.on) {
+      if (e.gain !== inFlight) throw Error("Float total differs from its merges");
+      airPoints += inFlight;
+      inFlight = 0;
       if (!e.merges) empty++;
       air += e.merges;
       last = lastReturn = tick;

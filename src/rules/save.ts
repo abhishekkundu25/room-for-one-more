@@ -6,6 +6,8 @@ export interface Save {
   best: number;
   made: number[];
   feats?: number;
+  lessons?: number;
+  records?: { chain: number; air: number; next: "chain" | "air" };
   run: {
     holds: number; next: number; drops: number; total: number;
     seed: number; x: number; wait: number; chain: number; largest: number;
@@ -13,7 +15,7 @@ export interface Save {
     shot?: { dropped: number; aim: number; direct: boolean };
     slow?: number; pace?: number;
     guests?: { visit: number; hand: Guest; gold: number };
-    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; gain?: number; ground?: number };
+    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; airGain?: number; grace?: number; ground?: number };
     secret?: { cx: number; cy: number; left: number };
   } | null;
 }
@@ -28,6 +30,9 @@ export function read(keep: Keep): Save | null {
     const s: Save | (Omit<Save, "version"> & { version: 1 }) = JSON.parse(text);
     if (!s || (s.version !== 1 && s.version !== 2) || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
       || !Array.isArray(s.made) || s.made.length !== KINDS || !s.made.every(count)) return null;
+    if (s.lessons !== undefined && (!count(s.lessons) || s.lessons > 3)) return null;
+    if (s.records !== undefined && (!count(s.records.chain) || !count(s.records.air)
+      || (s.records.next !== "air" && s.records.next !== "chain"))) return null;
     if (s.feats !== undefined && (!count(s.feats) || s.feats >= 2 ** 24)) return null;
     if (s.version === 1) {
       // Old points would leave an unreachable best. Keep the original game intact for recovery.
@@ -51,7 +56,8 @@ export function read(keep: Keep): Save | null {
       if (!count(visit) || !count(hand) || hand > 2 || !count(gold)) return null;
     }
     if (r.star?.ground !== undefined && (!count(r.star.ground) || r.star.ground > r.total)) return null;
-    if (r.star?.gain !== undefined && !count(r.star.gain)) return null;
+    if (r.star?.airGain !== undefined && (!count(r.star.airGain) || r.star.airGain > r.total)) return null;
+    if (r.star?.grace !== undefined && (!Number.isFinite(r.star.grace) || r.star.grace < 0 || r.star.grace > 2.5)) return null;
     if (r.star !== undefined) {
       const { juice, floats, uses, merges, safe } = r.star;
       if (!count(uses) || !count(merges) || !Number.isFinite(juice) || juice < 0 || juice > 1

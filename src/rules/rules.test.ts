@@ -30,6 +30,7 @@ function scene(keep = memory()) {
   const scripted: MakeJar = seed => ({
     ...flat(seed),
     get top() { return top; },
+    grab(x) { return x > .5 ? -1 : 0; },
     step(_, hear) { for (const e of input.splice(0)) hear(e); },
     pull(_, __, strength) { pulls.push(strength); },
   });
@@ -305,9 +306,21 @@ describe("the star", () => {
     step(.5, { kind: "melt", a: slot, b: slot + 1, x: .25, y: .4 }, merge(2), merge(3));
     game.drop();
     step(.1, merge(2));
-    expect(events.filter(e => e.kind === "score").slice(-3).map(e => e.gain)).toEqual([
-      26 * 3 * 2, (41 * 3 + 10) * 2, 26 * 2,
+    expect(events.filter(e => e.kind === "score").slice(-3).map(e => [e.base, e.times, e.gain])).toEqual([
+      [26, 6, 26 * 3 * 2], [41, 6, (41 * 3 + 10) * 2], [26, 2, 26 * 2],
     ]);
+  });
+
+  it("charges faster after every float down to half the starting cost", () => {
+    const { game, step } = scene();
+    for (const cost of [120, 110, 100, 90, 80, 70, 60, 60]) {
+      step(.1, merge(1));
+      expect(game.state.juice).toBeCloseTo(5 / cost);
+      step(1, ...Array.from({ length: 20 }, () => merge(1)));
+      game.float?.();
+      step(.7);
+      expect(game.state.juice).toBe(0);
+    }
   });
 
   it("keeps one star, slows on the lip and honours a rescue up to the spill", () => {
@@ -357,16 +370,16 @@ describe("the star", () => {
     game.step(.44, e => events.push(e));
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Saved!" }));
     const copy = makeGame(makeJar, keep, date);
-    expect(copy.state.floats).toBeCloseTo(5.56);
+    expect(copy.state.floats).toBe(6);
     for (const g of [game, copy]) {
-      g.step(7.55, e => events.push(e));
+      g.step(9.55, e => events.push(e));
       expect(g.state).toMatchObject({ phase: "ready", danger: 0, floats: 0 });
     }
     expect(events.some(e => e.kind === "out")).toBe(false);
     expect(copy.jar.save()).toEqual(game.jar.save());
   });
 
-  it("counts up even when the next merge is smaller, across a reload", () => {
+  it("multiplies prices by merge count and reports the whole float across a reload", () => {
     const keep = memory();
     const { game, events, step } = charged(keep);
     const j = game.jar.jellies;
@@ -381,14 +394,30 @@ describe("the star", () => {
     step(.05, merge(7));
     const first = events.filter(e => e.kind === "score").at(-1)!;
     expect(first.chain).toBe(1);
-    expect(first.gain).toBe(120);
+    expect(first).toMatchObject({ base: 268, times: 1, gain: 268 });
     const copy = scene(keep);
-    expect(copy.game.state.floats).toBeCloseTo(9.95);
+    expect(copy.game.state.floats).toBe(10);
     copy.step(.05, merge(0));
     const second = copy.events.find(e => e.kind === "score")!;
     expect(second.chain).toBe(2);
-    expect(second.gain).toBe(first.gain + 10);
+    expect(second).toMatchObject({ base: 10, times: 2, gain: 20 });
+    copy.step(12.4);
+    expect(copy.game.state.floats).toBeCloseTo(0, 6);
+    expect(copy.events).toContainEqual({ kind: "float", on: false, seconds: 0, merges: 2, gain: 288 });
     expect(copy.game.state.juice).toBe(0);
+  });
+
+  it("starts the clock on a successful grab, even if the throw comes before the next tick", () => {
+    const { game, step } = charged();
+    game.jar.load({ version: 1, jellies: [body(0, -.2, .3), body(0, .2, .3)] });
+    game.float?.();
+    expect(game.jar.grab?.(1, 0)).toBe(-1);
+    step(1);
+    expect(game.state.floats).toBe(6);
+    expect(game.jar.grab?.(.2, .3)).toBe(0);
+    game.jar.letGo?.();
+    step(.2);
+    expect(game.state.floats).toBeCloseTo(5.8);
   });
 
   it("pays for clearing the sky and returns after a breath", () => {
@@ -397,7 +426,7 @@ describe("the star", () => {
     game.float?.();
     step(.3, merge(1));
     expect(game.state.floats).toBeGreaterThan(0);
-    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBe(60 + 500 + Math.floor(before / 2));
+    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBe(16 + 500 + Math.floor(before / 2));
     step(.4);
     expect(game.state.floats).toBe(0);
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
@@ -414,7 +443,7 @@ describe("the star", () => {
     game.float?.();
     const copy = scene(keep);
     copy.step(.1, { kind: "merge", guest: 2, of: 2, slot: 0, x: 0, y: .5 });
-    expect(copy.game.state.total - game.state.total).toBe(70 * 10 + 500 + Math.floor(ground / 2));
+    expect(copy.game.state.total - game.state.total).toBe(26 * 10 + 500 + Math.floor(ground / 2));
   });
 
   it("caps the clear bonus even when the star waited a long time", () => {
@@ -424,7 +453,7 @@ describe("the star", () => {
     expect(before).toBeGreaterThan(24000);
     game.float?.();
     step(.1, merge(3));
-    expect(game.state.total - before).toBe(12000 + 80);
+    expect(game.state.total - before).toBe(12000 + 41);
   });
 
   it("credits an immediate first float while its announcement waits behind the star", () => {
@@ -438,8 +467,8 @@ describe("the star", () => {
     step(.01, ...Array.from({ length: 20 }, () => merge(1)));
     expect(game.state.feat?.text).toBe("Tap a star to float");
     game.float?.();
-    expect(game.state.feat?.done).toBe(4);
-    expect(scene(keep).game.state.feat?.done).toBe(4);
+    expect(game.state.feat?.done).toBe(8);
+    expect(scene(keep).game.state.feat?.done).toBe(8);
     const announcements = () => events.filter(e => e.kind === "feat").map(e => e.text);
     step(2.4);
     expect(announcements().at(-1)).toBe("Fill the star");
@@ -447,6 +476,56 @@ describe("the star", () => {
     expect(announcements().slice(-2)).toEqual(["Fill the star", "Tap a star to float"]);
     step(3);
     expect(announcements()).toHaveLength(4);
+  });
+
+  it("names the next kind and credits later goals silently when already achieved", () => {
+    const keep = memory(), a = scene(keep);
+    a.step(.1, merge(1), merge(1));
+    expect(a.game.state.feat?.text).toBe("Make Blush");
+    a.step(1, merge(1), merge(1), merge(1), merge(6));
+    expect(a.game.state.feat?.text).toBe("Fill the star");
+    expect(scene(keep).game.state.feat).toEqual(a.game.state.feat);
+    a.step(10);
+    expect(a.events.filter(e => e.kind === "feat").map(e => e.text)).toEqual([
+      "Make two merges with one drop", "Make Blush",
+    ]);
+    expect(a.game.state.feat?.done).toBe(6);
+  });
+
+  it("recovers completed goals from the shelf and unfinished game in an older save", () => {
+    const keep = memory(), a = scene(keep);
+    a.step(.1, merge(1), merge(1), merge(6));
+    const old = JSON.parse(keep.get("game")!);
+    delete old.records;
+    delete old.feats;
+    keep.set("game", JSON.stringify(old));
+    const copy = scene(keep);
+    expect(copy.game.state.feat?.text).toBe("Fill the star");
+    copy.step(3);
+    expect(copy.events.some(e => e.kind === "feat")).toBe(false);
+  });
+
+  it("uses personal records when the original list runs out", () => {
+    const keep = memory();
+    scene(keep);
+    keep.set("game", JSON.stringify({ ...JSON.parse(keep.get("game")!), feats: 2 ** 24 - 1, records: { chain: 7, air: 8, next: "chain" } }));
+    const a = scene(keep);
+    expect(a.game.state.feat?.text).toBe("A chain of 8");
+    a.step(.1, ...Array.from({ length: 10 }, () => merge(0)));
+    expect(a.game.state.feat?.text).toBe("9 in one float");
+    expect(scene(keep).game.state.feat).toEqual(a.game.state.feat);
+  });
+
+  it("praises the final length once, after the melting stops", () => {
+    const { game, events, step } = scene();
+    step(.2, merge(1), merge(2), merge(3), merge(4));
+    const j = game.jar.jellies;
+    j.mate[0] = 1;
+    step(1);
+    expect(events.some(e => e.kind === "word")).toBe(false);
+    j.mate[0] = -1;
+    step(2, merge(7), merge(8));
+    expect(events.filter(e => e.kind === "word").map(e => e.text)).toEqual(["6 in a row!"]);
   });
 
   it("slows briefly on four links or a big merge and announces the next feat once", () => {
@@ -468,6 +547,20 @@ describe("the star", () => {
 });
 
 describe("visitors", () => {
+  it("teaches each guest the first time it reaches the hand, including across games", () => {
+    const keep = memory(), lessons: string[] = [];
+    for (let day = 1; day <= 12; day++) {
+      const game = makeGame(flat, keep, () => new Date(2026, 0, day));
+      game.drop();
+      game.start("today");
+      for (let n = 0; n < 20; n++) {
+        game.drop();
+        game.step(.45, e => { if (e.kind === "ready" && e.lesson) lessons.push(e.lesson); });
+      }
+    }
+    expect(lessons.sort()).toEqual(["Gold: melt it soon for x10", "This one melts with anything"]);
+  });
+
   it("deals one guest at a time after the first game and keeps gold for the next eight drops", () => {
     const keep = memory();
     const still: MakeJar = seed => {
