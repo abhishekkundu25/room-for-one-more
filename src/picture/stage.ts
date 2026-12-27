@@ -68,7 +68,10 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       vec2 p=body.xy+position.xy*body.z*3.;
       gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
       uv=position.xy*3.;
-      tint=readBody(1).rgb+vec3(1.6,1.1,.8)*readBody(7).w;
+      vec4 next=readBody(7);
+      float melt=readBody(6).z;
+      tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
+      tint*=1.+.6*next.w+.22*melt*melt;
     }`, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;

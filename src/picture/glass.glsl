@@ -67,7 +67,9 @@ void main(){
   shade+=.39*line(base-.022,.007)*shell;
   shade+=.22*line(wall+.022,.005)*band;
   vec2 mark=(p-aim.xy)/vec2(aim.z+.001,.011+aim.z*.04);
-  light+=vec3(1.,.85,.63)*(spot(mark)*.51+spot(mark*.36)*.116)*step(.001,aim.z);
+  float landed=step(.001,aim.y);
+  float cue=mix(spot(mark)*.51+spot(mark*.36)*.116,spot(mark*vec2(1.13,.32))*.133,landed);
+  light+=vec3(1.,.85,.63)*cue*step(.001,aim.z);
   if(eclipse.z>0. && eclipse.z<1.){
     float t=eclipse.z, power=smoothstep(0.,.16,t)*(1.-smoothstep(.79,1.,t));
     vec2 q=(p-eclipse.xy)/max(.001,.106*power);

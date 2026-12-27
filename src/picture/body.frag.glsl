@@ -62,7 +62,6 @@ void main() {
   vec3 inner=n;
   inner.xy=mat2(co,-s,s,co)*n.xy;
   c=insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,time);
-  c=mix(eye(c,q,n),c,smoothstep(.45,.94,melt));
 
   // A large softbox, its two panes, a strip on the right and a warm kicker below.
   vec2 lightDir=vec2(-.38,.56)-.13*body.xy+vec2(.0,.065)+lean*1.7;
@@ -87,7 +86,11 @@ void main() {
   vec4 contact=texture(neighbours,lightUV(world+.078*body.z*n.xy));
   c*=1.-.73*smoothstep(.39,.86,contact.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck);
-  c+=vec3(1.,.78,.5)*(.33*melt*melt+.46*nextDye.w);
+  float pulse=nextDye.w*spot(q*1.75)+neck*melt*.67;
+  c+=syrup*pulse*.55;
+  float mark=spot((world-aim.xy)/(.006+.62*aim.z));
+  c+=vec3(1.,.86,.64)*mark*(1.-smoothstep(.11,.51,local.z))*.83*step(.001,aim.y);
+  c=mix(eye(c,q,n),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   outColor=vec4(c,aa);
 }
