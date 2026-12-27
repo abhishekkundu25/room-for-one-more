@@ -46,6 +46,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   gpu.setClearAlpha(0)
   const camera = new Camera()
   const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
+  const clouds = new WebGLRenderTarget(1, 1, {depthBuffer: false})
   const plane = new PlaneGeometry(2, 2)
   const film = makeFilm(plane, gpu.extensions.has('EXT_color_buffer_float') || gpu.extensions.has('EXT_color_buffer_half_float'))
   const noise = new Uint8Array(256 * 256)
@@ -60,6 +61,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   mist.needsUpdate = true
   const uniforms = {
     reach: {value: new Vector2()}, bands: {value: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)]},
+    clouds: {value: clouds.texture},
     meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
@@ -103,6 +105,8 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const beads = makeBeads(plane)
   const wet = mesh(beads.geometry, flight, water)
   wet.material.transparent = wet.material.premultipliedAlpha = true
+  // Only the broad clouds use a smaller buffer. Pinpoints of light stay sharp.
+  const sky = mesh(plane, screen, '#define CLOUDS\n' + night)
   const back = mesh(plane, screen, night + glass)
   const front = mesh(plane, screen, '#define FRONT\n' + glass)
   front.material.transparent = front.material.premultipliedAlpha = true
@@ -113,6 +117,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   return {
     uniforms, beads,
     resize(width: number, height: number, density: number) {
+      clouds.setSize(Math.ceil(width * density / 4), Math.ceil(height * density / 4))
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
     paint(f: Frame, juice?: Juice) {
@@ -131,6 +136,10 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
         gpu.clear()
         gpu.render(drops, camera)
       }
+      if (uniforms.air.value > 0) {
+        gpu.setRenderTarget(clouds)
+        gpu.render(sky, camera)
+      }
       gpu.setRenderTarget(null)
       gpu.clear()
       gpu.render(back, camera)
@@ -140,8 +149,8 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       if (beads.active(uniforms.time.value)) gpu.render(wet, camera)
     },
     dispose() {
-      for (const obj of [back, jelly, front, halos, wet, drops, liquid]) obj.material.dispose()
-      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry, mist]) buffer.dispose()
+      for (const obj of [back, jelly, front, halos, wet, drops, liquid, sky]) obj.material.dispose()
+      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry, mist, clouds]) buffer.dispose()
       gpu.dispose()
     },
   }
