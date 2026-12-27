@@ -392,17 +392,26 @@ describe("the star", () => {
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
   });
 
-  it("leaves the next feat for another drop and keeps ordinary triples quiet", () => {
-    const { game, events, step } = scene();
+  it("credits an immediate first float while its announcement waits behind the star", () => {
+    const keep = memory();
+    const { game, events, step } = scene(keep);
     game.drop();
-    step(.5, merge(1), merge(2), merge(4));
-    expect(game.state.feat?.done).toBe(1);
+    step(3, merge(1), merge(1));
+    step(3, merge(4));
     expect(events.some(e => e.kind === "word")).toBe(false);
+    expect(game.state.feat?.text).toBe("Fill the star");
+    step(.01, ...Array.from({ length: 20 }, () => merge(1)));
+    expect(game.state.feat?.text).toBe("Tap a star to float");
+    game.float?.();
+    expect(game.state.feat?.done).toBe(4);
+    expect(scene(keep).game.state.feat?.done).toBe(4);
+    const announcements = () => events.filter(e => e.kind === "feat").map(e => e.text);
+    step(2.4);
+    expect(announcements().at(-1)).toBe("Fill the star");
+    step(.2);
+    expect(announcements().slice(-2)).toEqual(["Fill the star", "Tap a star to float"]);
     step(3);
-    game.drop();
-    step(.5, merge(4));
-    expect(game.state.feat?.done).toBe(2);
-    expect(events.filter(e => e.kind === "feat")).toHaveLength(2);
+    expect(announcements()).toHaveLength(4);
   });
 
   it("slows briefly on four links or a big merge and announces the next feat once", () => {

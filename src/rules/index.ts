@@ -249,11 +249,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   }
 
   function advance(dt: number) {
+    goals.step(dt, heard);
     if (state.phase === "over") {
       jar.step(dt, heard);
       return;
     }
-    goals.step(dt);
     const before = state.total;
     const elapsed = dt * state.pace;
     if (secret > 0) {
@@ -339,7 +339,6 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       if (state.floats || state.phase !== "ready") return;
       state.phase = "falling";
       state.drops++;
-      goals.drop();
       goals.reach("drops", state.drops, queue);
       if (gold && state.drops > gold) {
         const j = jar.jellies;

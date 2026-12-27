@@ -36,21 +36,29 @@ export function feats(done = 0) {
     return { text: steps[active][2], done: count, of: steps.length };
   }
   let current = next();
-  let awarded = false, pause = 0;
+  const waiting: Extract<GameEvent, { kind: "feat" }>[] = [];
+  let pause = 0;
+
+  function announce(tell: (e: GameEvent) => void) {
+    if (pause > 0 || !waiting.length) return;
+    pause = 2.5;
+    tell(waiting.shift()!);
+  }
   return {
     get bits() { return done; },
     get current() { return current; },
-    step(dt: number) { if (pause > 0) pause -= dt; },
-    drop() { if (pause <= 0) awarded = false; },
+    step(dt: number, tell: (e: GameEvent) => void) {
+      if (pause > 0) pause -= dt;
+      if (waiting.length) announce(tell);
+    },
     reach(action: typeof steps[number][0], value: number, tell: (e: GameEvent) => void) {
-      if (awarded || active < 0) return;
+      if (active < 0) return;
       const [what, goal, text] = steps[active];
       if (what !== action || value < goal) return;
       done |= 1 << active;
-      awarded = true;
-      pause = 2.5;
       current = next();
-      tell({ kind: "feat", id: what + goal, text });
+      waiting.push({ kind: "feat", id: what + goal, text });
+      announce(tell);
     },
   };
 }
