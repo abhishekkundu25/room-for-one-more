@@ -63,10 +63,11 @@ export async function studio() {
   };
 }
 
-async function record({ rate, seconds, events, music = true, fill = 0, single }) {
+async function record({ rate, seconds, events, music = true, fill = 0, single, autoFloat = true }) {
   const specimen = single !== undefined ? window.jar.specimen(single) : null;
   const live = events || specimen ? null : window.jar.round();
   function play(game, frame, hear) {
+    if (autoFloat && game.state.hasStar) game.float();
     if (frame % 54 === 0 && game.state.phase === "ready") {
       game.aim(.43 * Math.cos(frame * .31));
       game.drop();
@@ -99,14 +100,17 @@ async function record({ rate, seconds, events, music = true, fill = 0, single })
   const j = { end: 60, id: Array.from({ length: 60 }, (_, i) => i + 1),
     ring: new Float32Array(60 * RING * 2), melt: new Float32Array(60),
     poke: new Float32Array(60), shiver: new Float32Array(60), kind: Array(60).fill(0), place: Array(60).fill(2),
+    bands: [{ slot: -1 }, { slot: -1 }], guest: new Uint8Array(60), vx: new Float32Array(60),
     x: Array(60).fill(0), vy: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
   const game = { state: {}, jar: { top: fill * 1.25, jellies: j } };
   const sound = window.jar.makeSound();
   sound.music(music);
   sound.wake();
   let cursor = 0, score = 0, longest = 0, cost = 0;
-  const fall = {};
+  const fall = {}, floats = [];
+  let until = 0;
   function hear(event) {
+    if (event.kind === "float") floats.push([now, event.seconds, event.merges]);
     if (event.kind === "out" && fall.slot === undefined) {
       fall.slot = event.slot;
       fall.out = now;
@@ -132,12 +136,17 @@ async function record({ rate, seconds, events, music = true, fill = 0, single })
       const e = events[cursor++];
       if (e.kind === "music") sound.music(e.on);
       else if (e.kind === "mute") sound.mute(e.on);
+      else if (e.kind === "pace") game.state.pace = e.value;
+      else if (e.kind === "band") j.bands[e.finger ?? 0].slot = e.slot;
       else if (e.kind === "shape") {
         const i = e.slot ?? 0;
         j.kind[i] = e.of ?? j.kind[i];
         j.x[i] = e.x ?? 0;
         j.press[i] = e.press ?? 0;
         j.vy[i] = e.vy ?? 0;
+        j.vx[i] = e.vx ?? 0;
+        j.guest[i] = e.guest ?? 0;
+        j.place[i] = e.place ?? 2;
         j.poke[i] = e.poke ?? 0;
         j.shiver[i] = e.shiver ?? 0;
         for (let k = 0; k < RING; k++) {
@@ -151,10 +160,12 @@ async function record({ rate, seconds, events, music = true, fill = 0, single })
         j.x[0] = e.x ?? 0;
         j.y[0] = e.y ?? .3;
       } else {
+        if (e.kind === "float") until = now + e.seconds;
         if (e.kind === "land") j.kind[e.slot] = e.of;
         sound.hear(e, j);
       }
     }
+    game.state.floats = Math.max(0, until - now);
     sound.step(1 / 60, live || specimen || game);
     ms.push(performance.now() - t + cost);
   }
@@ -179,7 +190,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single })
   let raw = "";
   for (let i = 0; i < bytes.length; i += 16384) raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
   ms.sort((a, b) => a - b);
-  const result = live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest, fall } : {};
+  const result = live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest, fall, floats } : {};
   return { pcm: btoa(raw), ...result, peak, delta, rms: Math.sqrt(energy / (audio.length * 2)), max, frames: ms.length,
     p99: ms[Math.floor(ms.length * .99)], worst: ms.at(-1), slow: ms.filter(t => t >= 1).length };
 }
@@ -189,6 +200,33 @@ export function chain(count, gap = .34) {
     at: .2 + i * gap, kind: "score", of: i % 10, chain: i + 1, x: 0, y: .4,
   }));
   return { seconds: count * gap + 3, events, music: false };
+}
+
+// Float at 3 s, warning at 9.5, gravity back at 11. Vary kind, side and chain independently.
+export function peak() {
+  const events = [
+    { at: .24, kind: "drop", of: 3, x: -.17 },
+    { at: .62, kind: "land", slot: 0, of: 3, force: .75, x: -.15 },
+    { at: .76, kind: "juice", level: .83 },
+    { at: 1.55, kind: "juice", level: 1 },
+    { at: 1.55, kind: "star" },
+    { at: 2.9, kind: "land", slot: 1, of: 9, force: .8, x: -.08 },
+    { at: 3, kind: "float", on: true, seconds: 8, merges: 0 },
+    { at: 4, kind: "band", slot: 0 },
+    { at: 4.18, kind: "shape", vx: 2.2, x: -.26 },
+    { at: 4.18, kind: "band", slot: -1 },
+    { at: 6.1, kind: "feat" },
+    { at: 11, kind: "float", on: false, seconds: 0, merges: 10 },
+    { at: 11.32, kind: "land", slot: 0, of: 6, force: .59, x: .31 },
+    { at: 11.49, kind: "land", slot: 1, of: 9, force: .8, x: -.17 },
+  ];
+  const merge = (at, of, x, chain) => {
+    events.push({ at, kind: "merge", of, x }, { at, kind: "score", of, x, chain });
+  };
+  merge(.76, 3, -.15, 1);
+  merge(1.55, 7, .21, 2);
+  for (let i = 0; i < 10; i++) merge(4.43 + .53 * i, (3 * i) % 8, .28 * Math.sin(5 * i), i % 3 + 1);
+  return { seconds: 14, events: events.sort((a, b) => a.at - b.at), fill: .81 };
 }
 
 // Two second-order sections roll off the bass at 24 dB/octave.
@@ -220,11 +258,14 @@ if (import.meta.main) {
   const s = await studio();
   try {
     console.log("Silent device, ms", await s.wake());
-    save("chain", await s.render(chain(10)));
-    save("bounce", await s.render({ single: 0, seconds: 5.5, music: false }));
-    const game = await s.render({});
-    save("game", game);
-    save("phone", { data: phone(game.data) });
+    save("float", await s.render(peak()));
+    if (!process.argv.includes("--peak")) {
+      save("chain", await s.render(chain(10)));
+      save("bounce", await s.render({ single: 0, seconds: 5.5, music: false }));
+      const game = await s.render({ autoFloat: !process.argv.includes("--calm") });
+      save("game", game);
+      save("phone", { data: phone(game.data) });
+    }
   } finally {
     await s.close();
   }

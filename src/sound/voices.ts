@@ -22,7 +22,8 @@ export function voices(ctx: AudioContext) {
   cut.type = "highpass";
   cut.frequency.value = 275;
   cut.Q.value = -3;
-  skyMusic.connect(sky).connect(cut).connect(master);
+  const duck = ctx.createGain();
+  skyMusic.connect(duck).connect(sky).connect(cut).connect(master);
 
   // Only the air needs samples. The audio thread makes everything pitched.
   const air = ctx.createBuffer(1, 16000, 16000);
@@ -145,7 +146,7 @@ export function voices(ctx: AudioContext) {
       play.gain.setTargetAtTime(on ? 0 : 1, at, on ? .009 : .003);
       sky.gain.setTargetAtTime(on ? 1 : 0, at, .008);
       if (!on) return;
-      // Air and a unison open out into a fifth, then dissolve into separate droplets.
+      // Air and a unison open out into a fourth, then dissolve into separate droplets.
       for (const side of [-1, 1]) {
         const out = pan(0, sky);
         out.pan.setValueAtTime(0, at).linearRampToValueAtTime(side * .94, at + .28);
@@ -159,8 +160,9 @@ export function voices(ctx: AudioContext) {
       const side = beat % 2 ? .88 : -.88;
       const degree = [8, 10, 12, 11, 9, 8, 7, 10][beat % 8];
       const f = hz(degree);
-      tone(pan(side, skyMusic), at, f, .043, .156, .47, f * .985);
-      tone(pan(-side, skyMusic), at + .09, f * 1.004, .022, .23, .52);
+      const level = .052;
+      tone(pan(side, skyMusic), at, f, level, .156, .47, f * .985);
+      tone(pan(-side, skyMusic), at + .09, f * 1.004, level * .5, .23, .52);
       if (beat % 3 === 0) glass(pan(-side, skyMusic), at + .24, degree + 3, .018, .39);
     },
     fling(at: number, x: number, vx: number, speed: number) {
@@ -172,22 +174,26 @@ export function voices(ctx: AudioContext) {
       bubble(out, at + .065, 585, .024 * strength);
     },
     rise(at: number, x: number, count: number, close: boolean) {
+      duck.gain.cancelScheduledValues(at).setTargetAtTime(.32, at, .015).setTargetAtTime(1, at + .164, .36);
       // Hand the line down an octave one partial at a time, keeping the climb audible.
       const degree = count < 13 ? count + 5 : 13 + (count - 13) % 5;
-      const blend = Math.max(0, (degree - 13) / 5);
-      const gain = (close ? .087 : .147) * Math.min(1, 640 / hz(degree));
+      const blend = Math.max(0, (degree - 14) / 4);
+      const gain = (close ? .087 : .147) * Math.min(1, 676 / hz(degree));
       const out = pan(x, cut);
       bubble(out, at, 465 + 16 * degree, gain * .42);
       glass(out, at + .006, degree, gain * Math.sqrt(1 - blend), .29);
       if (blend) glass(out, at + .006, degree - 5, gain * Math.sqrt(blend), .31);
       const side = count % 2 ? -.9 : .9;
       const answer = degree < 10 ? degree + 5 : degree;
-      tone(pan(side, cut), at + .044, hz(answer) * 1.004, gain * .29, .052, .35);
+      tone(pan(side, cut), at + .044, hz(answer) * 1.004, gain * (degree < 10 ? .16 : .29), .052, .35);
       if (!close) glass(pan(-side, cut), at + .176, answer, gain * .24, .28);
     },
-    warning(at: number, pulse: number) {
+    warning(at: number, pulse: number, span: number) {
       const out = pan((pulse % 2 ? -1 : 1) * (.8 - pulse * .16), sky);
       const f = hz(8 + pulse);
+      // Swell into each shorter gap until both sides meet at the centre.
+      tone(pan(pulse % 2 ? .81 : -.81, sky), at, hz(pulse % 2 ? 8 : 10), .068 + .009 * pulse, span, .2);
+      mist(out, at, 760, .046 + .016 * pulse, span, .06).linearRampToValueAtTime(1640, at + span);
       tone(out, at, f, .056 + .006 * pulse, .009, .071, f * 1.29);
       bubble(out, at + .046, f, .03);
     },
@@ -197,12 +203,15 @@ export function voices(ctx: AudioContext) {
     bang(at: number, count: number) {
       // The low strike lands first. Water goes out to the walls and runs back in.
       const f = hz(-5);
-      tone(play, at, f, .32, .009, .21).setValueAtTime(1900, at).setTargetAtTime(0, at, .029);
-      tone(play, at + .009, f * 2, .128, .009, .144, 329);
-      harmonics(play, at, f, .156, 1);
+      tone(play, at, f, .227, .009, .21).setValueAtTime(1900, at).setTargetAtTime(0, at, .029);
+      tone(play, at + .009, f * 2, .088, .009, .144, 329);
+      harmonics(play, at, f, .088, 1);
       for (const side of [-1, 1]) {
         const out = pan(side * .82);
-        mist(out, at, 1400, .22, .022, .096).exponentialRampToValueAtTime(392, at + .34);
+        const spray = ctx.createBiquadFilter();
+        spray.frequency.value = 2100;
+        spray.connect(out);
+        mist(spray, at, 1130, .159, .027, .098).exponentialRampToValueAtTime(392, at + .34);
         for (let i = 0; i < 6; i++) {
           bubble(out, at + .059 + .015 * i * i + side * .011, 295 + (i * 137 + side * 57) % 370, .053 - .006 * i);
         }
@@ -233,10 +242,10 @@ export function voices(ctx: AudioContext) {
         bubble(out, at + .108, 417, .047);
       }
     },
-    feat(at: number, floating: boolean) {
-      const bus = floating ? sky : play;
-      glass(pan(-.52, bus), at + .25, 12, .044, .19);
-      glass(pan(.52, bus), at + .395, 10, .057, .36);
+    feat(at: number) {
+      // A feat can arrive one event before lift-off.
+      glass(pan(-.52, cut), at + .25, 12, .044, .19);
+      glass(pan(.52, cut), at + .395, 10, .057, .36);
     },
     slow(at: number, floating: boolean) {
       const out = floating ? sky : play;
@@ -245,9 +254,9 @@ export function voices(ctx: AudioContext) {
     },
     splash(at: number, x: number, size: number, floating: boolean) {
       const out = pan(x, floating ? sky : play);
-      mist(out, at, 1380, .057 + .046 * size, .007, .033);
+      mist(out, at, 1110, .052 + .035 * size, .007, .033);
+      const pitch = 688 - 211 * size;
       for (let i = 0; i < 4; i++) {
-        const pitch = 688 - 211 * size;
         bubble(out, at + .047 + .04 * i * i, pitch + (i * 171) % 290, .026 - .004 * i);
       }
     },

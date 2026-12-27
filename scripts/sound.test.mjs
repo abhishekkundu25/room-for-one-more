@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { chain, phone, studio } from "./sound.mjs";
+import { chain, peak, phone, studio } from "./sound.mjs";
 
 let s;
 before(async () => { s = await studio(); });
@@ -224,4 +224,80 @@ test("the shiver crosses the pile as each side moves", async () => {
   ] });
   assert.ok(rms(data, .1, .15, 0) > 2 * rms(data, .1, .15, 1));
   assert.ok(rms(data, .2, .25, 1) > 2 * rms(data, .2, .25, 0));
+});
+
+test("the tune keeps climbing through ten float merges across new chains and sizes", async () => {
+  const take = peak();
+  const { data, delta, peak: high } = await s.render(take);
+  const strikes = take.events.filter(e => e.kind === "score" && e.at > 3);
+  const expected = [330, 370, 440, 494, 587, 659, 740, 880, 988, 1175];
+  for (const audio of [data, phone(data)]) {
+    const notes = strikes.map(e => pitch(audio, e.at + .085));
+    assert.ok(notes.every((v, i) => Math.abs(v / expected[i] - 1) < .018), notes.join(", "));
+    assert.ok(rms(audio, 11, 11.19) > 5 * rms(audio, 10.94, 11));
+  }
+  assert.ok(high < .7 && delta < .12);
+});
+
+test("gravity takes the bass away, spreads the room, then lands under the melody", async () => {
+  const { data } = await s.render(peak());
+  function width(from, to) {
+    let side = 0, mid = 0;
+    for (let i = Math.round(from * 48000); i < to * 48000; i++) {
+      const l = data.readInt16LE(4 * i), r = data.readInt16LE(4 * i + 2);
+      side += (l - r) ** 2;
+      mid += (l + r) ** 2;
+    }
+    return Math.sqrt(side / mid);
+  }
+  assert.ok(pitch(data, 2.9) < 200);
+  for (let i = 3.08; i < 10.85; i += .1) assert.ok(pitch(data, i) > 275, String(i));
+  assert.ok(width(3.1, 4) > width(1.55, 2.95) * 2);
+  assert.ok(pitch(data, 11.08) < 110);
+  assert.ok(rms(data, 10.45, 10.85) > rms(data, 9.5, 9.95));
+  assert.ok(rms(data, 11, 11.22) > 1.6 * rms(data, 10.45, 10.85));
+});
+
+const lift = { at: 0, kind: "float", on: true, merges: 0, seconds: 7 };
+const back = { at: 7, kind: "float", on: false, merges: 0, seconds: 0 };
+
+test("both hands release independently, with no retrigger from ordinary drift", async () => {
+  const { data } = await s.render({ seconds: 5.3, music: false, events: [
+    lift, { at: 2, kind: "band", slot: 1 }, { at: 2.1, kind: "band", slot: 0, finger: 1 },
+    { at: 3, kind: "shape", slot: 1, x: -.36, vx: -2 },
+    { at: 3, kind: "band", slot: -1 },
+    { at: 4, kind: "shape", x: .33, vx: 2 },
+    { at: 4, kind: "band", slot: -1, finger: 1 },
+  ] });
+  assert.equal(rms(data, 2.7, 3), 0);
+  assert.ok(rms(data, 3, 3.13) > 2 * rms(data, 3, 3.13, 1));
+  assert.ok(rms(data, 4, 4.13, 1) > 2 * rms(data, 4, 4.13));
+  assert.equal(rms(data, 4.6, 5.3), 0);
+});
+
+test("turning music off leaves the countdown, while mute also silences the bang", async () => {
+  const { data } = await s.render({ seconds: 8, events: [
+    lift, { at: 3, kind: "music", on: false }, { at: 6.6, kind: "mute", on: true }, back,
+  ] });
+  assert.ok(rms(data, 2.6, 3) > .025);
+  assert.equal(rms(data, 3.6, 5.5), 0);
+  assert.ok(rms(data, 5.6, 6.5) > .04);
+  assert.equal(rms(data, 6.9, 8), 0);
+});
+
+test("juice climbs, the star answers, guests differ and slow motion sounds once", async () => {
+  const { data } = await s.render({ seconds: 8.6, music: false, events: [
+    { at: 0, kind: "juice", level: .1 }, { at: .6, kind: "juice", level: .97 },
+    { at: 1, kind: "star" }, { at: 3, kind: "shape", place: 0, guest: 1 }, { at: 3, kind: "ready" },
+    { at: 3.8, kind: "shape", place: 0, guest: 2 }, { at: 3.8, kind: "ready" },
+    { at: 5.5, kind: "pace", value: .3 }, { at: 7, kind: "pace", value: 1 },
+    { at: 7.1, kind: "feat" },
+  ] });
+  assert.ok(pitch(data, .19) < pitch(data, .79));
+  assert.ok(rms(data, 1.3, 1.5) > .03);
+  assert.ok(rms(data, 3, 3.07) > .02 && rms(data, 3.8, 3.87) === 0);
+  assert.ok(rms(data, 3.9, 4.05) > .02);
+  assert.ok(rms(data, 5.5, 5.75) > .01);
+  assert.equal(rms(data, 6.5, 7.2), 0);
+  assert.ok(rms(data, 7.45, 7.9) > .03);
 });

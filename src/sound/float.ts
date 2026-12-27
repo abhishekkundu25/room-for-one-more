@@ -1,7 +1,7 @@
 import type { Jellies } from "../contract";
 import type { voices } from "./voices";
 
-const pulses = [1.5, 1, .64, .39, .22];
+const pulses = [1.5, 1, .64, .39, .22, .124];
 
 export function flight(band: ReturnType<typeof voices>) {
   const held = [-1, -1], ids = [0, 0];
@@ -15,15 +15,14 @@ export function flight(band: ReturnType<typeof voices>) {
   }
 
   function step(at: number, j: Jellies, left: number, music: boolean) {
-    if (left <= .124) {
-      if (pulse <= pulses.length) band.hush(at);
-      pulse = pulses.length + 1;
-      return;
-    }
+    // Clearing the last pair can cut several seconds off the clock at once.
     if (left <= pulses[pulse]) {
-      band.warning(at, pulse++);
+      while (left <= pulses[pulse + 1]) pulse++;
+      if (pulse === pulses.length - 1) band.hush(at);
+      else band.warning(at, pulse, pulses[pulse] - pulses[pulse + 1]);
+      pulse++;
     }
-    if (left > 1.5 && at >= next) {
+    if (left > pulses[0] && at >= next) {
       if (music) band.drift(at, beat);
       next = at + (++beat % 2 ? .48 : .39);
     }

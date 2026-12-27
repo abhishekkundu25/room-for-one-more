@@ -132,7 +132,7 @@ export function makeSound(): Sound {
           band.star(at);
           break;
         case "feat":
-          band.feat(at, floating);
+          band.feat(at);
           break;
         case "merge":
           if (at >= wet) {
