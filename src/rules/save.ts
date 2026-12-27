@@ -1,15 +1,18 @@
-import { KINDS, MOST, RING, type JarSave, type Keep, type Mode } from "../contract.ts";
+import { KINDS, MOST, RING, type Guest, type JarSave, type Keep, type Mode } from "../contract.ts";
 
 export interface Save {
   version: 1;
   mode: Mode;
   best: number;
   made: number[];
+  feats?: number;
   run: {
     holds: number; next: number; drops: number; total: number;
     seed: number; x: number; wait: number; chain: number; largest: number;
     jar: JarSave;
-    star?: { juice: number; floats: number; uses: number; merges: number; safe: number };
+    slow?: number;
+    guests?: { visit: number; hand: Guest; gold: number };
+    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; gain?: number };
     secret?: { cx: number; cy: number; left: number };
   } | null;
 }
@@ -22,16 +25,23 @@ export function read(keep: Keep): Save | null {
     const s: Save = JSON.parse(keep.get("game") ?? "null");
     if (!s || s.version !== 1 || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
       || !Array.isArray(s.made) || s.made.length !== KINDS || !s.made.every(count)) return null;
+    if (s.feats !== undefined && (!count(s.feats) || s.feats >= 2 ** 24)) return null;
     const r = s.run;
     if (r === null) return s;
     if (!hand(r.holds) || !hand(r.next) || !count(r.drops) || !count(r.total)
       || !count(r.seed) || r.seed >= 2 ** 32 || !count(r.chain) || !count(r.largest) || r.largest >= KINDS
       || !Number.isFinite(r.x) || Math.abs(r.x) > .5 || !Number.isFinite(r.wait) || r.wait < 0 || r.wait > .45
       || r.jar.version !== 1 || !Array.isArray(r.jar.jellies) || r.jar.jellies.length >= MOST) return null;
+    if (r.slow !== undefined && (!Number.isFinite(r.slow) || r.slow < 0 || r.slow > .4)) return null;
+    if (r.guests !== undefined) {
+      const { visit, hand, gold } = r.guests;
+      if (!count(visit) || !count(hand) || hand > 2 || !count(gold)) return null;
+    }
+    if (r.star?.gain !== undefined && !count(r.star.gain)) return null;
     if (r.star !== undefined) {
       const { juice, floats, uses, merges, safe } = r.star;
       if (!count(uses) || !count(merges) || !Number.isFinite(juice) || juice < 0 || juice > 1
-        || !Number.isFinite(floats) || floats < 0 || floats > 9 || !Number.isFinite(safe) || safe < 0 || safe > 2) return null;
+        || !Number.isFinite(floats) || floats < 0 || floats > 10 || !Number.isFinite(safe) || safe < 0 || safe > 2) return null;
     }
     if (r.secret !== undefined && (!Number.isFinite(r.secret.cx) || !Number.isFinite(r.secret.cy)
       || !Number.isFinite(r.secret.left) || r.secret.left <= 0 || r.secret.left > 1)) return null;

@@ -263,3 +263,136 @@ describe("a run", () => {
     expect(game.state.made).toHaveLength(11);
   });
 });
+
+describe("the star", () => {
+  function charged(keep = memory()) {
+    const run = scene(keep);
+    run.step(1, ...Array.from({ length: 25 }, () => merge(1)));
+    return run;
+  }
+
+  it("keeps one star, slows on the lip and honours a rescue up to the spill", () => {
+    const { game, events, step } = charged();
+    const j = game.jar.jellies;
+    j.place[0] = 2;
+    j.x[0] = -.48;
+    j.y[0] = JAR.rim;
+    step(.05);
+    expect(game.state.pace).toBeLessThan(1);
+    expect(game.state.juice).toBe(1);
+    expect(events.filter(e => e.kind === "star")).toHaveLength(1);
+    game.float?.();
+    game.float?.();
+    game.drop();
+    expect(game.state).toMatchObject({ pace: 1, hasStar: false, juice: 0, drops: 0, floats: 6 });
+    step(.7);
+    expect(events.filter(e => e.kind === "float").map(e => e.on)).toEqual([true, false]);
+    expect(events.filter(e => e.kind === "word").map(e => e.text)).toContain("Saved!");
+    step(1.9);
+    expect(game.state.danger).toBe(0);
+    const late = charged();
+    late.step(.1, out);
+    late.game.float?.();
+    expect(late.game.state.floats).toBe(0);
+  });
+
+  it("counts up even when the next merge is smaller, across a reload", () => {
+    const keep = memory();
+    const { game, events, step } = charged(keep);
+    const j = game.jar.jellies;
+    for (let i = 0; i < 20; i++) {
+      j.id[i] = i + 1;
+      j.place[i] = 2;
+      j.kind[i] = 3;
+    }
+    Object.assign(j, { end: 20 });
+    game.float?.();
+    expect(game.state.floats).toBe(10);
+    step(.05, merge(7));
+    const first = events.filter(e => e.kind === "score").at(-1)!;
+    expect(first.chain).toBe(1);
+    const copy = scene(keep);
+    expect(copy.game.state.floats).toBeCloseTo(9.95);
+    copy.step(.05, merge(0));
+    const second = copy.events.find(e => e.kind === "score")!;
+    expect(second.chain).toBe(2);
+    expect(second.gain).toBeGreaterThan(first.gain);
+    expect(copy.game.state.juice).toBe(0);
+  });
+
+  it("pays for clearing the sky and returns after a breath", () => {
+    const { game, step, events } = charged();
+    game.float?.();
+    step(.3, merge(1));
+    expect(game.state.floats).toBeGreaterThan(0);
+    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBeGreaterThan(1000);
+    step(.4);
+    expect(game.state.floats).toBe(0);
+    expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
+  });
+
+  it("slows briefly on four links or a big merge and announces the next feat once", () => {
+    const keep = memory(), a = scene(keep);
+    const first = a.game.state.feat!;
+    expect(first.of).toBe(24);
+    a.step(.01, merge(1), merge(1), merge(1), merge(1));
+    expect(a.game.state.pace).toBeLessThan(1);
+    expect(a.events.filter(e => e.kind === "feat").map(e => e.text)).toEqual([first.text]);
+    const b = scene(keep);
+    expect(b.game.state.feat).toEqual(a.game.state.feat);
+    expect(b.game.state.pace).toBeLessThan(1);
+    b.step(.4);
+    expect(b.game.state.pace).toBe(1);
+    b.step(.05, merge(7));
+    expect(b.game.state.pace).toBeLessThan(1);
+    expect(b.events.filter(e => e.kind === "feat").some(e => e.text === first.text)).toBe(false);
+  });
+});
+
+describe("visitors", () => {
+  it("deals one guest at a time after the first game and keeps gold for the next eight drops", () => {
+    const keep = memory();
+    const still: MakeJar = seed => {
+      const jar = makeJar(seed);
+      jar.step = ignore;
+      return jar;
+    };
+    const game = makeGame(still, keep, () => new Date(2026, 11, 23));
+    const j = game.jar.jellies;
+    for (let n = 0; n < 30; n++) {
+      game.drop();
+      game.step(.45, ignore);
+      expect(j.guest!.some(Boolean)).toBe(false);
+    }
+    game.start("today");
+    let seen = -1;
+    for (let n = 1; n <= 20; n++) {
+      seen = j.guest!.findIndex(Boolean);
+      if (seen >= 0) break;
+      game.drop();
+      game.step(.45, ignore);
+    }
+    expect(game.state.drops + 1).toBeGreaterThanOrEqual(15);
+    expect(seen).toBeGreaterThanOrEqual(0);
+    const copy = makeGame(still, keep, () => new Date(2026, 11, 23));
+    const guests = copy.jar.jellies.guest!;
+    expect(guests[seen]).toBe(j.guest![seen]);
+    expect(guests[seen]).toBe(2);
+    for (let n = 0; n <= 8; n++) {
+      copy.drop();
+      copy.step(.45, ignore);
+      expect(guests[seen]).toBe(2);
+    }
+    copy.drop();
+    expect(guests[seen]).toBe(0);
+  });
+
+  it("multiplies a gold merge by ten, and awards wild by the matched kind", () => {
+    const { game, step } = scene();
+    step(.2, { kind: "merge", guest: 2, of: 3, slot: 0, x: 0, y: .5 });
+    expect(game.state.total).toBe(270);
+    step(.2, { kind: "merge", guest: 1, of: 6, slot: 0, x: 0, y: .5 });
+    expect(game.state.total).toBe(270 + 2 * 3 ** 6);
+    expect(game.state.made[7]).toBe(1);
+  });
+});
