@@ -1,4 +1,5 @@
 in vec2 world;
+uniform vec3 meter;
 const vec3 honey=vec3(1.,.72,.46);
 const vec3 sky=vec3(.69,.82,1.);
 float sq(float x){return x*x;}
@@ -78,6 +79,21 @@ void main(){
   vec3 c=vec3(0.);
   float shade=0.;
   float rim=lip+(.033-lean.y*.31)*bow;
+  if(meter.x>.0001 && abs(rim)<.11) {
+    float head=meter.x-.50;
+    float u=p.x-head;
+    float end=max(-p.x-.50,u);
+    float fill=1.-smoothstep(-pixel,pixel,length(vec2(max(0.,end),rim))-.008);
+    float tip=spot(vec2(u,rim)/.014);
+    vec3 nectar=mix(vec3(1.,.29,.045),vec3(1.,.77,.21),.52+.48*sin(9.*p.x+time*1.6));
+    nectar=mix(nectar,mix(vec3(.42,.87,1.),vec3(1.,.49,.095),meter.z),air);
+    float charge=.66+.23*meter.y+.37*meter.z;
+    shade+=.82*fill;
+    light+=nectar*charge*(fill+.35*line(rim,.021)*gleam(max(end,0.)/.02));
+    light+=vec3(1.,.93,.8)*(.36*fill*line(rim-.003,.002)+tip*.7);
+    light+=nectar*(.27+.42*meter.y)*spot(vec2(u,rim)/.034);
+    light+=honey*meter.z*line(rim,.024)*(1.-smoothstep(.49,.53,x));
+  }
   float base=p.y-low;
   float behind=smoothstep(.115,.54,glow.a);
   float strip=x+side*lean.x*bow-.008*behind;
@@ -131,6 +147,11 @@ void main(){
   light+=warm*across*flare*(.99*line(rim-.008,.0026)+.23*line(rim,.009)+.66*line(rim+.008,.002));
   light+=warm*flare*.59*spot(vec2((x-.522)/.012,lip/.018));
   shade+=across*.55*line(rim+.002,.006);
+#ifdef FRONT
+  float behindRim=1.-.63*air*smoothstep(.55,.95,texture(neighbours,lightUV(p)).a)*gleam(rim/.03);
+  shade*=behindRim;
+  light*=behindRim;
+#endif
   outColor=vec4(c*(1.-shade)+light,
 #ifdef FRONT
     shade

@@ -13,7 +13,7 @@ void main() {
   float aa=max(.004,.55*fwidth(d));
   if(d<.069-aa) discard;
   // The slope of the whole liquid gives one reflection across a join.
-  vec2 dx=vec2(.005,0.), dy=vec2(0.,.00385);
+  vec2 dx=vec2(.005,0.), dy=vec2(0.,.00294);
   vec2 slope=vec2(mass(at-dx)-mass(at+dx),mass(at-dy)-mass(at+dy));
   vec3 n=normalize(vec3(slope,.029+.52*max(0.,d-.069)));
   // Draw a little colour from nearby syrup, without thickening the boundary.
@@ -32,6 +32,6 @@ void main() {
   c+=vec3(1.,.94,.86)*(.49*edge*edge+.32*shine((n.y-.83)*14.)+
     .34*shine((n.x+.84)*14.)*smoothstep(-.56,.13,n.y));
   float alpha=smoothstep(.069-aa,.069+aa,d);
-  float cover=.78-.42*film;
+  float cover=.6+.18*smoothstep(.06,.23,d)-.34*film;
   outColor=vec4(c*(cover+.15),cover)*alpha;
 }

@@ -8,9 +8,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
   const bodies = new Bodies()
   const stage = makeStage(canvas, bodies)
-  const { aim, time, lean, eclipse, air } = stage.uniforms
+  const { aim, time, lean, eclipse, air, meter } = stage.uniforms
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let speed = 0,
+  let duration = 0,
+    speed = 0,
     density = 1,
     late = 0,
     samples = 0
@@ -31,6 +32,8 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       return frame.onScreen(x, y)
     },
     hear(event) {
+      if (event.kind === 'float' && event.on) duration = event.seconds
+      if (event.kind === 'juice' && event.level > 0) meter.value.y = 1
       if (event.kind === 'land') {
         speed = Math.max(-1.3, speed - event.force ** 2)
         if (event.force > .6) stage.beads.splash(event.x, event.y, Math.round(2 + 7.5 * (event.force - .6)), time.value)
@@ -48,11 +51,18 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         if (late >= 9 && density > 1) resize(frame.width, frame.height, Math.max(1, density * 0.75))
         late = samples = 0
       }
-      const floating = (game.state.floats ?? 0) > 0
+      const left = game.state.floats ?? 0
+      const floating = left > 0
       const start = !game.state.drops && game.state.phase === 'ready'
       air.value = start ? 0 : Math.min(1, Math.max(0, air.value + dt * (floating ? 1.8 : -1.45)))
       stage.uniforms.still.value = still.matches
-      frame.follow(j, dt, still.matches)
+      const level = game.state.juice ?? 0
+      const fill = floating ? left / Math.max(left, duration) : level
+      const instant = still.matches || floating || start || !level || level < meter.value.x
+      meter.value.x += (fill - meter.value.x) * (instant ? 1 : 1 - Math.exp(-dt * 11))
+      meter.value.y = still.matches || start || floating ? 0 : Math.max(0, meter.value.y - dt * 2.4)
+      meter.value.z = floating && left < 1.5 ? (still.matches ? .6 : .5 + .5 * Math.cos(left * 4 * Math.PI)) : 0
+      frame.follow(j, dt, still.matches, air.value)
       bodies.update(j, faces, dt)
       landing(j, bodies.hand, aim.value)
       if (floating) aim.value.set(0, 0, 0)

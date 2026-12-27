@@ -59,7 +59,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   mist.wrapS = mist.wrapT = RepeatWrapping
   mist.needsUpdate = true
   const uniforms = {
-    mist: {value: mist}, air: {value: 0}, still: {value: false},
+    meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},

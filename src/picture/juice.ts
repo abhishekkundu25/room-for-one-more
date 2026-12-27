@@ -3,7 +3,7 @@ import type { Juice } from '../contract'
 import { LOOKS } from './kinds/looks'
 
 export function makeFilm(plane: PlaneGeometry, halfFloat: boolean) {
-  const field = new WebGLRenderTarget(640, 832, {
+  const field = new WebGLRenderTarget(640, 1088, {
     depthBuffer: false, type: halfFloat ? HalfFloatType : UnsignedByteType,
   })
   const geometry = new InstancedBufferGeometry()
@@ -42,7 +42,7 @@ void main() {
   p.x*=1.+1.25*floorFilm;
   p.y*=1.-.18*floorFilm;
   p+=stream.xy;
-  gl_Position=vec4(p.x*2.,p.y/((rimY+.05)*.5)-1.,0.,1.);
+  gl_Position=vec4(p.x*2.,p.y/(1.7*.5)-1.,0.,1.);
   tint=dye.rgb;
 }`
 export const mass = `
@@ -56,6 +56,6 @@ out vec2 uv;
 out vec2 world;
 void main(){
   uv=.5+.5*position.xy;
-  world=vec2(uv.x-.5,uv.y*(rimY+.05));
+  world=vec2(uv.x-.5,uv.y*1.7);
   gl_Position=project(world,0.);
 }`
