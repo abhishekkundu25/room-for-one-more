@@ -60,10 +60,11 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const halos = mesh(dome(1), '#define LIGHT\n' + bodyVertex, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
+    flat in vec2 shift;
     flat in vec3 tint;
     void main(){
       float d=dot(uv,uv);
-      outColor=vec4(tint*.57,.36)*exp(-d*.63);
+      outColor=vec4(tint*.57,.36)*exp(-dot(uv-shift,uv-shift)*.63);
       float edge=1.-smoothstep(.62,1.52,d);
       silhouettes=vec4(tint,1.)*edge;
     }`)

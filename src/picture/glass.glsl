@@ -12,10 +12,21 @@ float grain(vec2 p){
 }
 
 #ifndef FRONT
+float dust(vec2 p) {
+  vec2 grid=(p+time*vec2(-.004,.007))*4.5;
+  vec2 cell=floor(grid);
+  vec3 seed=fract(cell.xyx*vec3(.1031,.103,.0973));
+  seed+=dot(seed,seed.yzx+33.33);
+  seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+  vec2 centre=.21+.58*seed.xy+.09*sin(time*vec2(.39,.24)+seed.yz*6.28);
+  float radius=mix(.012,.064,seed.z*seed.z);
+  return spot((fract(grid)-centre)/radius)*(.21-.17*seed.z)*smoothstep(.25,.67,seed.y);
+}
 vec3 room(vec2 p, vec4 glow) {
   vec2 lamp=(p-vec2(-.12,.52))*vec2(1.95,1.54);
   vec3 wall=vec3(.024,.02,.031)+vec3(.22,.129,.072)*spot(lamp);
   wall+=vec3(.11,.078,.044)*spot(lamp*2.)+glow.rgb*.27;
+  wall+=honey*dust(p)*spot(lamp*.72);
   wall+=sky*.039*spot((p-vec2(.36,1.16))*vec2(2.,3.));
   vec3 hash=fract(floor(p.xyx*vec3(520.,1100.,520.))*vec3(.1031,.103,.0973));
   hash+=dot(hash,hash.yzx+33.33);
@@ -30,6 +41,7 @@ vec3 room(vec2 p, vec4 glow) {
   table*=1.-.86*spot(vec2(p.x*1.92,y*22.));
   table+=(.022+.14*table)*stone;
   vec3 c=mix(table,wall,smoothstep(.07,.145,p.y));
+  c+=honey*.037*line(p.y-.107,.007)*gleam(x*.94);
   return c+.009*(grain(gl_FragCoord.xy)-.5);
 }
 #endif

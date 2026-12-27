@@ -1,5 +1,6 @@
 #ifdef LIGHT
 out vec2 uv;
+flat out vec2 shift;
 flat out vec3 tint;
 #else
 flat out vec3 body;
@@ -48,6 +49,7 @@ void main() {
   tint*=1.+.51*next.w-.13*melt*melt;
   vec4 wave=readBody(10);
   tint*=1.+.18*wave.w+.08*wave.z;
+  shift=clamp(wave.yx,vec2(-.65),vec2(.65))*vec2(-.52,.34);
   vec2 p=origin.xy+ray*r*3.;
   if(readBody(6).w==3.) p.y-=.052*(1.-smoothstep(.28,1.,origin.y));
   gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
