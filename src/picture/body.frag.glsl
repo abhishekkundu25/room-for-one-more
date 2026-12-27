@@ -17,21 +17,24 @@ vec2 expression(vec2 p, vec3 n) {
   return p;
 }
 
-vec3 features(vec3 color, vec2 p) {
+vec3 features(vec3 color, vec2 p, vec2 upright) {
   if(abs(p.x)>.72 || abs(p.y)>.5) return color;
   float unit=pixel/body.z;
   float side=p.x<0. ? -1. : 1.;
   vec3 ink=vec3(.048,.027,.048)+.044*color;
   if(lips.x>0. && abs(p.x)<.27){
+    // Curve the chin inward where pressure has carried it close to a contact.
+    float inset=smoothstep(.31,.69,dot(local.xy,local.xy));
+    vec2 chinPoint=mix(p,upright,.54*inset);
     float smile=lips.y, open=lips.z;
     float small=smoothstep(.009,.023,unit);
     float span=.095+.054*abs(smile)-.016*open+.018*small;
-    float t=min(1.,abs(p.x)/span);
+    float t=min(1.,abs(chinPoint.x)/span);
     float bend=smile*(.084-.026*open)*(t*t-.54);
     float width=max(.022+.011*small,.68*unit);
     float chin=open*(1.-abs(smile));
     float thick=width+open*(.084-.01*abs(smile))*(1.-t*t*(1.-chin));
-    vec2 q=vec2(max(0.,abs(p.x)-span*(1.-chin)),p.y+.22+.067*chin-bend);
+    vec2 q=vec2(max(0.,abs(chinPoint.x)-span*(1.-chin)),chinPoint.y+.22+.067*chin-bend);
     float d=length(q)-thick;
     float aa=max(.006,.65*unit);
     vec3 lip=ink+open*vec3(.43,.086,.079)*spot((q+vec2(0.,.094))*vec2(11.,25.));
@@ -134,7 +137,7 @@ void main() {
     vec2 cheek=eyeDistance-vec2(.077,-.172);
     float heat=spot(cheek*vec2(4.2,6.5))+.34*spot(cheek*vec2(2.3,3.4));
     vec3 warmth=.16*sqrt(syrup)+vec3(.46,.05,.015)-old*vec3(0.,.22,.12);
-    old+=lips.w*heat*z*warmth*(.62+.55*through);
+    old+=lips.w*heat*z*warmth*(.62+.55*through+.37*syrup.b);
   }
   if(melt>.53){
     vec3 fresh=insideJelly(c,joint,n,nextBits.w,nextBits.rgb,nextShape.z,time);
@@ -201,7 +204,7 @@ void main() {
     float pool=spot((world-aim.xy)/(width*1.38));
     c+=vec3(1.,.86,.59)*handAlpha()*(.94*arc*exp(-6.*z*z)+.23*pool);
   }
-  c=mix(features(c,pose),c,smoothstep(.67,.99,melt));
+  c=mix(features(c,pose,upright),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   if(join.w==0.) aa*=handAlpha();
   outColor=vec4(c,aa);

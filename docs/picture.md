@@ -8,6 +8,16 @@ vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float 
 
 Return the body colour with inclusions, before eyes and highlights. Both colours are display RGB from 0 to 1. In the local rotating disc, p.xy is measured in rest radii and p.z gives the depth of the front surface from its centre. The normal is a unit vector in those axes, z towards us, y up. Style is the float index in none, seeds, bubbles, flakes, swirl, core, layers and Wild. Wild takes the next kind from its mate. For Gold, add 8 to the original style. Its colour and filling show through a narrow ring of gold leaf. Seed stays between 0 and 1 and time is in seconds.
 
+## Preparing the first frame
+
+Before play, await `picture.prepare?.(told)`. The first eight tenths count completed shader programs. Three starts all eight with `compileAsync` and uses `KHR_parallel_shader_compile` when available. The ninth tenth is the submission of a 96 × 160 offscreen frame with a great merge, Float, liquid and glass beads. The last tenth waits for the GPU to return a pixel. The page can resize the canvas during preparation.
+
+## Faces and album
+
+The jar supplies the entire outline. The CPU combines the lid opening with the squint and eye size with surprise. That leaves two channels for lid slope and wink. One extra texel per jelly carries mouth visibility, smile, gape and warmth. Eye glints, suspended details and the glass lip soften near the face. A chin close to a contact bends inward with the skin. Cheeks pick up the jelly’s colour and the light passing through it.
+
+Call `portrait(dt, jellies, faces, x, y, r)` with one jelly in slot zero. All three measurements are CSS pixels. The close-up reuses the canvas, light buffers and programs. The camera and effect clocks of the paused game stay in place. The test compares the game pixels before and after drawing a portrait.
+
 ## Frame and hand
 
 `Frame.fit` reserves 100 CSS px above the held jelly and 60 below the foot in portrait, 8 and 26 in landscape. Use `onScreen` for labels and `jarX` for aim. The view can widen for a spill and rise if the pile lifts the hand. Lean moves the glass and the front of each dome but leaves the contact plane fixed. The guide sweeps the held radius against each edge of the current rings. The beam follows the true aim, the short arc shows where the lower surface would sit, and only the first jelly touched catches light on its shoulder. A pile that shifts during the fall can change where the jelly lands.
@@ -30,22 +40,26 @@ When two melt, the next material spreads from the neck. Both skins see the same 
 
 ## Checks
 
-Run each separately on port 5730. Pictures land in `.builds/14/`.
+Run each separately on port 5730. Pictures land in `.builds/20/`.
 
 ```sh
-node scripts/picture.mjs check motion peak bench
-node scripts/picture.mjs webkit check motion peak bench
+node scripts/picture.mjs check motion peak faces bench
+node scripts/picture.mjs webkit check motion peak faces bench
 node scripts/picture-game.mjs
 ```
 
 The first two build the picture fixture. They check the aim round trip and framing at 320 × 568, 568 × 320, 390 × 844, 844 × 390, 1440 × 900 and 1920 × 800. They check the rings of the largest playable hand and the largest kind, then follow a throw to verify that the rim stays fixed throughout Float. Both browsers restored a forced context loss and kept the hand clear over a fresh splash. The test samples the hand before and after adding juice at the bottom of the jar. Both kept the picture still after a simulated hard landing with reduced motion enabled and mapped the coordinates of a press back to the same point during a spill.
 
-The same 22 bodies after 70 drops appear in `high.png` at density 2 and `low.png` at density 1. The glass and small highlights lose sharpness at density 1. The two images use the same geometry, light fields and effects. The largest shader passed to WebGL measured 14,331 characters and the largest linked program used three samplers. The vertex shader reads the body data with texelFetch. There is no shadow map, textureLod or uniform block. Windows hardware was unavailable.
+The same 22 bodies after 70 drops appear in `high.png` at density 2 and `low.png` at density 1. The glass and small highlights lose sharpness at density 1. The two images use the same geometry, light fields and effects. The largest shader passed to WebGL measured 16,037 characters and the largest linked program used three samplers. The vertex shader reads the body data with texelFetch. There is no shadow map, textureLod or uniform block. Windows hardware was unavailable.
 
-At 1440 × 900 with density 2, the Chromium GPU timer gave 3.837 ms per frame at the median and 3.883 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 3.63 ms per frame. Resolution starts at device density up to 5.2 million pixels. Nine intervals over 25 ms in 90 frames lower density by a quarter down to 1. A resize re-evaluates it.
+At 1440 × 900 with density 2, the Chromium GPU timer gave 3.678 ms per frame at the median and 3.740 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 3.56 ms per frame. Resolution starts at device density up to 5.2 million pixels. Nine intervals over 25 ms in 90 frames lower density by a quarter down to 1. A resize re-evaluates it.
+
+To isolate the cost of the expressions, two builds in the same Chromium page alternated the body code from 78c6fb7 and the new code. Across 11 pairs of 16 frames with all 60 faces acting, the median paired increase was 0.071 ms of GPU time. With three acting it was 0.024 ms. Packing the 60 bodies took 0.013 to 0.014 ms per update in both builds, measured in 11 batches of 400. These numbers exclude character direction and simulation.
+
+`phone.png` and `album.png` show all thirteen in five poses. The same sheets in grey have the suffix `-grey`. The four `crowd` frames put simultaneous expressions on a real pile held still for inspection. The lit tip of the meter crosses a smile. In both browsers the brightest channel among 154 dark mouth pixels was 52 out of 255 with the meter on.
 
 Compare `aim-left.png` and `aim-right.png` for a 10 CSS px change in aim at phone size. In `gold.png` each ordinary kind sits beside its gilded twin. The spray check compares the sky pixel for pixel with and without drops trapped at the sides above the rim.
 
 The strips use the actual jar and liquid with scripted starting positions, meter changes and Float timing. Compare `ordinary.png`, `splash.png` (Gold) and `great.png` (kind 7). The full Float, the return of gravity and the last film on the glass are in `float.png`, `bang.png` and `pool.png`.
 
-The third script builds and plays the page over localhost with synthetic pointer movement and space presses in muted headless Chromium. It spends the first star if it gets one and then aims at the right edge. In one full game with one Float, 0 of 2,529 animation intervals exceeded 25 ms. The script checked a pixel in the held jelly 239 ms after navigation. Its HTML, assets, icon, manifest and worker totalled 251,433 bytes gzipped. The measurement excludes network delay beyond localhost. Frame callbacks measure browser pacing. Physical display timing was unavailable.
+The third script builds and plays the page over localhost with synthetic pointer movement and space presses in muted headless Chromium. It spends the first star if it gets one and then aims at the right edge. In one full game with one Float, 0 of 1,857 animation intervals exceeded 25 ms. After the opening animation the script checked a pixel in the held jelly 1,439 ms after navigation. Its HTML, assets, icon, manifest and worker totalled 277,578 bytes gzipped. The measurement excludes network delay beyond localhost. Frame callbacks measure browser pacing. Physical display timing was unavailable.

@@ -27,6 +27,7 @@ try {
     process.exitCode = 1
   })
   await page.goto('http://127.0.0.1:5730/')
+  await page.locator('#wake').waitFor({ state: 'detached', timeout: 5000 })
   console.log(await page.evaluate(play))
   await page.waitForTimeout(450)
   await page.screenshot({ path: '.builds/20/end.png', scale: 'css' })

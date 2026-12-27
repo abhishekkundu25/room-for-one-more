@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
-import { sheet as expressions } from './picture-faces.mjs'
+import { crowd, sheet as expressions } from './picture-faces.mjs'
 import { sequence } from './picture-peak.mjs'
 import { chromium, webkit } from './silent.mjs'
 
@@ -66,20 +66,25 @@ try {
   }, process.argv.includes('serial'))
   await page.goto('http://127.0.0.1:5730/scripts/picture.html')
   await page.waitForFunction(() => window.scene !== undefined, undefined, { timeout: 5000 })
-  console.log(await page.evaluate(async () => {
-    const canvas = document.querySelector('canvas')
-    const gl = canvas.getContext('webgl2')
-    const parallel = !!gl.getExtension('KHR_parallel_shader_compile')
-    const before = canvas.toDataURL()
-    const start = performance.now(), progress = []
-    await picture.prepare((n) => progress.push(n))
-    if (progress[0] !== 0 || progress.at(-1) !== 1 || progress.some((n, i) => i && n <= progress[i - 1]))
-      throw Error('Invalid preparation progress ' + progress)
-    if (canvas.toDataURL() !== before || draws !== links || links !== 8 || gl.getError())
-      throw Error('Expected eight draws offscreen, got ' + draws + ' for ' + links + ' programs')
-    return { parallel, progress, prepared: performance.now() - start }
-  }))
+  console.log(
+    await page.evaluate(async () => {
+      const canvas = document.querySelector('canvas')
+      const gl = canvas.getContext('webgl2')
+      const parallel = !!gl.getExtension('KHR_parallel_shader_compile')
+      const before = canvas.toDataURL()
+      const start = performance.now(),
+        progress = []
+      await picture.prepare((n) => progress.push(n))
+      if (progress[0] !== 0 || progress.at(-1) !== 1 || progress.some((n, i) => i && n <= progress[i - 1]))
+        throw Error('Invalid preparation progress ' + progress)
+      if (canvas.toDataURL() !== before || draws !== links || links !== 8 || gl.getError())
+        throw Error('Expected eight draws offscreen, got ' + draws + ' for ' + links + ' programs')
+      return { parallel, progress, prepared: performance.now() - start }
+    }),
+  )
   if (process.argv.includes('faces')) {
+    for (const [key, url] of Object.entries(await page.evaluate(crowd)))
+      await writeFile(dir + '/' + key + '.png', Buffer.from(url.split(',')[1], 'base64'))
     for (const large of [false, true]) {
       const images = await page.evaluate(expressions, large)
       for (const [key, url] of Object.entries(images))
@@ -102,7 +107,8 @@ try {
       const album = makeJar(1)
       album.hold(1, 0)
       picture.portrait(0.1, album.jellies, faces, 163, 355, 124)
-      const gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4)
+      const gl = canvas.getContext('webgl2'),
+        pixel = new Uint8Array(4)
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
       if (pixel.join() !== '13,9,8,255') throw Error('Unexpected album backdrop ' + pixel)
       draw(0)
@@ -399,7 +405,10 @@ function guide(name) {
     for (let k = 0; k < 5; k++) jar.jellies.guest[2 * k + 1] = 2
     jar.hold(2, 0, 2)
   } else {
-    load([[6, -0.205, 0.29], [5, 0.185, 0.29]])
+    load([
+      [6, -0.205, 0.29],
+      [5, 0.185, 0.29],
+    ])
     const left = name === 'aim-left'
     const hand = jar.hold(0, left ? -0.016 : 0.014, 1)
     const slot = landing(jar.jellies, hand, {

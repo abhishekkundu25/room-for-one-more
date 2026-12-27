@@ -212,7 +212,7 @@ void main(){
   shade+=across*.55*line(rim+.002,.006);
 #ifdef FRONT
   // Let the front lip pass over a face like tinted glass, even with a full meter.
-  float behindRim=1.-.88*smoothstep(.71,.99,texture(neighbours,lightUV(p)).a)*gleam(rim/.046);
+  float behindRim=1.-.985*smoothstep(.71,.99,texture(neighbours,lightUV(p)).a)*gleam(rim/.06);
   shade*=behindRim;
   light*=behindRim;
   if(aim.z>0.){
