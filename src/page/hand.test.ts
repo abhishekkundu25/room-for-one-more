@@ -82,3 +82,44 @@ it("keeps two throws separate and never drops when a float ends during a drag", 
   canvas.onpointerup!(other);
   expect(game.state.drops).toBe(0);
 });
+
+it("shows the target under the mouse and closes the hand until release", () => {
+  const { canvas, game, controls, finger } = setup(false);
+  Object.assign(canvas, { style: {} });
+  Object.assign(game.state, { hasStar: true });
+  controls.float();
+  game.jar.target = vi.fn(() => 4);
+  game.jar.grab = vi.fn(() => 4);
+  const mouse = { ...finger, pointerType: "mouse" };
+  canvas.onpointermove!(mouse);
+  controls.step(.01);
+  expect(controls.hover).toBe(4);
+  expect(game.jar.target).toHaveBeenCalledWith(.25, .5);
+  expect(canvas.style.cursor).toBe("grab");
+  canvas.onpointerdown!(mouse);
+  controls.step(.01);
+  expect(controls.hover).toBe(-1);
+  expect(canvas.style.cursor).toBe("grabbing");
+  canvas.onpointerup!(mouse);
+  controls.step(.01);
+  expect(controls.hover).toBe(4);
+  controls.cancel();
+  expect(canvas.style.cursor).toBe("");
+});
+
+it.each(["KeyF", "ArrowUp"])("%s spends the star and space throws a matching jelly without dropping", code => {
+  const { game } = setup(false);
+  vi.stubGlobal("HTMLButtonElement", class {});
+  game.jar.clear();
+  game.jar.hold(1, -.3);
+  game.jar.drop();
+  game.jar.hold(1, .3);
+  game.jar.drop();
+  Object.assign(game.state, { hasStar: true });
+  window.dispatchEvent(Object.assign(new Event("keydown"), { code }));
+  expect(game.state.floats).toBeGreaterThan(0);
+  window.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
+  expect(game.jar.jellies.vx[0]).toBeGreaterThan(1);
+  expect(game.jar.jellies.bands?.[0].slot).toBe(-1);
+  expect(game.state.drops).toBe(0);
+});

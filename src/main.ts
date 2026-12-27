@@ -225,7 +225,7 @@ function draw(time: number) {
     faces.step(dt, game.jar.jellies, game.state.danger);
     juice.step(dt * (game.state.pace ?? 1), game.jar.jellies, !!game.state.floats);
     sound.step(dt, game);
-    picture.draw(dt, game, faces, juice);
+    picture.draw(dt, game, faces, juice, controls.hover);
     if (placeTitle) {
       // Only after the draw has the camera come back from the previous spill.
       const ceiling = picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y;
