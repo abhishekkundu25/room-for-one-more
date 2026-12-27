@@ -11,7 +11,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   game.start("today");
   let throws = day;
   const useStar = star(game, timing, () => ((throws = Math.imul(throws, 1664525) + 1013904223) >>> 0) / 4294967296);
-  let empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
+  let at70 = 0, empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
   let clear = 0, firstStar = 0, floats = 0, air = 0, rescues = 0, gold = 0, wild = 0;
   const trial = player === "planner" ? jar(0) : undefined;
   let seed = Math.imul(day, 2654435761);
@@ -22,6 +22,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   let above = 0, longest = 0, hot = 0, high = 0, highLead = 0;
   let tens = 0, firstTen = 0, near = false;
   function hear(e: GameEvent) {
+    if (e.kind === "score" && state.drops <= 70) at70 = e.total;
     if (e.kind === "star" && !firstStar) firstStar = tick / 60;
     if (e.kind === "float" && e.on) floats++;
     if (e.kind === "float" && !e.on) {
@@ -89,7 +90,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   }
   return {
     day, drops: state.drops, score: state.total, seconds: tick / 60, first, lead, invalid, half,
-    empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
+    at70, empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
     sinceMerge, hot: 100 * hot / tick, highLead, unfinished: state.phase !== "over", highest, longest, largest,
   };
 }
@@ -102,7 +103,7 @@ mkdirSync(".builds/02/peak", { recursive: true });
 for (const player of players) {
   if (player === "planner" && !only) continue;
   if (only && !only.split(",").includes(player)) continue;
-  const interval = pace ? Number(pace) : player === "rush" || player === "still" ? 27 : 120;
+  const interval = pace ? Number(pace) : player === "rush" || player === "still" ? 27 : 150;
   const begin = performance.now();
   const rows = Array.from({ length: Number(count) }, (_, i) =>
     play(which === "stiff" ? makeStiffJar : makeJar, player, Number(start) + i, interval, timing));
@@ -110,7 +111,10 @@ for (const player of players) {
   type Row = typeof rows[number];
   const mean = (field: keyof Row) => (rows.reduce((sum, r) => sum + Number(r[field]), 0) / rows.length).toFixed(1);
   const n = (test: (r: Row) => boolean) => rows.filter(test).length;
+  const scores = rows.map(r => r.score).sort((a, b) => a - b);
+  const middle = (scores[Math.floor((scores.length - 1) / 2)] + scores[Math.floor(scores.length / 2)]) / 2;
   console.log(which, player, timing, count, mean("drops"), mean("score"), mean("seconds"),
+    "middle", middle, "best", scores.at(-1),
     "early", n(r => r.first > 0 && r.first <= 6), "warned", n(r => r.lead >= 2),
     "hot", mean("hot"), "highLead", n(r => r.highLead >= 2), "lead", mean("lead"), "invalid", n(r => r.invalid), "half", n(r => r.half), "unfinished", n(r => r.unfinished),
     "9", n(r => r.largest >= 9), "10", n(r => r.largest >= 10),
