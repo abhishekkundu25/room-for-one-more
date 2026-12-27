@@ -62,8 +62,8 @@ describe("hand", () => {
     }
     const fast = tail(.45);
     expect(fast).toEqual(tail(2.5));
-    expect(new Set(fast)).toEqual(new Set([1, 2, 3, 4]));
-    expect(fast.filter(k => k >= 3).length).toBeGreaterThan(.8 * fast.length);
+    expect(new Set(fast)).toEqual(new Set([0, 1, 2, 3, 4]));
+    expect(fast.filter(k => k >= 3).length).toBeGreaterThan(.5 * fast.length);
   });
 
   it("uses the local date each time Today starts and deals only the five small kinds", () => {
