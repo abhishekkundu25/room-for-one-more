@@ -5,6 +5,7 @@ import { voices } from "./voices";
 const roots = [0, -2, -1, -3, 0, -1, -2, -2];
 const answers = [[7, 5, 3], [6, 8, 7], [5, 4, 1], [4, 6, 5], [3, 5, 6]];
 const spaces = [11, 10, 13, 9, 12, 14, 11];
+const first = (kind: number) => 5 - Math.floor((kind - 1) / 2);
 
 export function makeSound(): Sound {
   // Opening the output can block a frame. Do it during load, before the first touch.
@@ -20,6 +21,7 @@ export function makeSound(): Sound {
   let plop = 0, pull = 0, squeeze = 0, pressed = false, secret = false;
   let force = 0, kind = 0, x = 0;
   let start = 0, ring = 0, glint = 0;
+  let falling = -1, hit = false;
   const notes: { kind: number; x: number; degree: number; chain: number }[] = [];
 
   function wake() {
@@ -58,19 +60,21 @@ export function makeSound(): Sound {
     wake,
     mute(on) {
       muted = on;
-      band.mute(on);
+      band.mute(on, awake);
     },
     music(on) {
       music = on;
-      band.music(on);
+      band.music(on, awake);
     },
     hear(e, j) {
       if (!awake || document.hidden) return;
       const at = ctx.currentTime + .004;
-      if (over) {
+      if (over || (falling >= 0 && e.kind === "ready")) {
         if (e.kind !== "ready" && e.kind !== "drop") return;
         band.restart(at);
-        over = false;
+        over = pressed = secret = hit = false;
+        falling = -1;
+        glint = ring = pull = plop = squeeze = 0;
         tick = 0;
         nextBeat = at + .26;
       }
@@ -79,7 +83,7 @@ export function makeSound(): Sound {
           band.drop(at, e.of, e.x);
           break;
         case "land":
-          if (e.force > force && e.force >= .075 && at >= plop) {
+          if (falling < 0 && e.force > force && e.force >= .075 && at >= plop) {
             force = e.force;
             kind = j.kind[e.slot];
             x = e.x;
@@ -93,12 +97,12 @@ export function makeSound(): Sound {
           break;
         case "score":
           if (e.of === KINDS - 1) break;
-          if (e.chain === 1) start = 7 - Math.floor(e.of / 2);
+          if (e.chain === 1) start = first(e.of + 1);
           notes.push({ kind: e.of + 1, x: e.x, degree: start + e.chain - 1, chain: e.chain });
           break;
         case "found":
           if (at >= glint) {
-            band.found(Math.max(at, ring), 7 - Math.floor((e.of - 1) / 2));
+            band.found(Math.max(at, ring), first(e.of));
             glint = at + .85;
           }
           break;
@@ -106,11 +110,15 @@ export function makeSound(): Sound {
           if (!secret) band.secret(at, e.x);
           secret = e.progress < 1;
           break;
+        case "out":
+          if (falling < 0) falling = e.slot;
+          break;
         case "over":
           over = true;
           force = 0;
           notes.length = 0;
-          band.end(at + .18, Math.sign(j.x[e.slot]) * .56, e.isBest);
+          if (!hit) band.splat(at, Math.sign(j.x[e.slot]) * .56);
+          band.end(at, e.isBest);
           break;
       }
     },
@@ -129,6 +137,15 @@ export function makeSound(): Sound {
         ring = Math.max(ring, at);
         band.ring(ring, note.kind, note.x, note.degree, note.chain);
         ring += notes.length > 2 ? .078 : .112;
+      }
+      // The last chain can keep scoring while the jelly falls outside the jar.
+      if (falling >= 0) {
+        band.rim(at, false);
+        if (!hit && j.y[falling] <= RADIUS[j.kind[falling]] * 1.15) {
+          band.splat(at, Math.sign(j.x[falling]) * .56);
+          hit = true;
+        }
+        return;
       }
       let pressure = 0, side = 0, rim = false;
       for (let i = 0; i < j.end; i++) {

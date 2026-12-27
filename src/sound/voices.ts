@@ -113,11 +113,13 @@ export function voices(ctx: AudioContext) {
 
   return {
     rim,
-    mute(on: boolean) {
-      master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, .009);
+    mute(on: boolean, awake: boolean) {
+      if (awake) master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, .009);
+      else master.gain.value = on ? 0 : 1;
     },
-    music(on: boolean) {
-      music.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .035);
+    music(on: boolean, awake: boolean) {
+      if (awake) music.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .035);
+      else music.gain.value = on ? 1 : 0;
     },
     drop(at: number, kind: number, x: number) {
       bubble(pan(x), at, hz(9 - kind), .055);
@@ -138,8 +140,8 @@ export function voices(ctx: AudioContext) {
       const out = pan(x);
       body(out, at, kind, .108);
       // Crossfade to the octave below as the run climbs out of the sweet spot.
-      const high = degree < 15 ? degree : 10 + degree % 5;
-      const blend = Math.max(0, (high - 10) / 5);
+      const high = degree < 18 ? degree : 13 + (degree - 13) % 5;
+      const blend = Math.max(0, (high - 13) / 5);
       const gain = .177 + .009 * Math.min(5, chain - 1);
       const tail = .18 + kind * .013 + .022 * Math.min(4, chain - 1);
       glass(out, at + .009, high, gain * Math.sqrt(1 - blend), tail);
@@ -147,7 +149,7 @@ export function voices(ctx: AudioContext) {
       if (chain > 1) {
         const accent = chain === 3 || chain === 5 || chain === 8;
         const left = chain % 2 === 0;
-        felt(pan(left ? -.44 : .44), at + .061, high - 5, accent ? .069 : .036);
+        felt(pan(left ? -.44 : .44), at + .061, high > 12 ? high - 10 : high - 5, accent ? .069 : .036);
       }
     },
     found(at: number, degree: number) {
@@ -172,14 +174,16 @@ export function voices(ctx: AudioContext) {
       tone(out, at, hz(-5), .22, .53, .13, hz(7));
       for (let i = 0; i < 5; i++) glass(pan(.52 * Math.cos(i * 2.5)), at + .74 + i * .065, 3 + i * 2, .087, .44);
     },
-    end(at: number, x: number, best: boolean) {
+    splat(at: number, x: number) {
       ending.gain.setTargetAtTime(1, at, .01);
-      rim(at, false);
-      play.gain.setTargetAtTime(0, at, .055);
       const out = pan(x, ending);
       tone(out, at, 68, .28, .006, .089, 251);
       mist(out, at, 490, .39, .004, .044);
       for (let i = 0; i < 7; i++) bubble(out, at + i * i * .004, 288 + (i * 211) % 470, .066 - i * .006);
+    },
+    end(at: number, best: boolean) {
+      rim(at, false);
+      play.gain.setTargetAtTime(0, at, .055);
       if (best) {
         felt(ending, at + .55, 0, .089);
         [5, 7, 8, 10].forEach((d, i) => glass(ending, at + .55 + i * .143, d, .09, .37));
