@@ -46,13 +46,15 @@ void main() {
     // Both halves see one continuous interior before the solver changes the slot.
     vec2 offset=.5*join.xy/body.z;
     vec2 arm=q-offset;
-    float h=abs(dot(arm,offset))/max(.0001,length(arm));
+    float h=dot(arm,offset)/max(.0001,length(arm));
+    h=sqrt(h*h+.038*dot(offset,offset));
     float radius=h+sqrt(max(.1,1.-dot(offset,offset)+h*h));
     joint.xy=arm/radius;
     joint.z=sqrt(max(0.,1.-dot(joint.xy,joint.xy)));
     center+=.5*join.xy*fuse;
     lightUVs=mix(q,arm*nextShape.x,fuse);
-    n=normalize(mix(n,vec3(joint.xy,joint.z*radius*nextShape.x),fuse));
+    vec2 slope=joint.xy-.27*axis*dot(axis,joint.xy);
+    n=normalize(mix(n,vec3(slope,joint.z*radius*nextShape.x),fuse));
     z=max(n.z,0.);
   }
   float path=mix(local.z,joint.z,fuse)*(1.15+.34*n.y);
@@ -105,7 +107,7 @@ void main() {
   c+=edge*(vec3(.39,.35,.37)+.66*syrup)*(.25+.72*abs(n.y));
   c+=reflection*thin*.18;
   vec4 contact=texture(neighbours,lightUV(world+.078*body.z*n.xy));
-  c*=1.-.73*smoothstep(.39,.86,contact.a)*(1.-smoothstep(.03,.245,z));
+  c*=1.-.73*(1.-fuse)*smoothstep(.39,.86,contact.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck*(1.-fuse));
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;

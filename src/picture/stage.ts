@@ -65,13 +65,15 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     flat out vec3 tint;
     void main(){
       vec4 body=readBody(0);
-      vec2 p=body.xy+position.xy*body.z*3.;
+      vec4 join=readBody(6);
+      float fuse=smoothstep(.53,.98,join.z);
+      vec2 p=body.xy+.5*join.xy*fuse+position.xy*body.z*3.*mix(1.,1./readBody(9).x,fuse);
       gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
       uv=position.xy*3.;
       vec4 next=readBody(7);
-      float melt=readBody(6).z;
+      float melt=join.z;
       tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
-      tint*=1.+.6*next.w+.22*melt*melt;
+      tint*=1.+.6*next.w+.22*melt*melt-.46*fuse;
     }`, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
