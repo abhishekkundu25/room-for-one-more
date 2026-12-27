@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { KINDS } from "../../contract";
-import { LOOKS } from "./looks";
+import { LOOKS, WILD, GOLD } from "./looks";
 
 test("each kind has a name, a mould, a filling and a temper within bounds", () => {
   expect(LOOKS).toHaveLength(KINDS);
   expect(new Set(LOOKS.map(l => l.name)).size).toBe(KINDS);
   expect(new Set(LOOKS.map(l => l.inside)).size).toBe(6);
-  for (const l of LOOKS) {
+  for (const l of [...LOOKS, WILD, GOLD]) {
     expect(l.name.length).toBeGreaterThan(0);
     for (const n of [...l.tint, ...l.insideTint, l.cloud, l.lift, l.notice, l.eyes.apart, l.eyes.size]) {
       expect(n).toBeGreaterThanOrEqual(0);

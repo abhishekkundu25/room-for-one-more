@@ -65,3 +65,16 @@ export const LOOKS: readonly JellyLook[] = [
     eyes: { apart: .48, size: .068, up: .005 }, notice: .235, linger: .88, lift: .44,
   },
 ];
+
+// The guests borrow a kind's size. Gold also keeps that kind's colour at its heart.
+export const WILD: JellyLook = {
+  name: "Wild", tint: [.74, .82, .98], cloud: .31, ridges: 0, deep: 0,
+  inside: "none", insideTint: [1, .97, .87],
+  eyes: { apart: .56, size: .112, up: .04 }, notice: .05, linger: 2.3, lift: 1,
+};
+
+export const GOLD: JellyLook = {
+  name: "Gold", tint: [1, .56, .045], cloud: .06, ridges: 12, deep: .074,
+  inside: "none", insideTint: [1, .9, .48],
+  eyes: { apart: .55, size: .104, up: .05 }, notice: .08, linger: 1.9, lift: .98,
+};
