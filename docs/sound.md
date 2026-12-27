@@ -12,11 +12,23 @@ Make one sound instance at load. Opening the audio device can stall the caller. 
 
 ## Silent checks
 
-Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The eleven checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
+Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The seventeen checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
 
-Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/05`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. The isolated chain is scripted. Changes to the jar or rules can change the game.
+Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/09`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. The isolated chain is scripted. The bounce take uses the real jar for the drop, press and release, with a simulated end at three seconds. Changes to the jar or rules can change the game.
 
-## Mix and impact checks
+## Following a squeeze
+
+The loudest landing gets one voice. For each frame the sound reads that jelly’s outline, following its ID so a merge ends the swing. When the jelly stops stretching taller and starts to widen again, a small upward bend follows. Its level comes from the change in shape since the last turn. Holding the shape still holds back the next accent indefinitely.
+
+A descending jelly under pressure can start a creak when it narrows below 89% of its resting diameter and stretches above 105% in height. Recovering 96% of its width gives the plop. Only one jelly can own that sound at a time. A wave takes the strongest new shiver on each front, panned to its place in the pile. Sixty identical simultaneous shivers produce the same samples as one within a single bit of 16-bit PCM.
+
+Keep calling `step` after the game ends. The strongest finger pressure picks a jelly, including one outside the jar. The press bends down and the release bends up. Large jellies speak lower. Upper harmonics give the low notes some presence through the phone filter.
+
+With jar revision `200924e`, one paired Chromium run used the same 100 drops and 78 merges for both mixes. The previous sound (`482b407`) and this one measured −14.6 LUFS and −3.8 dBTP each. The phone simulations both measured −20.4 LUFS. The difference between the two full renders was 22.4 dB below the earlier mix by RMS. The new graph reached 79 sources including fading tails. Scheduling took 0.1 ms at p99 and 0.6 ms worst over 5,700 frames.
+
+In the isolated small drop, six rebound accents peaked one or two frames after the six corresponding maximum stretches at 60 Hz. Their levels fell from −30.5 to −44.2 dBFS RMS, measured in frame-length windows after subtracting the previous render. The finger goes down at four seconds and lifts at 4.5 seconds. Both Chromium and WebKit passed the small and large drop tests. No sound was played.
+
+## Phase 1 mix and impact checks
 
 The reference was the saved 60-second Thin Skin run. Its three local renders each measured −16.2 LUFS integrated and −1.7 dBTP with the same FFmpeg EBU R128 meter. The new mix raises low levels, rounds off coincident peaks and gives close or high chain notes less gain.
 

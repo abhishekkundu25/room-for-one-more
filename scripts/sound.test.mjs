@@ -14,10 +14,10 @@ function sameAudio(a, b) {
   assert.ok(max <= 1, `maximum sample difference ${max}`);
 }
 
-function rms(data, from, to) {
+function rms(data, from, to, channel = 0) {
   let sum = 0, count = 0;
   for (let i = Math.round(from * 48000); i < Math.round(to * 48000); i++) {
-    sum += (data.readInt16LE(4 * i) / 32768) ** 2;
+    sum += (data.readInt16LE(4 * i + 2 * channel) / 32768) ** 2;
     count++;
   }
   return Math.sqrt(sum / count);
@@ -215,4 +215,13 @@ test("a real drop rings, settles, then responds to a press and release", async (
     assert.ok(rms(data, 4.5, 4.55) > .025);
     assert.equal(rms(data, 5.3, 5.5), 0);
   }
+});
+
+test("the shiver crosses the pile as each side moves", async () => {
+  const { data } = await s.render({ seconds: 1, music: false, events: [
+    { at: .1, kind: "shape", x: -.4, slot: 0, shiver: .75 },
+    { at: .2, kind: "shape", x: .4, slot: 1, shiver: .48 },
+  ] });
+  assert.ok(rms(data, .1, .15, 0) > 2 * rms(data, .1, .15, 1));
+  assert.ok(rms(data, .2, .25, 1) > 2 * rms(data, .2, .25, 0));
 });
