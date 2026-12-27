@@ -92,6 +92,16 @@ test("mates look at each other and their successor opens, blinks, opens", () => 
   expect(now[0].open).toBeGreaterThan(.9);
 });
 
+test("a high pile in the middle leaves everyone's attention on the hand", () => {
+  const { j, advance, now } = scene(3);
+  j.place[2] = 0;
+  j.kind[1] = 10;
+  j.x.set([0, -.08, .4]);
+  j.y.set([.5, JAR.rim, 1.4]);
+  advance(25, .9);
+  expect(now[0].lookX).toBeGreaterThan(.3);
+});
+
 test("everyone looks past the hand to the rim and down at the fallen one", () => {
   const { j, advance, faces, now } = scene(4);
   j.x.set([0,.46,-.3,-.1]);

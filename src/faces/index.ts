@@ -51,8 +51,10 @@ export function makeFaces(): Faces {
         else if (j.place[i] === 3 && fallen < 0) fallen = i;
         else if (danger > 0 && j.place[i] === 2) {
           const r = RADIUS[j.kind[i]];
-          const edge = Math.abs(j.x[i]) + r;
-          const score = edge + Math.min(0, j.y[i] - JAR.rim);
+          // Compare the gap to the lip in body radii, so a big neighbour
+          // higher in the middle cannot steal attention from a small spill.
+          const gap = JAR.width / 2 - Math.abs(j.x[i]);
+          const score = 1.1 - (gap + Math.max(0, JAR.rim - j.y[i])) / r;
           if (j.y[i] + r > JAR.rim && score > risk) {
             risk = score;
             rim = i;
