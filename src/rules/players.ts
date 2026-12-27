@@ -1,12 +1,16 @@
-import { JAR, RADIUS, type Game } from "../contract.ts";
+import { JAR, RADIUS, type Game, type Jar } from "../contract.ts";
 
-export const players = ["random", "careful", "centre", "edge", "alternate", "lowest", "rush", "still"] as const;
+export const players = ["random", "careful", "centre", "edge", "alternate", "lowest", "rush", "still", "planner"] as const;
 export type Player = typeof players[number];
 
-export function choose(player: Player, game: Game, random: () => number) {
+export function choose(player: Player, game: Game, random: () => number, trial?: Jar): number {
   const { state, jar: { jellies: j } } = game;
   const r = RADIUS[state.holds], edge = .5 - r;
   switch (player) {
+    case "planner": {
+      if (!trial) throw Error("A planner needs a second jar");
+      return plan(game, trial);
+    }
     case "random": case "rush": return edge * (2 * random() - 1);
     case "centre": case "still": return 0;
     case "edge": return -edge;
@@ -37,6 +41,41 @@ export function choose(player: Player, game: Game, random: () => number) {
         cost += Math.max(0, y + r - JAR.rim) * 3;
         if (hit >= 0 && j.kind[hit] === state.next) cost += .24;
         if (hit >= 0 && j.kind[hit] < state.holds) cost += .15;
+      }
+    }
+    if (cost < best) { best = cost; aim = x; }
+  }
+  return aim;
+}
+
+// Try the careful player’s aim and seven alternatives in a copy of the visible pile.
+function plan(game: Game, trial: Jar) {
+  const { holds, next } = game.state;
+  let aim = choose("careful", game, Math.random);
+  const pile = game.jar.save(), edge = .5 - RADIUS[holds];
+  const j = trial.jellies;
+  let best = Infinity;
+  for (let p = -1; p <= 6; p++) {
+    const x = p === -1 ? aim : edge * (p / 3 - 1);
+    trial.load(pile);
+    trial.hold(holds, x);
+    trial.drop();
+    let cost = p === -1 ? -.35 : 0;
+    trial.step(.95, e => {
+      if (e.kind === "out") cost += 100;
+      if (e.kind === "melt") cost -= .7;
+    });
+    cost += trial.top + Math.max(0, trial.top - JAR.rim) * 3;
+    for (let i = 0; i < j.end; i++) {
+      if (!j.id[i] || j.place[i] !== 2) continue;
+      const kind = j.kind[i];
+      cost += .4 * Math.abs(j.x[i] - Math.max(-.35, .35 - .17 * kind));
+      if (kind === next && j.mate[i] < 0) {
+        let open = true;
+        for (let b = 0; b < j.end; b++) {
+          if (j.id[b] && j.y[b] > j.y[i] && Math.abs(j.x[b] - j.x[i]) < RADIUS[j.kind[b]] + RADIUS[next]) open = false;
+        }
+        if (open) cost -= .35;
       }
     }
     if (cost < best) { best = cost; aim = x; }
