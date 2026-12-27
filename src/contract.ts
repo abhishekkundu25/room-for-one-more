@@ -245,23 +245,16 @@ export interface Face {
   lid?: number;
   /** Signed, viewer's left eye shut to viewer's right eye shut. */
   wink?: number;
-  /** Signed, left to right. Only the picture leans. */
-  lean?: number;
-  /** Signed, squat to tall. */
-  puff?: number;
 }
 
 /** The album writes a single face. Times since opening and since the last poke are in seconds. */
 export type Portrait = (face: Face, kind: Kind, guest: Guest, seconds: number, pokedFor?: number) => void;
 
-export type Act = "giggle" | "yawn" | "sigh" | "gasp" | "hm" | "grumble" | "purr" | "ta-da";
-
 export interface Faces {
   /** One for each slot. */
   readonly now: readonly Face[];
   hear(event: GameEvent): void;
-  /** A voice cue only when a featured expression starts. */
-  step(dt: number, jellies: Jellies, danger: number, voice?: (slot: number, act: Act) => void): void;
+  step(dt: number, jellies: Jellies, danger: number): void;
 }
 
 export interface Picture {
