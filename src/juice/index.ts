@@ -1,9 +1,14 @@
-import { RADIUS, RING, type Jellies, type MakeJuice } from "../contract.ts";
+import { RADIUS, RING, type GameEvent, type Jellies, type MakeJuice } from "../contract.ts";
 
 const ceiling = 1.64,
   cap = 600,
   cells = 32,
   stride = cells + 2;
+export function splashes(event: GameEvent) {
+  if (event.kind === "merge") return event.of >= 6 || event.guest === 2;
+  return event.kind === "score" && event.chain >= 4 && event.of < 6;
+}
+
 export const makeJuice: MakeJuice = (seed) => {
   const field = () => new Float32Array(cap);
   const x = field(),
@@ -15,7 +20,8 @@ export const makeJuice: MakeJuice = (seed) => {
     kind = new Int8Array(cap);
   const heads = new Int16Array(stride * (Math.ceil(cells * ceiling) + 2)),
     next = new Int16Array(cap);
-  let airborne = false;
+  let airborne = false,
+    poured = false;
   let end = 0,
     old = 0,
     state = seed,
@@ -35,10 +41,11 @@ export const makeJuice: MakeJuice = (seed) => {
     along: number,
     across: number,
     second: boolean,
+    small = false,
   ) {
     const r = RADIUS[of],
-      rows = second ? 2 : 3,
-      n = 6 + of * 2;
+      rows = small ? 1 : second ? 2 : 3,
+      n = small ? 9 : 6 + of * 2;
     for (let side = -1; side <= 1; side += 2) {
       const speed = (second ? 0.66 : 1) * (1.1 + random() * 0.5 + r * 2);
       const curl = side * (0.45 + random() * 0.6) + across * 0.22;
@@ -59,7 +66,7 @@ export const makeJuice: MakeJuice = (seed) => {
           vy[i] = dy * kick + dx * twist + 0.38 + 0.33 * t;
           radius[i] = mist ? 0.004 + 0.003 * random() : 0.01 + 0.004 * random() - 0.0015 * t;
           kind[i] = of;
-          life[i] = 10 + random() * 12;
+          life[i] = 4.1 + random() * 0.8;
         }
       }
     }
@@ -120,7 +127,7 @@ export const makeJuice: MakeJuice = (seed) => {
       dot = Math.min(0.02, nx * ux + ny * uy);
     vx[i] = j.vx[k] + (ux - nx * dot) * 0.75;
     vy[i] = j.vy[k] + (uy - ny * dot) * 0.75;
-    if (!floats && y[i] < 0.11) life[i] -= 0.024;
+    if (!floats) life[i] -= y[i] < 0.11 ? 0.004 : 0.013;
   }
   function coat(j: Jellies, k: number, floats: boolean) {
     let l = 0.5,
@@ -187,7 +194,6 @@ export const makeJuice: MakeJuice = (seed) => {
         y[i] = ceiling - r;
         vy[i] *= -0.22;
       }
-      if (floats) continue;
       life[i] -= 1 / 60;
       if (life[i] < 1) radius[i] *= 0.94;
       if (life[i] <= 0) {
@@ -216,12 +222,13 @@ export const makeJuice: MakeJuice = (seed) => {
     clear() {
       end = old = ticks = 0;
       state = seed;
-      airborne = false;
+      airborne = poured = false;
     },
     hear(event, j) {
       if (event.kind === "melt") {
-        const { a, b } = event,
-          dx = j.x[b] - j.x[a],
+        const { a, b } = event;
+        if (j.kind[a] < 6 || j.kind[b] < 6) return;
+        const dx = j.x[b] - j.x[a],
           dy = j.y[b] - j.y[a],
           d = Math.sqrt(dx * dx + dy * dy) || 1;
         const ux = j.vx[a] + j.vx[b],
@@ -237,10 +244,24 @@ export const makeJuice: MakeJuice = (seed) => {
           false,
         );
       }
-      if (event.kind === "merge") {
-        const k = event.slot,
+      if (event.kind === "merge" || event.kind === "score") {
+        const small = event.kind === "score";
+        if (!small) poured = false;
+        if (poured || !splashes(event)) return;
+        poured = !small;
+        const k = small ? -1 : event.slot,
           dy = random() - 0.5;
-        burst(event.x, event.y, event.of, Math.sqrt(1 - dy * dy), dy, k >= 0 ? j.vx[k] : 0, k >= 0 ? j.vy[k] : 0, true);
+        burst(
+          event.x,
+          event.y,
+          event.of,
+          Math.sqrt(1 - dy * dy),
+          dy,
+          k >= 0 ? j.vx[k] : 0,
+          k >= 0 ? j.vy[k] : 0,
+          true,
+          small,
+        );
       }
     },
     step(dt, j, floats) {
