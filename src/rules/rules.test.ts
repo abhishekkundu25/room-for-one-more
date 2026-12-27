@@ -47,6 +47,25 @@ describe("hand", () => {
     expect(events.map(e => e.kind)).toEqual(["ready", "drop", "ready"]);
   });
 
+  it("keeps small jellies in the late preview and deals the same order at either pace", () => {
+    function tail(delay: number) {
+      const { game, step } = scene();
+      game.start("today");
+      const draws = [];
+      for (let n = 1; n <= 350; n++) {
+        if (n >= 150) draws.push(game.state.holds);
+        game.drop();
+        game.jar.clear();
+        step(delay);
+      }
+      return draws;
+    }
+    const fast = tail(.45);
+    expect(fast).toEqual(tail(2.5));
+    expect(new Set(fast)).toEqual(new Set([1, 2, 3, 4]));
+    expect(fast.filter(k => k >= 3).length).toBeGreaterThan(.8 * fast.length);
+  });
+
   it("uses the local date each time Today starts and deals only the five small kinds", () => {
     function order(hour: number, day = 23) {
       const game = makeGame(flat, memory(), () => new Date(2026, 3, day, hour));

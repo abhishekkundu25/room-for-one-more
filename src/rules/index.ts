@@ -47,11 +47,13 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const p = ((bits ^ (bits >>> 15)) >>> 0) / 4294967296;
     // Two kinds through drop six give the opening lesson a chance even with a wandering hand.
     if (state.drops < 5) return p < .52 ? 1 : 2;
+    // In very long games the preview still offers a small jelly one time in ten.
     const late = Math.min(1, Math.max(0, (state.drops - 78) / 56));
-    if (p < .24 - .14 * late) return 0;
-    if (p < .46 - .25 * late) return 1;
-    if (p < .66 - .31 * late) return 2;
-    return p < .84 - .22 * late ? 3 : 4;
+    const finish = Math.min(1, Math.max(0, (state.drops - 138) / 10));
+    if (p < .24 - .14 * late - .10 * finish) return 0;
+    if (p < .46 - .25 * late - .17 * finish) return 1;
+    if (p < .66 - .31 * late - .25 * finish) return 2;
+    return p < .84 - .22 * late - .24 * finish ? 3 : 4;
   }
 
   function ready() {
