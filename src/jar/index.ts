@@ -1,4 +1,4 @@
-import { JAR, MOST, RADIUS, RING, type JarEvent, type MakeJar, type JarSave } from "../contract.ts";
+import { JAR, MOST, RADIUS, RING, type Band, type JarEvent, type MakeJar, type JarSave } from "../contract.ts";
 
 const HZ = 120,
   rim = JAR.rim,
@@ -69,6 +69,46 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   const finger = { x: 0, y: 0, strength: 0, slot: -1 };
   const bendX = floats(),
     bendY = floats();
+  const bands: [Band, Band] = [
+    { slot: -1, x: 0, y: 0 },
+    { slot: -1, x: 0, y: 0 },
+  ];
+  let floating = false,
+    safe = 0;
+  function float(on: boolean) {
+    if (floating === on) return;
+    floating = on;
+    safe = on ? 0 : 2 * HZ;
+    still = 0;
+    finger.slot = bands[0].slot = bands[1].slot = -1;
+    finger.strength = 0;
+    for (let i = 0; i < end; i++)
+      if (id[i] && place[i] && place[i] !== 3) {
+        const angle = Math.abs(Math.imul(seed ^ id[i], 2654435761)) % RING;
+        vx[i] = on ? 0.28 * ux[angle] - 0.35 * x[i] : clamp(vx[i] * 0.25, 0.3);
+        vy[i] = on ? 0.35 + 0.3 * uy[angle] - 0.45 * y[i] : -0.85;
+        launch[i] = 0;
+        da[i] += (on ? -0.16 : 0.2) * frequency(radius[i]);
+        pulse(i, 0.52);
+      }
+  }
+  function drift(i: number) {
+    const band = bands[0].slot === i ? bands[0] : bands[1].slot === i ? bands[1] : null;
+    if (band) {
+      const dx = band.x - x[i],
+        dy = band.y - y[i];
+      const gain = Math.min(27, 3.8 / Math.sqrt(dx * dx + dy * dy));
+      vx[i] += (dx * gain - vx[i]) * 0.34;
+      vy[i] += (dy * gain - vy[i]) * 0.34;
+    } else {
+      const phase = (id[i] * 7) % RING;
+      vx[i] += (0.12 * ux[phase] - 0.18 * x[i] - vx[i]) * 0.008;
+      vy[i] += (0.13 * uy[phase] + 0.24 * (rim * 0.5 - y[i]) - vy[i]) * 0.008;
+    }
+    const k = (frequency(radius[i]) ** 2 * 0.19) / (1 + vx[i] * vx[i] + vy[i] * vy[i]);
+    da[i] += k * (vx[i] * vx[i] - vy[i] * vy[i]);
+    db[i] += k * 2 * vx[i] * vy[i];
+  }
   function pulse(i: number, force: number) {
     if (force < 0.1 || shiver[i] >= force) return;
     shiver[i] = force;
@@ -109,6 +149,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       finger.slot = -1;
       finger.strength = 0;
     }
+    if (bands[0].slot === i) bands[0].slot = -1;
+    if (bands[1].slot === i) bands[1].slot = -1;
     id[i] = 0;
     if (mate[i] >= 0) {
       melt[mate[i]] = 0;
@@ -175,6 +217,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function clear() {
     while (end) remove(end - 1);
     held = -1;
+    floating = false;
+    safe = 0;
+    for (const band of bands) band.x = band.y = 0;
     finger.x = finger.y = finger.strength = 0;
     finger.slot = -1;
     serial = ticks = level.unrest = level.top = pull = still = px = py = reach = 0;
@@ -213,12 +258,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
     const r = radius[i],
       f = frequency(r);
-    const sag = place[i] === 1 ? -0.085 * give : Math.min(0.057, r * r * 1.2) * give;
+    const sag = floating ? 0 : place[i] === 1 ? -0.085 * give : Math.min(0.057, r * r * 1.2) * give;
     da[i] = (da[i] - f * f * (a[i] - sag)) * (1 - 0.192 * f);
     db[i] = (db[i] - f * f * b[i]) * (1 - 0.192 * f);
     a[i] = clamp(a[i] + da[i], 0.4);
     b[i] = clamp(b[i] + db[i], 0.4);
-    if (place[i] === 1) {
+    if (!floating && place[i] === 1) {
       a[i] += (launch[i] ? 0.15 : -0.075) * 0.28 - a[i] * 0.28;
       da[i] = 0;
       b[i] *= 0.74;
@@ -235,6 +280,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     rx[i] = (old - angle * ry[i]) * inv;
     ry[i] = (ry[i] + angle * old) * inv;
     spin[i] *= 0.94;
+    if (floating && place[i] !== 3) return drift(i);
     vx[i] *= 0.996;
     if (launch[i]) launch[i]--;
     else vy[i] -= 7 / HZ;
@@ -267,7 +313,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         vy[i] = (dy / d) * (1.2 + 2 * strand[i]) * pull;
       }
     } else strand[i] = 0;
-    if (y[i] > rim && place[i] === 2 && mate[i] < 0) {
+    if (!safe && y[i] > rim && place[i] === 2 && mate[i] < 0) {
       // On the crown of the heap even a tiny lean runs downhill.
       const height = y[i] - rim;
       const lean = x[i] === 0 ? (id[i] % 2 ? -0.001 : 0.001) : x[i];
@@ -339,6 +385,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function glass(i: number, heard: Hear) {
     const r = radius[i];
     if (y[i] < r * 1.6) contact(i, -1, 0, -1, support(i, 0, -1) - y[i], 0.17, heard);
+    if ((floating || safe) && place[i] !== 3) {
+      const side = x[i] < 0 ? -1 : 1;
+      contact(i, -1, side, 0, support(i, side, 0) + Math.abs(x[i]) - 0.5, 0.03, heard);
+      if (floating) contact(i, -1, 0, 1, support(i, 0, 1) + y[i] - rim, 0.03, heard);
+      return;
+    }
     const side = x[i] < 0 ? -1 : 1,
       gap = 0.5 + lip - Math.abs(x[i]),
       up = Math.max(0, y[i] - rim + lip);
@@ -374,8 +426,15 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         ny = d ? dy / d : 1;
       let depth = support(i, nx, ny) + support(j, nx, ny) - d;
       if (place[i] !== 3 && place[j] !== 3 && kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0) {
-        if (depth < -0.001) touch[p] = 0;
-        else if (++touch[p] >= 0.1 * HZ) {
+        if (floating && depth > -0.42 * sum) {
+          const tug = 0.016;
+          vx[i] += nx * tug;
+          vy[i] += ny * tug;
+          vx[j] -= nx * tug;
+          vy[j] -= ny * tug;
+        }
+        if (depth < (floating ? -0.009 : -0.001)) touch[p] = 0;
+        else if (++touch[p] >= (floating ? 3 : 0.1 * HZ)) {
           mate[i] = j;
           mate[j] = i;
           const e = meltEvent[i];
@@ -437,6 +496,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     }
     if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
+    if ((floating || safe) && place[i] !== 3) {
+      plane(i, x[i] < 0 ? -1 : 1, 0, 0.5 - Math.abs(x[i]));
+      if (floating) plane(i, 0, 1, rim - y[i]);
+      return;
+    }
     const side = x[i] < 0 ? -1 : 1,
       gap = 0.5 + lip - Math.abs(x[i]),
       up = Math.max(0, y[i] - rim + lip);
@@ -577,13 +641,22 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (id[i] && place[i]) {
         const r = radius[i];
         // In a loaded pile the skin can pump energy into a neighbour after a delayed bulge.
-        if (place[i] === 2 && y[i] < rim && press[i] > 0.16 && age[i] - last[i] > 0.6 && !shiver[i] && !strand[i]) {
+        if (
+          !floating &&
+          place[i] === 2 &&
+          y[i] < rim &&
+          press[i] > 0.16 &&
+          age[i] - last[i] > 0.6 &&
+          !shiver[i] &&
+          !strand[i]
+        ) {
           vx[i] *= 0.92;
           vy[i] *= 0.92;
         }
         if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.025) spin[i] *= 0.6;
         // Rising through the pile costs energy. A push from below must not become a launch.
-        if (place[i] === 2 && !strand[i] && y[i] > 1.5 * r && vy[i] > 0) vy[i] /= Math.sqrt(1 + 7 * vy[i] * vy[i]);
+        if (!floating && place[i] === 2 && !strand[i] && y[i] > 1.5 * r && vy[i] > 0)
+          vy[i] /= Math.sqrt(1 + 7 * vy[i] * vy[i]);
         x[i] += vx[i] / HZ;
         y[i] += vy[i] / HZ;
         if (y[i] < 0.68 * r) {
@@ -591,8 +664,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           vy[i] = Math.max(0, vy[i]);
         }
         // Keep the separation, but dissipate recoil above a half-radius hop (v² = 2gh).
-        if (!strand[i] && vy[i] > 0 && vy[i] * vy[i] > 7 * r) vy[i] = Math.sqrt(7 * r);
-        if (place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
+        if (!floating && !strand[i] && vy[i] > 0 && vy[i] * vy[i] > 7 * r) vy[i] = Math.sqrt(7 * r);
+        if (floating && place[i] !== 3 && y[i] > rim - 0.68 * r) {
+          y[i] = rim - 0.68 * r;
+          vy[i] = Math.min(0, vy[i]);
+        }
+        if (!floating && !safe && place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
           if (held >= 0) {
             remove(held);
             held = -1;
@@ -607,7 +684,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           heard(e);
         }
         if (place[i] === 3 && y[i] > rim) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5001, Math.abs(x[i]));
-        if (y[i] <= rim) {
+        if (y[i] <= rim || safe) {
           if (place[i] === 3) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5 + 0.7 * r, Math.abs(x[i]));
           else if (Math.abs(x[i]) > 0.5 - 0.7 * r) {
             x[i] = clamp(x[i], 0.5 - 0.7 * r);
@@ -618,7 +695,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     for (let i = 0; i < end; i++) {
       const j = mate[i];
       if (j > i) {
-        melt[j] = melt[i] += 1 / (0.22 * HZ);
+        melt[j] = melt[i] += 1 / ((floating ? 0.15 : 0.22) * HZ);
         level.unrest = 1;
         if (melt[i] >= 1) merge(i, j, heard);
       }
@@ -665,7 +742,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         );
       }
     sway();
-    if (level.unrest < 0.047 && !pull && !finger.strength) {
+    if (safe) safe--;
+    if (!floating && !safe && level.unrest < 0.047 && !pull && !finger.strength) {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
         level.unrest = 0;
@@ -723,6 +801,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     const hand = held < 0 ? null : { slot: held, kind: kind[held], motion: columns.map((field) => field[held]) };
     const clock = {
       finger: { ...finger },
+      floating,
+      safe,
+      bands: bands.map((band) => ({ ...band })),
       serial,
       ticks,
       top: level.top,
@@ -739,6 +820,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   }
   function resume(from: ReturnType<typeof save>) {
     const c = from.clock;
+    floating = c.floating ?? false;
+    safe = c.safe ?? 0;
+    if (c.bands) for (let f = 0; f < 2; f++) Object.assign(bands[f], c.bands[f]);
     if (c.finger) Object.assign(finger, c.finger);
     if (
       ![c.serial, c.ticks, c.top, c.unrest, c.still, c.px, c.py, c.pull, c.reach].every(Number.isFinite) ||
@@ -780,6 +864,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         return end;
       },
       id,
+      bands,
       kind,
       x,
       y,
@@ -806,6 +891,32 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     },
     get unrest() {
       return level.unrest;
+    },
+    float,
+    grab(cx, cy, f = 0) {
+      if (!floating) return -1;
+      let best = Infinity,
+        slot = -1;
+      for (let i = 0; i < end; i++)
+        if (id[i] && place[i] && place[i] !== 3 && i !== bands[1 - f].slot && mate[i] < 0) {
+          const d = ((cx - x[i]) ** 2 + (cy - y[i]) ** 2) / (radius[i] + 0.035) ** 2;
+          if (d <= 1 && d < best) {
+            slot = i;
+            best = d;
+          }
+        }
+      bands[f].slot = slot;
+      bands[f].x = cx;
+      bands[f].y = cy;
+      return slot;
+    },
+    drag(cx, cy, f = 0) {
+      if (bands[f].slot < 0) return;
+      bands[f].x = cx;
+      bands[f].y = cy;
+    },
+    letGo(f = 0) {
+      bands[f].slot = -1;
     },
     hold(of, at) {
       if (held >= 0 && kind[held] === of) {
