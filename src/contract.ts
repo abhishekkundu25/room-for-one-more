@@ -94,16 +94,23 @@ export interface Jar {
   /** Gravity goes or comes back. While it is gone everything drifts, stays inside the glass, and nothing can fall out. */
   float?(on: boolean): void;
   /** Takes hold of the jelly at or near a place, and gives its slot or -1. */
-  grab?(x: number, y: number): number;
+  grab?(x: number, y: number, finger?: 0 | 1): number;
   /** Pulls it along on a soft band. */
-  drag?(x: number, y: number): void;
+  drag?(x: number, y: number, finger?: 0 | 1): void;
   /** Lets go. It keeps the speed that it has, so it can be thrown. */
-  letGo?(): void;
+  letGo?(finger?: 0 | 1): void;
 }
 /** 0: ordinary. 1: "wild" melts with the first jelly it touches, whatever that is. 2: "gold" pays a lot when it melts. */
 export type Guest = 0 | 1 | 2;
 export interface Jellies {
   readonly guest?: Uint8Array;
+  /** The two bands by which fingers hold a jelly during a float: its slot, or -1, and where the finger is. Written in place by the jar. */
+  readonly bands?: readonly [Band, Band];
+}
+export interface Band {
+  slot: number;
+  x: number;
+  y: number;
 }
 
 /** Loose juice in the jar: many small drops that run between the jellies and gather on the floor. Only the eye needs it. */
@@ -231,7 +238,7 @@ export interface Faces {
 export interface Picture {
   hear(event: GameEvent): void;
   resize(width: number, height: number, density: number): void;
-  draw(dt: number, game: Game, faces: Faces): void;
+  draw(dt: number, game: Game, faces: Faces, juice?: Juice): void;
   /** Where a place on the screen is in the jar, in CSS pixels. */
   jarX(clientX: number): number;
   /** And the other way, for words that rise from a merge. */
