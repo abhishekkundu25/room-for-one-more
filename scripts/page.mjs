@@ -126,9 +126,54 @@ async function play(browser, name, width, height, touch) {
   await page.context().close();
 }
 
+async function star(browser, name) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(clock);
+  await page.addInitScript(() => { Math.random = () => .42; });
+  await page.goto(url);
+  const advance = n => page.evaluate(n => advance(n), n);
+  const button = page.locator("#star"), lesson = page.locator("#lesson");
+  await advance(2);
+  let drops = 0;
+  while (!await button.isVisible() && drops < 90) {
+    await page.touchscreen.tap(100 + 95 * (drops++ % 3), 550);
+    if (await advance(12)) break;
+  }
+  await page.waitForTimeout(1100);
+  const box = await button.boundingBox();
+  assert.ok(box && box.width >= 56 && box.height >= 56);
+  assert.equal(await lesson.textContent(), "Tap the star: everything floats");
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  // The captured drag belongs to the jar even if it ends on the star.
+  await page.mouse.move(180, 460);
+  await page.mouse.down();
+  await page.mouse.move(x, y);
+  await page.mouse.up();
+  await advance(1);
+  assert.ok(await button.isVisible());
+  await page.touchscreen.tap(x, y);
+  await advance(3);
+  assert.ok(!await button.isVisible());
+  assert.equal(await lesson.textContent(), "Throw two alike together");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Space");
+  await advance(14);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: out + "/" + name + ".png" });
+  await advance(205);
+  assert.ok(!await lesson.isVisible());
+  assert.ok(!await page.locator("#end").isVisible());
+  assert.deepEqual(errors, []);
+  console.log(name, "star after", drops, "drops, drag, tap and return passed");
+  await page.context().close();
+}
+
 for (const [engine, type] of Object.entries({ chromium, webkit })) {
   const browser = await type.launch();
   try {
+    if (pick(engine + "-star")) await star(browser, engine + "-star");
     for (const [width,height] of sizes) {
       for (const input of ["touch", "keys"]) {
         const name = [engine, width, input].join("-");

@@ -33,3 +33,13 @@ Run `node scripts/page-art.mjs` after changes to colours or lighting. It uses th
 - The four desktop games were also resized to 1280 × 800 with a sample score of 123,456. The closest visible gap to the glass was about 64 CSS pixels across those screenshots.
 - Separate checks on earlier builds included a sideways touch drag from outside the jar, mouse input, a simulated hidden document, and three old saves per browser. Saves from 40fb481 at 8, 25 and 40 drops all accepted the next drop after the radius change in 7bf01a4. The 40-drop pile completed another merge as it settled.
 - The lowest contrast among the solid text and background pairs checked was 8.86 to 1 on the selected mode. Moving numbers use a dark halo. This does not measure every pixel over a moving jelly. A physical iPhone, real sharing and audible playback remain untested.
+
+## The star
+
+Tap the star beside Next, or press F or Up. It works while a jelly falls. The star spends on press so the last moment on the rim counts. A drag that began in the jar still belongs to the jar when released over the star. The reverse also holds. The first float teaches how to throw. The rim shows how much time is left.
+
+While floating, take a jelly with the mouse or use up to two fingers. The jar chooses the target for both the halo and the grab. Let go to throw. With keys, the ring starts near the centre. The arrows choose a neighbour and Space throws the selected jelly towards its nearest match, at most once every 0.45 seconds. A jelly with no match shivers. A throw can be blocked.
+
+On a wide screen praise appears beside the glass. On phones the words take turns with completed feats if they need the same space. The next feat appears at the end. Reduced motion skips star rocking, stretching letters and flying gains.
+
+Run the two browser checks for the star against the build above with `node scripts/page.mjs star`. They use a repeatable game to earn a star, finish a drag on it, spend it by touch while a jelly falls, throw with keys and return to play. The hand tests run with `npx vitest run src/page/hand.test.ts`.
