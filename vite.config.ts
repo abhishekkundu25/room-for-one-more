@@ -19,8 +19,22 @@ const offline: Plugin = {
   },
 };
 
+// The page asks for the code only after a small script has run. Tell the browser at once what is coming.
+const early: Plugin = {
+  name: "early",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_, { bundle }) => Object.keys(bundle ?? {}).flatMap(name => /main-.*\.(js|css)$/.test(name) ? [{
+      tag: "link",
+      attrs: { href: "./" + name, crossorigin: true, ...(name.endsWith("js") ? { rel: "modulepreload" } : { rel: "preload", as: "style" }) },
+      injectTo: "head" as const,
+    }] : []),
+  },
+};
+
 export default defineConfig({
   base: "./",
-  plugins: [offline],
+  plugins: [offline, early],
   build: { target: "es2023", chunkSizeWarningLimit: 1500 },
 });

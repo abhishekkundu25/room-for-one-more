@@ -69,3 +69,15 @@ export function lettering(text: string, id: "name" | "praise" | "count" | "sum")
   }
   return title;
 }
+
+// The first word of praise must not wait for its letters. Make one at a time while nothing else happens.
+export function engrave() {
+  const signs = [...new Set("0123456789×+,in a row!Giant!Huge!GoldWildSaved!Clear skyOne merges!".replaceAll(" ", ""))];
+  const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 150));
+  idle(function next() {
+    const sign = signs.pop();
+    if (!sign) return;
+    if (!letters.has(sign)) letters.set(sign, letter(sign));
+    idle(next);
+  });
+}

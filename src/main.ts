@@ -7,7 +7,7 @@ import { makeFaces } from "./faces";
 import { makePicture } from "./picture";
 import { LOOKS } from "./picture/kinds/looks";
 import { makeSound } from "./sound";
-import { lettering } from "./page/name";
+import { engrave, lettering } from "./page/name";
 import { threePairs } from "./page/star";
 import { hand } from "./page/hand";
 import { clearAwards, complete, discover, gain, payout, praise } from "./page/awards";
@@ -31,7 +31,7 @@ window.addEventListener("pointerdown", () => document.body.classList.add("pointe
 window.addEventListener("keydown", () => document.body.classList.remove("pointer"), true);
 
 const el = (id: string) => document.getElementById(id)!;
-const title = lettering(document.title, "name");
+let title = lettering("", "name");
 document.body.append(title);
 const canvas = el("jar") as HTMLCanvasElement;
 const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
@@ -47,10 +47,13 @@ task.id = "task";
 
 const game = makeGame(makeJar, keep, () => new Date());
 const juice = makeJuice(0);
-const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound(juice);
-light();
+const picture = makePicture(canvas), faces = makeFaces();
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
-await prepare(picture, game.state.holds);
+const prepared = prepare(picture, game.state.holds);
+// Opening the sound blocks for a moment. The graphics driver compiles meanwhile.
+const sound = makeSound(juice);
+light();
+await prepared;
 const focus = focusRing(el("aim"), canvas, game, picture);
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
@@ -200,6 +203,12 @@ function show() {
   previousBest = game.state.best;
   offerStar(!!game.state.hasStar);
   el("next").classList.toggle("away", !!game.state.floats);
+  if (!game.state.drops && !title.querySelector("canvas")) {
+    // Only a fresh jar shows the name.
+    const name = lettering(document.title, "name");
+    title.replaceWith(name);
+    title = name;
+  }
   title.hidden = game.state.drops > 0;
   placeTitle = !title.hidden;
   title.classList.remove("melt");
@@ -379,6 +388,7 @@ show();
 draw(0);
 reveal(game, picture, canvas, !keep.get("woke"));
 keep.set("woke", "1");
+engrave();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => { /* Play online if the cache is unavailable. */ });
