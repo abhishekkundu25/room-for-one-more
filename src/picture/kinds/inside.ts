@@ -54,9 +54,52 @@ vec3 ijOpal(vec3 c, vec2 uv, vec3 normal, vec3 gold, float time) {
   c += light*(.15+.32*smoothstep(-.56,.3,q.y))*gold;
   return c;
 }
+// A twist of pulled sugar. Clear seams between stripes stay legible without hue.
+vec3 ijWild(vec3 c, vec3 p, vec3 n, float pixel, float time) {
+  vec2 q=ijTurn(.64)*(p.xy-.10*n.xy*p.z);
+  float t=.56*sin(2.75*q.x+.4*sin(time*1.7))+3.16*q.y+.68*p.z;
+  float stripe=fract(t);
+  float w=.058+pixel*1.52;
+  vec3 dye=.5+.5*cos((floor(t)+.68)*1.0472+vec3(0.,-2.094,2.094));
+  dye=.018+.95*dye*dye;
+  float seam=smoothstep(.406-w,.406+w,abs(stripe-.5));
+  float edge=1.-smoothstep(.0,.06+w,abs(stripe-.8));
+  float light=dot(c,vec3(.28,.52,.20));
+  float fold=.83+.19*sin(4.8*stripe);
+  vec3 ribbon=pow(dye,vec3(.64+.73*p.z))*(.22+light*1.16)*fold;
+  ribbon+=.078*c+.18*sqrt(dye)*edge;
+  vec3 sugar=c*vec3(1.,.92,.78)+.14;
+  return mix(c,mix(ribbon,sugar,seam*.88),smoothstep(.14,.5,p.z));
+}
+float ijGleam(vec2 p,float w) {
+  p=abs(p);
+  float d=max(p.x,p.y)*.25+min(p.x,p.y);
+  return 1.-smoothstep(.022-w,.05+w,d);
+}
+// A fluted shell of gold leaf around the original flavour.
+vec3 ijGold(vec3 c, vec3 p, vec3 n, vec3 tint, float pixel, float time) {
+  float r=length(p.xy);
+  float w=.014+pixel*.63;
+  float a=atan(p.y,p.x+.0001);
+  float cut=cos(12.*a);
+  float shade=.5+.5*cos(4.*a+.56*cut+1.5*n.y+.3*sin(time*1.6));
+  float light=dot(c,vec3(.4,.55,.05));
+  vec3 heart=pow(tint,vec3(.64+p.z*(.9+.38*n.y)))*(.17+1.06*light-.28*n.y);
+  heart+=sqrt(tint)*(.05+.16*smoothstep(.39,.67,r)+.13*max(0.,-n.y));
+  vec3 leaf=mix(vec3(.53,.17,.006),vec3(1.32,.99,.26),shade);
+  leaf*=.83+.19*cut;
+  float ring=1.-smoothstep(.0,.036+w,abs(r-.675));
+  vec3 foil=mix(heart,.21*c+.79*leaf,smoothstep(.67-w,.67+w,r));
+  foil+=vec3(1.,.86,.37)*ring*.72;
+  float flash=ijGleam(p.xy-vec2(.47,.52),w)+ijGleam((p.xy+vec2(.53,.42))*1.22,w);
+  foil+=vec3(1.,.92,.65)*flash*(1.2+.32*sin(time*2.8));
+  return mix(c,foil,smoothstep(.16,.36,p.z));
+}
 vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float seed, float time) {
   float pixel = max(length(dFdx(p.xy)),length(dFdy(p.xy)));
   if (style < .5) return color;
+  if (style > 7.5) return ijGold(color,p,normal,tint,pixel,time);
+  if (style > 6.5) return ijWild(color,p,normal,pixel,time);
   float depth = clamp(p.z,0.,1.);
   vec2 bend = normal.xy*depth;
   vec2 uv = p.xy-.19*bend;
