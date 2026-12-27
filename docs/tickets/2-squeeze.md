@@ -32,6 +32,6 @@ Look at a full jar with 20 or more and take away what repeats or looks stuck on:
 - [ ] Eyes swing after the body with a tiny delay. In the hand they look down to where it will fall, and squeeze shut just before they land. The poked one squints, then looks at the finger. Those in a wave blink one after the other. Still quiet when nothing happens.
 
 ## 11 Page (`src/page/`, `src/main.ts`)
-- [ ] After the end one can poke and squeeze the pile with a finger or the mouse, for as long as one likes. "Again" stays where it is. One short hint in words the first time only.
-- [ ] A short tick of the phone on a merge where the browser can do it, stronger for a large one, with a switch in the drawer.
-- [ ] The name before the first drop, with 03.
+- [x] After the end one can poke and squeeze the pile with a finger or the mouse, for as long as one likes. "Again" stays where it is. One short hint in words the first time only.
+- [x] A short tick of the phone on a merge where the browser can do it, stronger for a large one, with a switch in the drawer.
+- [x] The name before the first drop, with 03.
