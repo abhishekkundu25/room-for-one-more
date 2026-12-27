@@ -26,16 +26,17 @@ export function choose(player: Player, game: Game, random: () => number) {
     }
     let cost = y;
     if (player === "careful") {
-      cost += .35 * Math.abs(x - (.36 - .18 * state.holds));
+      cost += 1.4 * Math.abs(x - (.36 - .18 * state.holds));
       if (hit >= 0 && j.kind[hit] === state.holds && j.mate[hit] < 0) {
-        cost -= 1.1 - Math.abs(x - j.x[hit]) * 5;
+        cost -= 2.2 - Math.abs(x - j.x[hit]) * 5;
         for (let i = 0; i < j.end; i++) {
           if (j.id[i] && j.place[i] === 2 && j.kind[i] === state.holds + 1 &&
             Math.hypot(j.x[i] - x, j.y[i] - y + r) < 2.4 * RADIUS[j.kind[i]]) cost -= .45;
         }
       } else {
         cost += Math.max(0, y + r - JAR.rim) * 3;
-        if (hit >= 0 && j.kind[hit] === state.next) cost += .12;
+        if (hit >= 0 && j.kind[hit] === state.next) cost += .24;
+        if (hit >= 0 && j.kind[hit] < state.holds) cost += .15;
       }
     }
     if (cost < best) { best = cost; aim = x; }
