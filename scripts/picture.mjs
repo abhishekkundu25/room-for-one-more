@@ -1,24 +1,216 @@
+import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
 import { chromium, webkit } from './silent.mjs'
 
 const dir = '.builds/03'
 const outDir = dir + '/build'
-await build({logLevel:'warn', build:{outDir, rollupOptions:{input:'scripts/picture.html'}}})
-const server = await preview({build:{outDir}, preview:{port:5730,strictPort:true,host:'127.0.0.1'}})
+await build({ logLevel: 'warn', build: { outDir, rollupOptions: { input: 'scripts/picture.html' } } })
+const server = await preview({ build: { outDir }, preview: { port: 5730, strictPort: true, host: '127.0.0.1' } })
 let browser
 try {
   const engine = process.argv.includes('webkit') ? webkit : chromium
   browser = await engine.launch()
-  const page = await browser.newPage({deviceScaleFactor:2,viewport:{width:390,height:844}})
-  page.on('pageerror',e=>{ console.error(e); process.exitCode=1 })
-  page.on('console',m=>{if(m.type()!=='debug')console.log(m.text())})
+  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 390, height: 844 } })
+  page.on('pageerror', (e) => {
+    console.error(e)
+    process.exitCode = 1
+  })
+  page.on('console', (m) => {
+    if (m.type() !== 'debug') console.log(m.text())
+  })
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    const source = gl.shaderSource
+    window.longest = window.textures = 0
+    const linked = gl.linkProgram
+    gl.linkProgram = function (program) {
+      linked.call(this, program)
+      const count = this.getProgramParameter(program, this.ACTIVE_UNIFORMS)
+      let n = 0
+      for (let i = 0; i < count; i++) {
+        const uniform = this.getActiveUniform(program, i)
+        if (uniform.type === this.SAMPLER_2D) n += uniform.size
+      }
+      textures = Math.max(textures, n)
+    }
+    gl.shaderSource = function (shader, text) {
+      longest = Math.max(longest, text.length)
+      source.call(this, shader, text)
+    }
+  })
   await page.goto('http://127.0.0.1:5730/scripts/picture.html')
-  await page.waitForFunction(()=>window.scene !== undefined,undefined,{timeout:5000})
-  for(const name of ['hand','full']){
-    await page.evaluate(name=>scene(name),name)
-    await page.screenshot({path:dir+'/'+name+'.png'})
+  await page.waitForFunction(() => window.scene !== undefined, undefined, { timeout: 5000 })
+  for (const name of ['hand', 'full', 'largest']) {
+    await page.evaluate((name) => scene(name), name)
+    await page.screenshot({ path: dir + '/' + name + '.png' })
+  }
+  if (process.argv.includes('check')) {
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+      [1920, 800],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => {
+        scene('full')
+        if (longest > 20000 || textures > 12) throw Error('Shader exceeds limits')
+        for (const x of [-0.5, 0.03, 0.5]) {
+          if (Math.abs(picture.jarX(picture.onScreen(x, 0.345).x) - x) > 1e-6) throw Error('Aim drift')
+        }
+        const high = picture.onScreen(0, JAR.rim + 0.17 + RADIUS[4])
+        const low = picture.onScreen(0.54, -0.08)
+        if (
+          high.y < (innerWidth < innerHeight ? 100 : 0) ||
+          low.x > innerWidth ||
+          low.y > innerHeight - (innerWidth < innerHeight ? 60 : 0)
+        )
+          throw Error('Frame')
+      })
+      await page.screenshot({ path: dir + '/' + width + '.png', scale: 'css' })
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    console.log(await page.evaluate(restore))
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas')
+      const width = canvas.width
+      for (let i = 0; i < 90; i++) draw(1 / 30)
+      if (canvas.width >= width) throw Error('Slow frames did not lower resolution')
+      scene('full')
+    })
+  }
+  if (process.argv.includes('motion')) {
+    for (const name of ['melt', 'small', 'out', 'secret', 'land']) {
+      const url = await page.evaluate(sheet, name)
+      await writeFile(dir + '/' + name + '.png', Buffer.from(url.split(',')[1], 'base64'))
+    }
+  }
+  if (process.argv.includes('bench')) {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    console.log(await page.evaluate(bench))
   }
 } finally {
   await browser?.close()
   await server.close()
+}
+
+function sheet(name) {
+  const sheet = document.createElement('canvas'),
+    src = document.querySelector('canvas')
+  const out = name === 'out',
+    secret = name === 'secret',
+    melt = name === 'melt'
+  const w = out ? 195 : 260,
+    h = out ? 422 : 160
+  sheet.width = 4 * w
+  sheet.height = 4 * h
+  const ctx = sheet.getContext('2d')
+  const r = RADIUS[4]
+  scene('full')
+  if (out)
+    load([
+      [1, -0.21, 0.082],
+      [4, 0.54, JAR.rim + r],
+    ])
+  if (secret) jar.pull(0, 0.55, 1, 2)
+  if (melt) {
+    load([
+      [4, -r + 0.001, r],
+      [4, r - 0.001, r],
+    ])
+    step(5)
+  }
+  if (name === 'small') {
+    const a = RADIUS[0],
+      b = RADIUS[4]
+    load([
+      [0, -a + 0.001, a],
+      [0, a - 0.001, a],
+      [4, -b - 2 * a, b],
+      [3, 2 * a + RADIUS[3], RADIUS[3]],
+      [2, 0, 2 * a + RADIUS[2]],
+    ])
+    step(5)
+  }
+  if (name === 'land') {
+    jar.clear()
+    jar.hold(4, 0)
+    jar.drop()
+    step(33)
+  }
+  for (let i = 0; i < 16; i++) {
+    if (secret) picture.hear({ kind: 'secret', x: 0, y: 0.55, progress: (i + 1) / 16 })
+    const frames = out ? 10 : secret ? 3 : 1
+    for (let k = 0; k < frames; k++) {
+      step(1)
+      draw()
+    }
+    const p = picture.onScreen(0, secret ? 0.55 : name === 'small' ? 0.087 : r)
+    if (out) ctx.drawImage(src, (i % 4) * w, Math.floor(i / 4) * h, w, h)
+    else if (name === 'small')
+      ctx.drawImage(src, 2 * p.x - w / 2, 2 * p.y - h / 2, w, h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
+    else ctx.drawImage(src, 2 * p.x - w, 2 * p.y - h, 2 * w, 2 * h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
+  }
+  return sheet.toDataURL()
+}
+
+async function bench() {
+  const canvas = document.querySelector('canvas'),
+    gl = canvas.getContext('webgl2')
+  const pixel = new Uint8Array(4)
+  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const times = [],
+    gpu = []
+  scene('full')
+  load(Array.from({ length: 60 }, (_, i) => [i % 3, ((i % 8) - 3.5) * 0.12, 0.08 + Math.floor(i / 8) * 0.15]))
+  draw()
+  finish()
+  for (let batch = 0; batch < 11; batch++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    const query = timer && gl.createQuery()
+    if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+    const start = performance.now()
+    for (let frame = 0; frame < 16; frame++) draw()
+    if (query) gl.endQuery(timer.TIME_ELAPSED_EXT)
+    finish()
+    times.push(+((performance.now() - start) / 16).toFixed(2))
+    if (query) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE) && !gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+        gpu.push(+(gl.getQueryParameter(query, gl.QUERY_RESULT) / 16e6).toFixed(3))
+      }
+      gl.deleteQuery(query)
+    }
+  }
+  gpu.sort((a, b) => a - b)
+  times.sort((a, b) => a - b)
+  return { size: [canvas.width, canvas.height], longest, textures, gpu, times, error: gl.getError() }
+}
+
+async function restore() {
+  scene('full')
+  const canvas = document.querySelector('canvas')
+  const gl = canvas.getContext('webgl2')
+  const ext = gl.getExtension('WEBGL_lose_context')
+  if (!ext) return 'No WEBGL_lose_context'
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(Error('Context stayed lost')), 3500)
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 100), { once: true })
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        clearTimeout(timeout)
+        resolve()
+      },
+      { once: true },
+    )
+    ext.loseContext()
+  })
+  draw()
+  const buf = new Uint8Array(4)
+  const p = picture.onScreen(0.04, JAR.rim + 0.17)
+  gl.readPixels(Math.round(p.x * 2), canvas.height - Math.round(p.y * 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf)
+  if (gl.getError() !== 0 || buf[0] < 100) throw Error('Hand missing after restore ' + buf)
+  return 'Hand visible after context restore'
 }

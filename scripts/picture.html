@@ -1,38 +1,82 @@
 <!doctype html>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><style>body{margin:0;background:black}canvas{display:block;width:100vw;height:100vh}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" href="data:," /><style>
+  body {
+    margin: 0;
+    background: black;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
 <canvas></canvas>
 <script type="module">
-import { makeJar } from '../src/jar'
-import { makeFaces } from '../src/faces'
-import { makePicture } from '../src/picture'
-import { RADIUS, RING } from '../src/contract'
-const canvas = document.querySelector('canvas')
-const picture = makePicture(canvas), faces = makeFaces(), jar = makeJar(23)
-const game = {jar, state:{phase:'ready'}}
-function draw(dt=1/60) { picture.draw(dt, game, faces) }
-function step(n) {
-  for(let i=0; i<n; i++){
-    jar.step(1/60, e=>{faces.hear(e); picture.hear(e)})
-    faces.step(1/60, jar.jellies, 0)
+  import { makeJar } from '../src/jar'
+  import { makeFaces } from '../src/faces'
+  import { makePicture } from '../src/picture'
+  import { JAR, RADIUS, RING } from '../src/contract'
+  const canvas = document.querySelector('canvas')
+  const picture = makePicture(canvas),
+    faces = makeFaces(),
+    jar = makeJar(23)
+  const game = { jar, state: { phase: 'ready', drops: 1 } }
+  function draw(dt = 1 / 60) {
+    picture.draw(dt, game, faces)
   }
-}
-function load(rows) {
-  jar.load({version:1,jellies:rows.map(([kind,x,y])=>({kind,ring:Array.from({length:RING*2},(_,i)=>
-    (i%2 ? y : x)+RADIUS[kind]*(i%2? Math.sin:Math.cos)(Math.floor(i/2)*2*Math.PI/RING))}))})
-}
-function scene(name, density=2) {
-  picture.resize(innerWidth, innerHeight, density)
-  jar.clear()
-  if (name==='full') {
-    load([[6,-.315,.18],[3,-.029,.105],[5,.225,.169],[0,.44,.07],[1,.437,.23],[2,-.046,.31],
-      [0,.023,.405],[4,.357,.44],[7,-.25,.59],[3,-.39,.922],[2,.066,.56],[1,-.01,.72],
-      [5,.26,.758],[0,-.45,.38],[4,-.125,.932],[1,.417,.985]])
-    step(80)
+  function step(n) {
+    for (let i = 0; i < n; i++) {
+      jar.step(1 / 60, (e) => {
+        faces.hear(e)
+        picture.hear(e)
+      })
+      faces.step(1 / 60, jar.jellies, 0)
+    }
   }
-  jar.hold(2,.04)
-  step(14)
-  draw()
-}
-Object.assign(window,{picture, jar, draw, step, load, scene})
+  function load(rows) {
+    jar.load({
+      version: 1,
+      jellies: rows.map(([kind, x, y]) => ({
+        kind,
+        ring: Array.from(
+          { length: RING * 2 },
+          (_, i) =>
+            (i % 2 ? y : x) + RADIUS[kind] * (i % 2 ? Math.sin : Math.cos)((Math.floor(i / 2) * 2 * Math.PI) / RING),
+        ),
+      })),
+    })
+  }
+  function scene(name, density = 2) {
+    picture.resize(innerWidth, innerHeight, density)
+    jar.clear()
+    if (name === 'full') {
+      load([
+        [6, -0.315, 0.18],
+        [3, -0.029, 0.105],
+        [5, 0.225, 0.169],
+        [0, 0.44, 0.07],
+        [1, 0.437, 0.23],
+        [2, -0.046, 0.31],
+        [0, 0.023, 0.405],
+        [4, 0.357, 0.44],
+        [7, -0.25, 0.59],
+        [3, -0.39, 0.922],
+        [2, 0.066, 0.56],
+        [1, -0.01, 0.72],
+        [5, 0.26, 0.758],
+        [0, -0.45, 0.38],
+        [4, -0.125, 0.932],
+        [1, 0.417, 0.985],
+      ])
+      step(80)
+    }
+    if (name === 'largest') {
+      load([[10, 0, 0.32]])
+      step(165)
+    } else jar.hold(2, 0.04)
+    step(14)
+    draw()
+  }
+  Object.assign(window, { picture, jar, draw, step, load, scene, JAR, RADIUS })
 </script>
