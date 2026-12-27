@@ -8,6 +8,7 @@ import { makePicture } from "./picture";
 import { LOOKS } from "./picture/kinds/looks";
 import { makeSound } from "./sound";
 import { lettering } from "./page/name";
+import { threePairs } from "./page/star";
 import { hand } from "./page/hand";
 import { clearAwards, complete, discover, gain, praise } from "./page/awards";
 import { photo } from "./page/photo";
@@ -52,24 +53,29 @@ const star = el("star"), lesson = el("lesson");
 el("bonus").textContent = "×" + STAR_BONUS;
 let learning = keep.get("floated") !== "1";
 let seen = Number(keep.get("stars") ?? (learning ? 0 : 1));
+function note(text: string, temporary = false) {
+  for (const animation of lesson.getAnimations()) animation.cancel();
+  lesson.classList.toggle("bonus", temporary);
+  lesson.hidden = !text;
+  lesson.textContent = text;
+  if (temporary) {
+    const fade = lesson.animate([{ opacity: 1, offset: .9 }, { opacity: 0 }], 4800);
+    fade.onfinish = () => { lesson.hidden = true; };
+  }
+}
 function offerStar(ready: boolean, earned = false) {
   star.hidden = !ready;
-  for (const animation of lesson.getAnimations()) animation.cancel();
-  lesson.classList.remove("bonus");
-  lesson.hidden = true;
+  note("");
   if (!ready) return;
   const second = earned && seen === 1;
   if (!seen || second) keep.set("stars", String(++seen));
-  if (seen === 1 && learning) {
-    lesson.textContent = "Tap the star: everything floats";
-    lesson.hidden = false;
-  } else if (second) {
-    lesson.textContent = "While the star waits, points count double";
-    lesson.classList.add("bonus");
-    lesson.hidden = false;
-    const note = lesson.animate([{ opacity: 1, offset: .9 }, { opacity: 0 }], 4800);
-    note.onfinish = () => { lesson.hidden = true; };
-  }
+  if (second) note("While the star waits, points count double", true);
+}
+function invite() {
+  if (star.hidden || !learning || seen !== 1 || lesson.classList.contains("bonus") && !lesson.hidden) return;
+  const enough = threePairs(game.jar.jellies);
+  if (enough && lesson.hidden) note("Tap the star: everything floats");
+  if (!enough && !lesson.hidden) note("");
 }
 star.onpointerdown = e => {
   if (e.button !== 0) return;
@@ -187,8 +193,9 @@ function preview(kind: number) {
   next.style.scale = String(RADIUS[kind] / RADIUS[4]);
 }
 let leaving: ReturnType<typeof pour>;
-let placeTitle = false;
+let placeTitle = false, previousBest = 0;
 function show() {
+  previousBest = game.state.best;
   offerStar(!!game.state.hasStar);
   el("next").classList.toggle("away", !!game.state.floats);
   title.hidden = game.state.drops > 0;
@@ -234,17 +241,18 @@ function hear(event: GameEvent) {
   if (event.kind === "out" || event.kind === "float") offerStar(false);
   if (event.kind === "float") {
     el("next").classList.toggle("away", event.on);
-    if (event.on && learning) {
-      lesson.textContent = "Throw two alike together";
-      lesson.hidden = false;
-      keep.set("floated", "1");
-      learning = false;
-    }
-    if (!event.on) controls.cancel();
+    if (event.on && learning) note("Throw two alike together");
+    if (!event.on) controls.land();
+  }
+  if (event.kind === "melt" && learning && controls.hit(event.a, event.b)) {
+    note("");
+    keep.set("floated", "1");
+    learning = false;
   }
   if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
   if (event.kind === "ready") {
     preview(event.next);
+    if (event.lesson) note(event.lesson, true);
     controls.ready();
   }
   if (event.kind === "found") discover(event.of);
@@ -266,7 +274,7 @@ function hear(event: GameEvent) {
     el("goal").hidden = true;
     el("best").textContent = points(event.best);
     el("total").textContent = points(event.total);
-    el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched"
+    el("record").textContent = !previousBest ? "Largest · " + LOOKS[event.largest].name : event.isBest ? "New best" : event.best === event.total ? "Best matched"
       : event.total >= .6 * event.best ? `${points(event.best - event.total)} to match your best` : "";
     const feat = game.state.feat;
     if (feat) {
@@ -296,6 +304,7 @@ function draw(time: number) {
   if (!paused()) {
     controls.step(dt);
     game.step(dt, hear);
+    invite();
     faces.step(dt, game.jar.jellies, game.state.danger);
     juice.step(dt * (game.state.pace ?? 1), game.jar.jellies, !!game.state.floats);
     sound.step(dt, game);

@@ -79,6 +79,8 @@ it("keeps two throws separate and never drops when a float ends during a drag", 
   controls.cancel();
   expect(game.jar.letGo).toHaveBeenCalledWith(1);
   game.step(10, () => {});
+  controls.land();
+  controls.step(.6);
   canvas.onpointerup!(other);
   expect(game.state.drops).toBe(0);
 });
@@ -108,7 +110,7 @@ it("shows the target under the mouse and closes the hand until release", () => {
 });
 
 it.each(["KeyF", "ArrowUp"])("%s spends the star and space throws a matching jelly without dropping", code => {
-  const { game } = setup(false);
+  const { game, controls } = setup(false);
   vi.stubGlobal("HTMLButtonElement", class {});
   game.jar.clear();
   game.jar.hold(1, -.3);
@@ -120,6 +122,7 @@ it.each(["KeyF", "ArrowUp"])("%s spends the star and space throws a matching jel
   expect(game.state.floats).toBeGreaterThan(0);
   window.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
   expect(game.jar.jellies.vx[0]).toBeGreaterThan(1);
+  expect(controls.hit(0, 1)).toBe(true);
   expect(game.jar.jellies.bands?.[0].slot).toBe(-1);
   expect(game.state.drops).toBe(0);
 });
@@ -209,4 +212,37 @@ it("remembers only the last tap, and drops nothing after a pause or expiry", () 
   tick(.35);
   now.mockRestore();
   expect(drops).toEqual([0, .25, 0]);
+});
+
+it("ignores a tap begun just after gravity returns, even if released much later", () => {
+  const { canvas, game, controls, finger, tap } = taps();
+  vi.stubGlobal("HTMLButtonElement", class {});
+  controls.land();
+  tap(300);
+  controls.step(.39);
+  window.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space" }));
+  canvas.onpointerdown!(finger);
+  controls.step(.4);
+  canvas.onpointerup!(finger);
+  expect(game.state.drops).toBe(0);
+  tap(300);
+  expect(game.state.drops).toBe(1);
+});
+
+it("only counts a match involving a jelly picked up in this float", () => {
+  const { canvas, game, controls, finger } = setup(false);
+  game.jar.clear();
+  for (const x of [-.3, 0, .3]) {
+    game.jar.hold(1, x);
+    game.jar.drop();
+  }
+  Object.assign(game.state, { hasStar: true });
+  controls.float();
+  game.jar.grab = () => 1;
+  canvas.onpointerdown!(finger);
+  canvas.onpointerup!(finger);
+  expect(controls.hit(0, 2)).toBe(false);
+  expect(controls.hit(0, 1)).toBe(true);
+  controls.land();
+  expect(controls.hit(0, 1)).toBe(false);
 });

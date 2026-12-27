@@ -82,6 +82,7 @@ async function play(browser, name, width, height, touch) {
   assert.equal(await page.locator("#score").textContent(), score);
   assert.ok(!await page.locator("#goal").isVisible());
   await page.waitForTimeout(350);
+  assert.match(await page.locator("#record").textContent(), /^Largest · /);
   assert.equal(await page.locator("#ladder .mini").count(), 11);
   assert.equal(await page.locator("#ladder .largest:not(.unknown)").count(), 1);
   await shot("end");
@@ -149,7 +150,7 @@ async function star(browser, name) {
   const button = page.locator("#star"), lesson = page.locator("#lesson");
   await advance(2);
   let drops = 0;
-  while (!await button.isVisible() && drops < 90) {
+  while (!await lesson.isVisible() && drops < 90) {
     await page.touchscreen.tap(100 + 95 * (drops++ % 3), 550);
     if (await advance(12)) break;
   }
@@ -175,7 +176,7 @@ async function star(browser, name) {
   await advance(14);
   await page.waitForTimeout(350);
   await page.screenshot({ path: out + "/" + name + ".png" });
-  await advance(205);
+  await advance(255);
   assert.ok(!await lesson.isVisible());
   assert.ok(!await page.locator("#end").isVisible());
   assert.deepEqual(errors, []);

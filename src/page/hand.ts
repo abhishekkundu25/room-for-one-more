@@ -3,7 +3,8 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
-  let queuedX = 0, expires = 0;
+  let queuedX = 0, expires = 0, landing = 0;
+  const thrown = new Set<number>();
   const keys = arrows(game.jar);
   const fingers = [-1, -1];
   let mouse: PointerEvent | null = null, hover = -1;
@@ -30,6 +31,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     last = at;
   }
   function drop() {
+    if (landing > 1e-9) return;
     if (game.state.phase === "falling") {
       queuedX = x;
       expires = performance.now() + 600;
@@ -95,12 +97,13 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
       if (fingers[f] !== -1) return;
       const slot = game.jar.grab?.(picture.jarX(e.clientX), height(e), f);
       if (slot !== undefined && slot >= 0) {
+        thrown.add(j.id[slot]);
         fingers[f] = e.pointerId;
         canvas.setPointerCapture(e.pointerId);
       }
       return;
     }
-    if (!e.isPrimary || pointer !== -1) return;
+    if (landing > 1e-9 || !e.isPrimary || pointer !== -1) return;
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
     if (game.state.phase === "over") {
@@ -159,8 +162,10 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
       e.preventDefault();
       if (e.repeat || fingers[0] !== -1 || fingers[1] !== -1) return;
       mouse = null;
-      if (space) keys.toss();
-      else keys.move(e.code);
+      if (space) {
+        const slot = keys.toss();
+        if (slot !== undefined) thrown.add(j.id[slot]);
+      } else keys.move(e.code);
       return;
     }
     if (e.code === "KeyF" || e.code === "ArrowUp") {
@@ -187,8 +192,15 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   return {
     cancel, float, ready,
     get hover() { return hover; },
-    reset() { cancel(); x = 0; },
+    hit(a: number, b: number) { return thrown.has(j.id[a]) || thrown.has(j.id[b]); },
+    land() {
+      cancel();
+      thrown.clear();
+      landing = .4;
+    },
+    reset() { cancel(); thrown.clear(); landing = x = 0; },
     step(dt: number) {
+      landing = Math.max(0, landing - dt);
       const selected = keys.step(dt);
       if (game.state.floats) point(selected);
       if (direction) aim(x + direction * dt * .8);

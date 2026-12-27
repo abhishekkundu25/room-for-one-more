@@ -57,10 +57,12 @@ export function arrows(jar: Jar) {
         jar.poke?.(0, 0, 0);
         return;
       }
-      if ((jar.grab?.(x, y, 0) ?? -1) < 0) return;
+      const slot = jar.grab?.(x, y, 0) ?? -1;
+      if (slot < 0) return;
       jar.drag?.(j.x[to], j.y[to], 0);
       jar.letGo?.(0);
       wait = .45;
+      return slot;
     },
   };
 }

@@ -60,6 +60,8 @@ header, #goal, #lesson, nav {
   text-shadow: 0 1px 5px #100800;
 }
 header, nav { display: flex; justify-content: space-between; align-items: center }
+header { column-gap: 16px }
+#next { flex: none }
 header {
   top: var(--top);
   max-width: max(520px, 54vh);
