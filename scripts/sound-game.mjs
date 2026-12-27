@@ -15,7 +15,7 @@ export function specimen(kind) {
   const slot = jar.hold(kind, 0);
   jar.drop();
   return {
-    jar,
+    jar, state: {},
     step(frame, hear) {
       if (frame === 180) hear({ kind: "over", slot, isBest: false });
       if (frame === 240) jar.poke(jar.jellies.x[slot], jar.jellies.y[slot], 1);

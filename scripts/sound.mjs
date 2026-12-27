@@ -3,7 +3,7 @@ import { build } from "vite";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chromium, webkit } from "./silent.mjs";
 
-const dir = ".builds/09";
+const dir = ".builds/17";
 const rate = 48000;
 
 export async function studio() {
@@ -100,7 +100,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single })
     ring: new Float32Array(60 * RING * 2), melt: new Float32Array(60),
     poke: new Float32Array(60), shiver: new Float32Array(60), kind: Array(60).fill(0), place: Array(60).fill(2),
     x: Array(60).fill(0), vy: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
-  const game = { jar: { top: fill * 1.25, jellies: j } };
+  const game = { state: {}, jar: { top: fill * 1.25, jellies: j } };
   const sound = window.jar.makeSound();
   sound.music(music);
   sound.wake();

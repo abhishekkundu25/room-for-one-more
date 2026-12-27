@@ -1,4 +1,5 @@
 import { JAR, KINDS, RADIUS, type Sound } from "../contract";
+import { flight } from "./float";
 import { motion } from "./motion";
 import { voices } from "./voices";
 
@@ -17,14 +18,17 @@ export function makeSound(): Sound {
     return { wake() {}, hear() {}, step() {}, mute() {}, music() {} };
   }
   const band = voices(ctx);
-  const feel = motion(band);
+  let feel = motion(band);
+  const sky = flight(band);
+  let floating = false, count = 0, slow = false;
+  let wet = 0, bloom = 0, drip = 0;
   let awake = false, muted = false, music = true, over = false;
   let nextBeat = .26, tick = 0, phrase = 0, space = 0;
   let plop = 0, pull = 0, secret = false;
   let force = 0, kind = 0, x = 0;
   let start = 0, ring = 0, glint = 0;
   let falling = -1, hit = false;
-  const notes: { kind: number; x: number; degree: number; chain: number }[] = [];
+  const notes: { kind: number; x: number; degree?: number; chain: number }[] = [];
 
   function wake() {
     awake = true;
@@ -35,6 +39,22 @@ export function makeSound(): Sound {
     if (document.hidden) void ctx.suspend().catch(() => {});
     else if (awake) wake();
   });
+
+  function gravity(at: number, off: boolean, merges = 0) {
+    floating = off;
+    force = wet = 0;
+    if (off) {
+      notes.length = ring = 0;
+      count = merges;
+      sky.start(at);
+    } else {
+      band.float(at, false);
+      feel = motion(band);
+      nextBeat = at + .65;
+      tick = 0;
+      plop = at + .11;
+    }
+  }
 
   function splat(at: number, x: number) {
     if (hit) return;
@@ -76,7 +96,10 @@ export function makeSound(): Sound {
       band.music(on, awake);
     },
     hear(e, j) {
-      if (!awake || document.hidden) return;
+      if (!awake || document.hidden) {
+        if (e.kind === "float") count = e.merges;
+        return;
+      }
       const at = ctx.currentTime + .004;
       if (over || (falling >= 0 && e.kind === "ready")) {
         if (e.kind !== "ready" && e.kind !== "drop") return;
@@ -88,10 +111,41 @@ export function makeSound(): Sound {
         nextBeat = at + .26;
       }
       switch (e.kind) {
+        case "float":
+          gravity(at, e.on, e.merges);
+          if (!e.on) band.bang(at, e.merges);
+          break;
+        case "ready":
+          if (j.guest) {
+            for (let i = 0; i < j.end; i++) {
+              if (j.id[i] && !j.place[i] && j.guest[i]) band.guest(at, j.x[i], j.guest[i] === 2, floating);
+            }
+          }
+          break;
+        case "juice":
+          if (e.level > 0 && e.level < 1 && at >= drip) {
+            band.juice(at, e.level);
+            drip = at + .14;
+          }
+          break;
+        case "star":
+          band.star(at);
+          break;
+        case "feat":
+          band.feat(at, floating);
+          break;
+        case "merge":
+          if (at >= wet) {
+            band.splash(at, e.x, e.of / (KINDS - 1), floating);
+            wet = at + .146;
+          }
+          if (e.guest) band.guest(at, e.x, e.guest === 2, floating);
+          break;
         case "drop":
           band.drop(at, e.of, e.x);
           break;
         case "land":
+          if (floating) break;
           if (e.slot === falling && e.y < RADIUS[j.kind[e.slot]] * 1.7) splat(at, e.x);
           if (falling < 0 && e.force > force && e.force >= .075 && at >= plop) {
             force = e.force;
@@ -101,18 +155,22 @@ export function makeSound(): Sound {
           }
           break;
         case "melt":
-          if (at >= pull) {
+          if (!floating && at >= pull) {
             band.melt(at, e.x);
             pull = at + .082;
           }
           break;
         case "score":
+          if (floating) {
+            notes.push({ kind: e.of + 1, x: e.x, chain: ++count });
+            break;
+          }
           if (e.of === KINDS - 1) break;
           if (e.chain === 1) start = first(e.of + 1);
           notes.push({ kind: e.of + 1, x: e.x, degree: start + e.chain - 1, chain: e.chain });
           break;
         case "found":
-          if (at >= glint) {
+          if (!floating && at >= glint) {
             band.found(Math.max(at, ring), first(e.of));
             glint = at + .85;
           }
@@ -138,6 +196,12 @@ export function makeSound(): Sound {
       const at = ctx.currentTime + .004;
       const j = game.jar.jellies;
       if (over) return feel.step(at, j, true);
+      const left = game.state.floats ?? 0;
+      // The page can resume a saved float before the first touch, or restart during one.
+      if ((left > 0) !== floating) gravity(at, left > 0, count);
+      const pace = game.state.pace ?? 1;
+      if (!slow && pace < 1) band.slow(at, floating);
+      slow = pace < 1;
       if (force) {
         band.land(at, kind, x, force);
         force = 0;
@@ -148,9 +212,18 @@ export function makeSound(): Sound {
         const note = notes.shift()!;
         const close = notes.length > 0 || (ring > 0 && at - ring < .045);
         ring = Math.max(ring, at);
-        band.ring(ring, note.kind, note.x, note.degree, note.chain, close);
+        // Keep the last notes of a run, even if gravity returns on the same frame.
+        if (note.degree === undefined) band.rise(ring, note.x, note.chain, close);
+        else {
+          band.ring(ring, note.kind, note.x, note.degree, note.chain, close);
+          if (note.kind >= 7 && ring >= bloom) {
+            band.bloom(ring, first(note.kind));
+            bloom = ring + .51;
+          }
+        }
         ring += notes.length > 2 ? .078 : .112;
       }
+      if (floating) return sky.step(at, j, left, music && !muted);
       // The last chain can keep scoring while the jelly falls outside the jar.
       if (falling >= 0) {
         // A slow landing may be too soft for the jar to report.
@@ -159,7 +232,7 @@ export function makeSound(): Sound {
         return;
       }
       feel.step(at, j, false);
-      accompany(at, game.jar.top / JAR.rim);
+      if (!slow) accompany(at, game.jar.top / JAR.rim);
     },
   };
 }

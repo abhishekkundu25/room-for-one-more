@@ -16,6 +16,13 @@ export function voices(ctx: AudioContext) {
   const play = ctx.createGain(), music = ctx.createGain(), ending = ctx.createGain();
   music.connect(play).connect(master);
   ending.connect(master);
+  const sky = ctx.createGain(), skyMusic = ctx.createGain();
+  sky.gain.value = 0;
+  const cut = ctx.createBiquadFilter();
+  cut.type = "highpass";
+  cut.frequency.value = 275;
+  cut.Q.value = -3;
+  skyMusic.connect(sky).connect(cut).connect(master);
 
   // Only the air needs samples. The audio thread makes everything pitched.
   const air = ctx.createBuffer(1, 16000, 16000);
@@ -128,8 +135,126 @@ export function voices(ctx: AudioContext) {
       else master.gain.value = on ? 0 : 1;
     },
     music(on: boolean, awake: boolean) {
-      if (awake) music.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .035);
-      else music.gain.value = on ? 1 : 0;
+      for (const bus of [music, skyMusic]) {
+        if (awake) bus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .035);
+        else bus.gain.value = on ? 1 : 0;
+      }
+    },
+    float(at: number, on: boolean) {
+      rim(at, false);
+      play.gain.setTargetAtTime(on ? 0 : 1, at, on ? .009 : .003);
+      sky.gain.setTargetAtTime(on ? 1 : 0, at, .008);
+      if (!on) return;
+      // Air and a unison open out into a fifth, then dissolve into separate droplets.
+      for (const side of [-1, 1]) {
+        const out = pan(0, sky);
+        out.pan.setValueAtTime(0, at).linearRampToValueAtTime(side * .94, at + .28);
+        mist(out, at, 410, .128, .135, .17).exponentialRampToValueAtTime(2700, at + .52);
+        tone(out, at, hz(side < 0 ? 8 : 10), .068, .17, .33, hz(5));
+        bubble(out, at + .029, 425, .045);
+        glass(out, at + (side < 0 ? .19 : .31), side < 0 ? 11 : 13, .046, .37);
+      }
+    },
+    drift(at: number, beat: number) {
+      const side = beat % 2 ? .88 : -.88;
+      const degree = [8, 10, 12, 11, 9, 8, 7, 10][beat % 8];
+      const f = hz(degree);
+      tone(pan(side, skyMusic), at, f, .043, .156, .47, f * .985);
+      tone(pan(-side, skyMusic), at + .09, f * 1.004, .022, .23, .52);
+      if (beat % 3 === 0) glass(pan(-side, skyMusic), at + .24, degree + 3, .018, .39);
+    },
+    fling(at: number, x: number, vx: number, speed: number) {
+      const out = pan(x, sky);
+      out.pan.setValueAtTime(x, at).linearRampToValueAtTime(Math.tanh(x + vx), at + .15);
+      const strength = Math.min(1, .22 + speed * .33);
+      mist(out, at, 860, .11 * strength, .023, .043).exponentialRampToValueAtTime(2360, at + .1);
+      tone(out, at, 735 + 390 * strength, .065 * strength, .011, .036, 342);
+      bubble(out, at + .065, 585, .024 * strength);
+    },
+    rise(at: number, x: number, count: number, close: boolean) {
+      // Hand the line down an octave one partial at a time, keeping the climb audible.
+      const degree = count < 13 ? count + 5 : 13 + (count - 13) % 5;
+      const blend = Math.max(0, (degree - 13) / 5);
+      const gain = (close ? .087 : .147) * Math.min(1, 640 / hz(degree));
+      const out = pan(x, cut);
+      bubble(out, at, 465 + 16 * degree, gain * .42);
+      glass(out, at + .006, degree, gain * Math.sqrt(1 - blend), .29);
+      if (blend) glass(out, at + .006, degree - 5, gain * Math.sqrt(blend), .31);
+      const side = count % 2 ? -.9 : .9;
+      const answer = degree < 10 ? degree + 5 : degree;
+      tone(pan(side, cut), at + .044, hz(answer) * 1.004, gain * .29, .052, .35);
+      if (!close) glass(pan(-side, cut), at + .176, answer, gain * .24, .28);
+    },
+    warning(at: number, pulse: number) {
+      const out = pan((pulse % 2 ? -1 : 1) * (.8 - pulse * .16), sky);
+      const f = hz(8 + pulse);
+      tone(out, at, f, .056 + .006 * pulse, .009, .071, f * 1.29);
+      bubble(out, at + .046, f, .03);
+    },
+    hush(at: number) {
+      sky.gain.setTargetAtTime(0, at, .021);
+    },
+    bang(at: number, count: number) {
+      // The low strike lands first. Water goes out to the walls and runs back in.
+      const f = hz(-5);
+      tone(play, at, f, .32, .009, .21).setValueAtTime(1900, at).setTargetAtTime(0, at, .029);
+      tone(play, at + .009, f * 2, .128, .009, .144, 329);
+      harmonics(play, at, f, .156, 1);
+      for (const side of [-1, 1]) {
+        const out = pan(side * .82);
+        mist(out, at, 1400, .22, .022, .096).exponentialRampToValueAtTime(392, at + .34);
+        for (let i = 0; i < 6; i++) {
+          bubble(out, at + .059 + .015 * i * i + side * .011, 295 + (i * 137 + side * 57) % 370, .053 - .006 * i);
+        }
+      }
+      if (count) {
+        felt(pan(-.28), at + .11, 3, .066);
+        glass(pan(.34), at + .18, count < 4 ? 5 : 10, .081, .44);
+      }
+    },
+    juice(at: number, level: number) {
+      const out = pan(.5);
+      const f = hz(6 + Math.floor(level * 6));
+      bubble(out, at + .13, f, .034);
+      tone(out, at + .16, f, .03, .01, .076, f * .8);
+    },
+    star(at: number) {
+      for (const [i, d] of [8, 11, 13].entries()) {
+        glass(pan(.35 + i * .16), at + .17 + i * .106, d, .068, .35);
+      }
+    },
+    guest(at: number, x: number, gold: boolean, floating: boolean) {
+      const out = pan(x, floating ? sky : play);
+      if (gold) {
+        glass(out, at + .08, 10, .045, .22);
+        glass(out, at + .152, 15, .038, .29);
+      } else {
+        tone(out, at, hz(11), .046, .023, .082, hz(6));
+        bubble(out, at + .108, 417, .047);
+      }
+    },
+    feat(at: number, floating: boolean) {
+      const bus = floating ? sky : play;
+      glass(pan(-.52, bus), at + .25, 12, .044, .19);
+      glass(pan(.52, bus), at + .395, 10, .057, .36);
+    },
+    slow(at: number, floating: boolean) {
+      const out = floating ? sky : play;
+      mist(out, at, 1660, .083, .087, .087).exponentialRampToValueAtTime(320, at + .29);
+      tone(out, at, hz(floating ? 7 : -2), .034, .084, .116, hz(10));
+    },
+    splash(at: number, x: number, size: number, floating: boolean) {
+      const out = pan(x, floating ? sky : play);
+      mist(out, at, 1380, .057 + .046 * size, .007, .033);
+      for (let i = 0; i < 4; i++) {
+        const pitch = 688 - 211 * size;
+        bubble(out, at + .047 + .04 * i * i, pitch + (i * 171) % 290, .026 - .004 * i);
+      }
+    },
+    bloom(at: number, degree: number) {
+      const f = hz(degree - 5);
+      tone(play, at, f, .074, .184, .33, f * 1.07);
+      harmonics(play, at + .08, f, .044, 1);
     },
     drop(at: number, kind: number, x: number) {
       bubble(pan(x), at, hz(9 - kind), .055);
