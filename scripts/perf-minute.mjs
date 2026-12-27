@@ -11,7 +11,7 @@ const [old, now, ...rest] = process.argv.slice(2);
 const option = (name, usual) => rest.find(a => a.startsWith(name + "="))?.split("=")[1] ?? usual;
 const rounds = Number(option("rounds", 5)), hz = Number(option("hz", 60)), slow = Number(option("slow", 1)), seconds = Number(option("seconds", 5));
 const shape = option("size", "phone") === "desk" ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 };
-// Seconds of each in one minute: thinking, dropping, a float, the end, a panel.
+// `only=star` waits with a star in the corner. Seconds of each in one minute: thinking, dropping, a float, the end, a panel.
 const minute = { calm: 22, drops: 20, float: 6, end: 8, panel: 4 };
 const only = option("only")?.split(",") ?? Object.keys(minute);
 
@@ -123,7 +123,7 @@ async function scene(build, name) {
   await page.addInitScript(game => {
     if (localStorage.getItem("room.game")) return;
     for (const [key, value] of Object.entries({ game, woke: 1, learned: 1, stars: 2, floated: 1, direct: 1, squeezed: 1 })) localStorage.setItem("room." + key, value);
-  }, games[name]);
+  }, games[name] ?? games.float);
   const cdp = await context.newCDPSession(page);
   if (slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
   await cdp.send("Performance.enable");
@@ -133,7 +133,7 @@ async function scene(build, name) {
   await page.mouse.move(middleX + 20, height * .6);
   // The first touch starts the sound, as in a real game.
   await page.keyboard.press("Shift");
-  await wait(name === "calm" ? 2500 : 700);
+  await wait(name === "calm" || name === "star" ? 2500 : 700);
   if (name === "panel") {
     await page.locator("#settings").click();
     // The last sounds ring for five seconds.
@@ -154,6 +154,7 @@ async function scene(build, name) {
     const { metrics } = await cdp.send("Performance.getMetrics");
     const page_ = await page.evaluate(() => [drawn, graphics]);
     return { drawn: page_[0], graphics: page_[1], main: metrics.find(m => m.name === "TaskDuration").value * 1000,
+      style: metrics.filter(m => m.name === "LayoutDuration" || m.name === "RecalcStyleDuration").reduce((sum, m) => sum + m.value * 1000, 0),
       processor: all.processInfo.reduce((sum, p) => sum + p.cpuTime * 1000, 0), at: performance.now() };
   };
   const before = await read();
@@ -177,7 +178,7 @@ async function scene(build, name) {
   }
   const after = await read(), span = (after.at - before.at) / 1000;
   await context.close();
-  return Object.fromEntries(["drawn", "graphics", "main", "processor"].map(key => [key, (after[key] - before[key]) / span]));
+  return Object.fromEntries(["drawn", "graphics", "main", "style", "processor"].map(key => [key, (after[key] - before[key]) / span]));
 }
 
 try {
@@ -191,13 +192,13 @@ try {
   console.log(`${hz} Hz, processor ${slow}x slower, ${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, middle of ${rounds}; milliseconds in a second`);
   for (const name of only) for (const build of [old, now]) {
     const row = {};
-    for (const key of ["drawn", "graphics", "main", "processor"]) {
+    for (const key of ["drawn", "graphics", "main", "style", "processor"]) {
       row[key] = middle(all[name][build].map(r => r[key]));
       total[build][key] = (total[build][key] ?? 0) + row[key] * minute[name];
     }
     console.log(name.padEnd(6), build.padEnd(8), Object.entries(row).map(([key, value]) => key + " " + value.toFixed(1).padStart(6)).join("   "));
   }
-  if (only.length === 5) for (const key of ["drawn", "graphics", "main", "processor"]) {
+  if (only.length === 5) for (const key of ["drawn", "graphics", "main", "style", "processor"]) {
     const a = total[old][key], b = total[now][key];
     console.log("minute", key.padEnd(10), a.toFixed(0).padStart(7), "->", b.toFixed(0).padStart(7), `(${(100 * (b / a - 1)).toFixed(0)} %)`);
   }
