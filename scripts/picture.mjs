@@ -3,7 +3,7 @@ import { build, preview } from 'vite'
 import { sequence } from './picture-peak.mjs'
 import { chromium, webkit } from './silent.mjs'
 
-const dir = '.builds/14'
+const dir = '.builds/20'
 const outDir = dir + '/build'
 await build({ logLevel: 'warn', build: { outDir, rollupOptions: { input: 'scripts/picture.html' } } })
 const server = await preview({ build: { outDir }, preview: { port: 5730, strictPort: true, host: '127.0.0.1' } })
@@ -20,14 +20,36 @@ try {
     if (m.type() === 'error') process.exitCode = 1
     if (m.type() !== 'debug') console.log(m.text())
   })
-  await page.addInitScript(() => {
+  await page.addInitScript((serial) => {
     window.still = matchMedia('(prefers-reduced-motion: reduce)')
     const gl = WebGL2RenderingContext.prototype
+    if (serial) {
+      const get = gl.getExtension
+      gl.getExtension = function (name) {
+        return name === 'KHR_parallel_shader_compile' ? null : get.call(this, name)
+      }
+    }
     const source = gl.shaderSource
     window.longest = window.textures = 0
+    window.links = window.draws = 0
+    for (const key of ['drawElements', 'drawElementsInstanced']) {
+      const draw = gl[key]
+      gl[key] = function (...args) {
+        draws++
+        draw.apply(this, args)
+      }
+    }
     const linked = gl.linkProgram
     gl.linkProgram = function (program) {
+      links++
       linked.call(this, program)
+    }
+    const used = new WeakSet()
+    const use = gl.useProgram
+    gl.useProgram = function (program) {
+      use.call(this, program)
+      if (!program || used.has(program)) return
+      used.add(program)
       const count = this.getProgramParameter(program, this.ACTIVE_UNIFORMS)
       let n = 0
       for (let i = 0; i < count; i++) {
@@ -40,9 +62,22 @@ try {
       longest = Math.max(longest, text.length)
       source.call(this, shader, text)
     }
-  })
+  }, process.argv.includes('serial'))
   await page.goto('http://127.0.0.1:5730/scripts/picture.html')
   await page.waitForFunction(() => window.scene !== undefined, undefined, { timeout: 5000 })
+  console.log(await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas')
+    const gl = canvas.getContext('webgl2')
+    const parallel = !!gl.getExtension('KHR_parallel_shader_compile')
+    const before = canvas.toDataURL()
+    const start = performance.now(), progress = []
+    await picture.prepare((n) => progress.push(n))
+    if (progress[0] !== 0 || progress.at(-1) !== 1 || progress.some((n, i) => i && n <= progress[i - 1]))
+      throw Error('Invalid preparation progress ' + progress)
+    if (canvas.toDataURL() !== before || draws !== links || links !== 8 || gl.getError())
+      throw Error('Expected eight draws offscreen, got ' + draws + ' for ' + links + ' programs')
+    return { parallel, progress, prepared: performance.now() - start }
+  }))
   await page.evaluate(() => pile())
   await page.screenshot({ path: dir + '/high.png' })
   await page.evaluate(() => showPile(1))
@@ -127,6 +162,7 @@ try {
     })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.waitForFunction(() => !still.matches, undefined, { timeout: 2500 })
+    if (await page.evaluate(() => links !== 8)) throw Error('Compiled another program during play')
     console.log(await page.evaluate(restore))
     await page.evaluate(() => {
       const canvas = document.querySelector('canvas')

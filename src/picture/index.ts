@@ -26,6 +26,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     late = samples = 0
   }
   return {
+    prepare: told => stage.prepare(told),
     resize,
     jarX(x) {
       return frame.jarX(x)

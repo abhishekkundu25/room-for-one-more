@@ -5,7 +5,10 @@ import {
 import { JAR, type Juice } from '../contract'
 import { Bodies, dome } from './body'
 import { makeBeads, flight, water } from './beads'
-import type { Frame } from './frame'
+import { Frame } from './frame'
+import { makeJar } from '../jar'
+import { makeJuice } from '../juice'
+import { makeFaces } from '../faces'
 import { INSIDE } from './kinds/inside'
 import bodyVertex from './body.vert.glsl?raw'
 import bodyFragment from './body.frag.glsl?raw'
@@ -115,13 +118,51 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   jelly.material.transparent = true
   jelly.material.depthTest = jelly.material.depthWrite = true
 
+  const passes = [back, jelly, front, halos, wet, drops, liquid, sky]
+
   return {
     uniforms, beads,
+    async prepare(told: (share: number) => void) {
+      let done = 0
+      const advance = () => told(++done / (passes.length + 2))
+      told(0)
+      await Promise.all(passes.map(async pass => {
+        await gpu.compileAsync(pass, camera)
+        advance()
+      }))
+
+      // Exercise the real render targets, vertex arrays and blends, including the rare passes.
+      const target = new WebGLRenderTarget(96, 160)
+      const frame = new Frame()
+      frame.fit(390, 844)
+      const jar = makeJar(1), juice = makeJuice(1)
+      jar.hold(8, 0)
+      jar.drop()
+      jar.step(.35, () => {})
+      bodies.update(jar.jellies, makeFaces(), 0, -1, uniforms.aim.value, true)
+      juice.hear({ kind: 'merge', slot: 0, of: 7, x: 0, y: .5 }, jar.jellies)
+      uniforms.air.value = 1
+      uniforms.wave.value.set(0, .5, .23)
+      beads.splash(0, .5, 4, -.1)
+      try {
+        this.paint(frame, juice, target)
+        const finished = gpu.readRenderTargetPixelsAsync(target, 0, 0, 1, 1, new Uint8Array(4))
+        advance()
+        await finished
+      } finally {
+        gpu.setRenderTarget(null)
+        target.dispose()
+        uniforms.air.value = 0
+        uniforms.wave.value.z = 1
+        beads.clear()
+      }
+      advance()
+    },
     resize(width: number, height: number, density: number) {
       clouds.setSize(Math.ceil(width * density / 4), Math.ceil(height * density / 4))
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
-    paint(f: Frame, juice?: Juice) {
+    paint(f: Frame, juice?: Juice, target: WebGLRenderTarget | null = null) {
       uniforms.gaze.value = bodies.spilled ? .38 : .22 + .09 * uniforms.air.value
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
@@ -143,7 +184,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
         gpu.setRenderTarget(clouds)
         gpu.render(sky, camera)
       }
-      gpu.setRenderTarget(null)
+      gpu.setRenderTarget(target)
       gpu.clear()
       gpu.render(back, camera)
       gpu.render(jelly, camera)
@@ -152,7 +193,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       if (beads.active(uniforms.time.value)) gpu.render(wet, camera)
     },
     dispose() {
-      for (const obj of [back, jelly, front, halos, wet, drops, liquid, sky]) obj.material.dispose()
+      for (const obj of passes) obj.material.dispose()
       for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry, mist, clouds]) buffer.dispose()
       gpu.dispose()
     },
