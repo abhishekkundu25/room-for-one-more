@@ -1,0 +1,134 @@
+import { JAR, MOST, RADIUS, RING, type JarEvent } from "../src/contract.ts";
+import { makeJar } from "../src/jar/index.ts";
+
+const frames = [1 / 144, 1 / 120, 1 / 90, 1 / 60, 1 / 30, 1 / 20];
+const first = Number(process.argv[2] ?? 0),
+  games = Number(process.argv[3] ?? 100);
+const modes = [17, 123456789, 0xf00d];
+const jar = makeJar(modes[first]),
+  s = jar.jellies;
+let seed = modes[first],
+  spills = 0,
+  snapshots = 0,
+  drops = 0,
+  peak = 0,
+  longest = 0,
+  maxRadius = 0;
+const prevX = s.x.slice(),
+  prevY = s.y.slice(),
+  prevId = s.id.slice();
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 2 ** 32;
+}
+const lowId = s.id.slice(),
+  lowAt = new Float64Array(MOST);
+let clock = 0;
+function hear(e: JarEvent) {
+  if (e.kind === "merge") {
+    for (let i = 0; i < s.end; i++)
+      if (s.id[i] && s.place[i] !== 3 && s.y[i] < JAR.rim * 0.8) {
+        lowId[i] = s.id[i];
+        lowAt[i] = clock;
+      }
+  } else if (e.kind === "out") {
+    spills++;
+    if (lowId[e.slot] === s.id[e.slot] && clock - lowAt[e.slot] < 1) fail("shot", e.slot);
+  }
+}
+function fail(why: string, i: number) {
+  throw Error(
+    JSON.stringify({
+      why,
+      i,
+      first,
+      seed,
+      drops,
+      snapshots,
+      id: s.id[i],
+      place: s.place[i],
+      kind: s.kind[i],
+      x: s.x[i],
+      y: s.y[i],
+      vx: s.vx[i],
+      vy: s.vy[i],
+      unrest: jar.unrest,
+      top: jar.top,
+    }),
+  );
+}
+
+function check() {
+  snapshots++;
+  if (!Number.isFinite(jar.top + jar.unrest)) fail("jar", 0);
+  peak = Math.max(peak, jar.top);
+  for (let i = 0; i < s.end; i++)
+    if (s.id[i]) {
+      const x = s.x[i],
+        y = s.y[i],
+        r = RADIUS[s.kind[i]];
+      if (!Number.isFinite(x + y + s.vx[i] + s.vy[i] + s.turn[i] + s.age[i] + s.press[i] + s.melt[i])) fail("body", i);
+      if (s.place[i] !== 3 && Math.abs(x) > 0.500001) fail("escaped", i);
+      if (s.place[i] === 3 && Math.abs(x) < 0.499999) fail("returned through glass", i);
+      const start = i * RING * 2;
+      let dx = s.ring[start + 46] - x,
+        dy = s.ring[start + 47] - y;
+      for (let p = start; p < start + RING * 2; p += 2) {
+        const a = s.ring[p] - x,
+          b = s.ring[p + 1] - y;
+        if (!(dx * b - dy * a > 0)) fail("inside out or NaN", i);
+        const rr = (a * a + b * b) / (r * r);
+        if (rr > 1.8 * 1.8) fail("spike", i);
+        maxRadius = Math.max(maxRadius, rr);
+        if (s.ring[p + 1] < -1e-6) fail("floor", i);
+        if (
+          s.ring[p + 1] < JAR.rim - 0.014 &&
+          (s.place[i] === 3 ? Math.abs(s.ring[p]) < 0.499999 : Math.abs(s.ring[p]) > 0.500001)
+        )
+          fail("wall", i);
+        dx = a;
+        dy = b;
+      }
+      if (s.id[i] !== prevId[i]) continue;
+      for (let j = 0; j < i; j++)
+        if (s.id[j] && s.id[j] === prevId[j]) {
+          const dx = x - s.x[j],
+            dy = y - s.y[j];
+          if (dx * (prevX[i] - prevX[j]) + dy * (prevY[i] - prevY[j]) < 0) fail("pair crossed", i);
+        }
+    }
+  prevX.set(s.x);
+  prevY.set(s.y);
+  prevId.set(s.id);
+}
+
+for (let g = 0; g < games; g++) {
+  jar.clear();
+  prevId.fill(0);
+  lowId.fill(0);
+  const fixed = g % 3 === 0 ? 0 : g % 3 === 1 ? random() - 0.5 : null;
+  for (let n = 0; n < 150; n++) {
+    const k = Math.floor(random() * 5),
+      at = fixed ?? random() - 0.5;
+    if (jar.hold(k, at) < 0) fail("full", MOST - 1);
+    jar.drop();
+    drops++;
+    for (let t = 0; t < 0.45;) {
+      const dt = frames[Math.floor(random() * frames.length)];
+      clock += dt;
+      jar.step(dt, hear);
+      t += dt;
+      check();
+    }
+  }
+  let wait = 0;
+  while (jar.unrest > 0 && wait < 300) {
+    clock += 0.05;
+    jar.step(0.05, hear);
+    check();
+    wait++;
+  }
+  if (jar.unrest > 0) fail("trembling", 0);
+  longest = Math.max(wait * 0.05, longest);
+}
+console.log({ first, games, drops, snapshots, spills, peak, longest, maxRadius: Math.sqrt(maxRadius) });

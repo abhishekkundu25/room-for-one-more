@@ -458,6 +458,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.025) spin[i] *= 0.6;
         x[i] += vx[i] / HZ;
         y[i] = Math.max(0.68 * r, y[i] + vy[i] / HZ);
+        // Keep the separation, but dissipate recoil above a half-radius hop (v² = 2gh).
+        if (!strand[i] && vy[i] > 0 && vy[i] * vy[i] > 7 * r) vy[i] = Math.sqrt(7 * r);
         if (place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
           if (held >= 0) {
             remove(held);
@@ -521,7 +523,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         );
       }
     if (held >= 0) aim(x[held]);
-    if (unrest < 0.032 && !pull) {
+    if (unrest < 0.047 && !pull) {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
         unrest = 0;
@@ -555,6 +557,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     },
     hold(of, at) {
       if (held >= 0) remove(held);
+      // Continuing after a spill keeps the pile and clears the table.
+      for (let i = 0; i < end; i++) if (id[i] && place[i] === 3 && y[i] < radius[i] * 1.25) remove(i);
       held = birth(of, at, rim + 0.17, 0);
       aim(at);
       return held;
