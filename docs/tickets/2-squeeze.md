@@ -16,14 +16,14 @@ The owner, after phase 1: "a visual polish run too and bouncy squeezy fun factor
 
 ## 08 Polish (`src/picture/`)
 Look at a full jar with 20 or more and take away what repeats or looks stuck on:
-- [ ] The split window at the upper left is on every one. Small ones get a single wet drop of light, large ones the window, all by the real curve of the skin.
-- [ ] Every one has the same bright lower half. Let the light depend on where it lies: near the lamp and the glass brighter, deep in the pile richer and darker, shaded by large neighbours. The jar should read as one lit thing, not as twenty lamps.
-- [ ] The colour of a neighbour shows as an oval patch like a sticker. It should run softly into the skin along the whole face where they touch.
-- [ ] The hard white lines of the glass over the jellies at both walls: softer, bent by what is behind, brightest at the rim.
-- [ ] Motion that one feels: light inside runs when a jelly wobbles, the coloured light on the stone sways with it, a hard landing or a birth throws two to five tiny wet beads that stick to the glass, run down slowly and vanish. No sparks.
-- [ ] The room: very few slow motes in the light, as in thin-skin, the far edge of the table just seen.
-- [ ] Before the first drop the name of the game stands above or beside the jar in soft letters lit by the same light, and melts away with the first drop. It is one constant, since the owner may choose another name. Agree with 04.
-- [ ] Still under the limits, with the highest and the lowest quality level as pictures.
+- [x] The split window at the upper left is on every one. Small ones get a single wet drop of light, large ones the window, all by the real curve of the skin.
+- [x] Every one has the same bright lower half. Let the light depend on where it lies: near the lamp and the glass brighter, deep in the pile richer and darker, shaded by large neighbours. The jar should read as one lit thing, not as twenty lamps.
+- [x] The colour of a neighbour shows as an oval patch like a sticker. It should run softly into the skin along the whole face where they touch.
+- [x] The hard white lines of the glass over the jellies at both walls: softer, bent by what is behind, brightest at the rim.
+- [x] Motion that one feels: light inside runs when a jelly wobbles, the coloured light on the stone sways with it, a hard landing or a birth throws two to five tiny wet beads that stick to the glass, run down slowly and vanish. No sparks.
+- [x] The room: very few slow motes in the light, as in thin-skin, the far edge of the table just seen.
+- [x] Before the first drop the name of the game stands above or beside the jar in soft letters lit by the same light, and melts away with the first drop. It is one constant, since the owner may choose another name. Completed by 04 in ticket 11.
+- [x] Still under the limits, with the highest and the lowest quality level as pictures.
 
 ## 09 Sound of it (`src/sound/`)
 - [x] The swings after a landing are heard, softly, in time with the real wobble; the squeeze through a gap and its plop; the poke, low and rubbery, lower for large ones; the shiver through a pile. Never more than a hint when much moves at once.
