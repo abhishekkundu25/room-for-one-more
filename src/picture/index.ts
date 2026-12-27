@@ -14,6 +14,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   const stage = makeStage(canvas, bodies)
   const { aim, time, lean, eclipse, air, meter, spark, impact, wave, radiance } = stage.uniforms
   const still = matchMedia('(prefers-reduced-motion: reduce)')
+  const handheld = matchMedia('(pointer: coarse)')
   let poured = false,
     duration = 0,
     speed = 0,
@@ -25,8 +26,8 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
 
   function resize(width: number, height: number, ratio: number) {
     frame.fit(width, height)
-    // Bound the buffer on big displays to the measured laptop workload.
-    full = Math.min(ratio, Math.sqrt(5_200_000 / (width * height)))
+    // Bound the buffer on big displays to the measured laptop workload. In the hand nobody sees more than two pixels to a point.
+    full = Math.min(ratio, handheld.matches ? 2 : ratio, Math.sqrt(5_200_000 / (width * height)))
     quality.rest()
     stage.resize(width, height, full * quality.share)
   }
