@@ -7,6 +7,8 @@ import { makeStage } from './stage'
 
 export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
+  const album = new Frame()
+  let albumTime = 0
   const bodies = new Bodies()
   const stage = makeStage(canvas, bodies)
   const { aim, time, lean, eclipse, air, meter, spark, impact, wave, radiance } = stage.uniforms
@@ -28,6 +30,18 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   return {
     prepare: told => stage.prepare(told),
     resize,
+    portrait(dt, j, faces, x, y, r) {
+      if (r <= 0 || !j.id[0]) return
+      bodies.update(j, faces, 0, -1, aim.value, true, true)
+      const radius = RADIUS[j.kind[0]]
+      album.width = frame.width
+      album.height = frame.height
+      album.scale = r / radius
+      album.x = x - bodies.data[0] * album.scale
+      album.y = y + bodies.data[1] * album.scale
+      if (!still.matches) albumTime += dt
+      stage.portrait(album, albumTime)
+    },
     jarX(x) {
       return frame.jarX(x)
     },

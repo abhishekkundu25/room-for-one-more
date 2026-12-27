@@ -70,7 +70,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, beam: {value: new Vector2()}, aim: {value: new Vector3()},
-    gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
+    album: {value: new Vector3()}, gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
   }
   function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {
     const material = new RawShaderMaterial({
@@ -162,6 +162,23 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       clouds.setSize(Math.ceil(width * density / 4), Math.ceil(height * density / 4))
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
+    portrait(f: Frame, seconds: number) {
+      const { album, time, lean, air, impact, wave } = uniforms
+      const t = time.value, x = lean.value.x, y = lean.value.y, sky = air.value
+      const bang = impact.value.z, ring = wave.value.z
+      time.value = seconds
+      lean.value.set(0, 0)
+      air.value = impact.value.z = 0
+      wave.value.z = 1
+      album.value.fromArray(bodies.data)
+      this.paint(f)
+      album.value.z = 0
+      time.value = t
+      lean.value.set(x, y)
+      air.value = sky
+      impact.value.z = bang
+      wave.value.z = ring
+    },
     paint(f: Frame, juice?: Juice, target: WebGLRenderTarget | null = null) {
       uniforms.gaze.value = bodies.spilled ? .38 : .22 + .09 * uniforms.air.value
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
@@ -188,6 +205,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.clear()
       gpu.render(back, camera)
       gpu.render(jelly, camera)
+      if (uniforms.album.value.z > 0) return
       if (juice?.end) gpu.render(liquid, camera)
       gpu.render(front, camera)
       if (beads.active(uniforms.time.value)) gpu.render(wet, camera)

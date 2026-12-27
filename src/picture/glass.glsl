@@ -38,6 +38,7 @@ vec3 ribbon(vec2 p,vec4 ends,float radius){
   return (vec3(.19,.71,1.)*(.23*glow+.61*edge+.38*bead)+vec3(.88,.94,1.)*.93*streak)*start;
 }
 #else
+uniform vec3 album;
 uniform sampler2D juiceMap;
 uniform bool hasJuice;
 float dust(vec2 p) {
@@ -176,6 +177,12 @@ void main(){
       +arc*(.67*gleam((ring-2.2)*4.)+.12*gleam((ring-2.2)*1.2))*(.7+.3*swirl.y));
   }
 #else
+  if(album.z>0.){
+    vec2 q=(p-album.xy)/album.z;
+    vec3 c=vec3(13.,9.,8.)/255.+(.14*honey+.23*glow.rgb)*spot(q*.82);
+    outColor=vec4(c,1.);
+    return;
+  }
   vec3 c=room(p,glow);
   if(wave.z<1.){
     vec2 delta=p-wave.xy;

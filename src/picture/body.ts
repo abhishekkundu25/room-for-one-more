@@ -35,21 +35,21 @@ export class Bodies {
   hand = -1
   count = 0
 
-  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vector3, floating: boolean) {
+  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vector3, floating: boolean, portrait = false) {
     this.spilled = false
     this.hand = -1
     this.count = 0
     const a = this.data
+    const end = portrait ? 1 : j.end
     let youngest = 0
-    for (let i = 0; i < j.end; i++) {
+    for (let i = 0; i < end; i++) {
       youngest = Math.max(youngest, j.id[i])
       if (j.id[i] && !j.place[i]) this.hand = i
     }
     const target = landing(j, floating ? -1 : this.hand, aim)
-    for (let i = 0; i < j.end; i++) {
-      this.born[i] = Math.max(0, this.born[i] - dt * 3.8)
+    for (let i = 0; i < end; i++) {
+      if (!portrait) this.born[i] = j.place[i] === 2 ? Math.max(0, this.born[i] - dt * 3.8) : 0
       if (!j.id[i]) continue
-      if (j.place[i] !== 2) this.born[i] = 0
       if (j.place[i] === 3) this.spilled = true
       const k = j.kind[i], guest = j.guest?.[i], face = faces.now[i]
       const look = guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[k]
@@ -99,7 +99,7 @@ export class Bodies {
       const next = Math.min(base + 1, LOOKS.length - 1)
       a.set(LOOKS[next].tint, p)
       p += 3
-      a[p++] = this.born[i] ** 2
+      a[p++] = portrait ? 0 : this.born[i] ** 2
       a.set(LOOKS[next].insideTint, p)
       p += 3
       a[p++] = styles.indexOf(LOOKS[next].inside)

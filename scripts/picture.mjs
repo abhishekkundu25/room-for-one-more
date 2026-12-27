@@ -87,6 +87,21 @@ try {
     await page.screenshot({ path: dir + '/' + name + '.png' })
   }
   if (process.argv.includes('check')) {
+    await page.evaluate(() => {
+      scene('full')
+      const canvas = document.querySelector('canvas')
+      const paused = canvas.toDataURL()
+      const album = makeJar(1)
+      album.hold(1, 0)
+      picture.portrait(0.1, album.jellies, faces, 163, 355, 124)
+      const gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      if (pixel.join() !== '13,9,8,255') throw Error('Unexpected album backdrop ' + pixel)
+      draw(0)
+      if (canvas.toDataURL() !== paused) throw Error('Album altered the paused game')
+      picture.portrait(0.1, album.jellies, faces, 163, 355, 124)
+    })
+    await page.screenshot({ path: dir + '/portrait.png', scale: 'css' })
     for (const name of ['aim-left', 'aim-right', 'gold', 'spray']) {
       await page.evaluate(guide, name)
       await page.screenshot({ path: dir + '/' + name + '.png', scale: 'css' })
