@@ -143,6 +143,31 @@
     'album-pip'() { scenes.album(0) },
     'album-gold'() { scenes.album(1, 2) },
   }
+  // One long game with floats and throws, looked at every few frames.
+  let steps, seed
+  function walk() {
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+    for (let k = 0; k < 13; k++) {
+      steps++
+      const { state, jar } = game
+      if (state.phase === 'over') {
+        // Falls apart, then the next one.
+        if (steps % 120 === 0) game.start('free')
+      } else if (state.floats) {
+        const at = [random() * 1.5 - .75, random() * 1.7]
+        if (steps % 40 === 0) jar.grab(jar.jellies.x[steps % jar.jellies.end], jar.jellies.y[steps % jar.jellies.end], 0)
+        if (steps % 9 === 0) jar.drag(...at, 0)
+        if (steps % 40 === 33) jar.letGo(0)
+        hover = steps % 5
+      } else {
+        hover = -1
+        if (steps % 35 === 0) game.aim(random() * 1.1 - .55)
+        if (steps % 70 === 10) game.drop()
+        if (state.hasStar) game.float()
+      }
+      frame()
+    }
+  }
   // Draws the moment once more without letting time pass.
   function draw() {
     if (shown) shown()
@@ -158,7 +183,16 @@
       canvas.style.height = height + 'px'
     },
     show(name) {
-      scenes[name]()
+      if (name === 'walk') {
+        if (!steps) {
+          Math.random = () => .37
+          steps = 0
+          seed = 77
+          play(0)
+          game.start('free')
+        }
+        walk()
+      } else if (name !== 'same') scenes[name]()
       draw()
       const gl = canvas.getContext('webgl2'), pixels = new Uint8Array(canvas.width * canvas.height * 4)
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)

@@ -1,5 +1,5 @@
 // Compares two builds on the same frozen moments, pixel by pixel, then their cost in turns.
-// node scripts/perf-picture.mjs <old> <new> [webkit] [cost] [look] [only=full,float] [rounds=7]
+// node scripts/perf-picture.mjs <old> <new> [webkit] [cost] [look] [only=full,float] [rounds=7] [walk=200]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, webkit } from "./silent.mjs";
 import { serve } from "./perf-serve.mjs";
@@ -33,8 +33,11 @@ try {
       }
       return sides[0].scenes;
     }, { builds: [old, now], shape });
+    const walk = Number(option("walk", 0));
+    if (walk) names.push(...Array(walk).fill("walk"));
+    let looks = 0, most = 0;
     for (const name of names) {
-      if (only && !only.includes(name)) continue;
+      if (only && !only.includes(name) && name !== "walk") continue;
       const { url, ...result } = await page.evaluate(name => {
         const [a, b] = sides.map(side => side.show(name));
         if (a.width !== b.width || a.height !== b.height) return { size: [a.width, a.height, b.width, b.height] };
@@ -65,7 +68,22 @@ try {
       }, name);
       if (url) {
         mkdirSync(".builds/perf/off", { recursive: true });
-        writeFileSync(`.builds/perf/off/${now}-${size}-${name}.png`, Buffer.from(url.split(",")[1], "base64"));
+        writeFileSync(`.builds/perf/off/${now}-${size}-${name}${name === "walk" ? looks : ""}.png`, Buffer.from(url.split(",")[1], "base64"));
+      }
+      if (name === "walk") {
+        looks++;
+        most = Math.max(most, result.worst ?? 255);
+        if (result.off || result.size) console.log(size, "walk", looks, JSON.stringify(result));
+        if (rest.includes("look") && looks % Math.ceil(walk / 21) === 0) {
+          const picture = await page.evaluate(() => {
+            sides[1].show("same");
+            return sides[1].document.querySelector("canvas").toDataURL();
+          });
+          mkdirSync(".builds/perf/look", { recursive: true });
+          writeFileSync(`.builds/perf/look/walk-${String(looks).padStart(3, "0")}.png`, Buffer.from(picture.split(",")[1], "base64"));
+        }
+        if (looks === walk) console.log(size, "walk of", walk, "pictures, worst", most);
+        continue;
       }
       if (rest.includes("look")) {
         for (const i of [0, 1]) {
