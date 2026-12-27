@@ -530,8 +530,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         vx[j] += nx * push;
         vy[j] += ny * push;
       }
-      const match =
-        guest[i] === 1 ? kind[j] < RADIUS.length - 1 : guest[j] === 1 ? kind[i] < RADIUS.length - 1 : kind[i] === kind[j];
+      const match = guest[i] === 1 || guest[j] === 1 || kind[i] === kind[j];
       if (
         !match &&
         floating &&

@@ -327,12 +327,33 @@ it("remembers wild and gold in the hand and pile and clears the guest on expiry 
       jar.step(2, (e) => {
         if (e.kind === "merge") merges.push({ ...e });
       });
-      if (ofKind === 10 && special === 1) expect(merges).toHaveLength(0);
-      else {
-        expect(merges).toEqual([expect.objectContaining({ of: ofKind, guest: ofKind === 10 ? 0 : special })]);
-        expect(s.guest!.some(Boolean)).toBe(false);
-      }
+      const expired = special === 2 && ofKind === 10;
+      expect(merges).toEqual([expect.objectContaining({ of: ofKind, guest: expired ? 0 : special })]);
+      expect(s.guest!.some(Boolean)).toBe(false);
     }
+});
+
+it("reports the secret for wild and the largest, with or without gravity", () => {
+  for (const floats of [false, true]) {
+    const jar = makeJar(11),
+      j = jar.jellies;
+    jar.hold(10, 0);
+    jar.drop();
+    jar.step(2, quiet);
+    const slot = jar.hold(0, 0, 1);
+    jar.drop();
+    if (floats) {
+      jar.float!(true);
+      expect(jar.grab!(j.x[slot], j.y[slot])).toBe(slot);
+      jar.drag!(j.x[0], j.y[0]);
+    }
+    const events: JarEvent[] = [];
+    jar.step(2, (e) => {
+      if (e.kind === "merge") events.push({ ...e });
+    });
+    expect(events).toEqual([expect.objectContaining({ of: 10, slot: -1, guest: 1 })]);
+    expect(j.end).toBe(0);
+  }
 });
 
 it("flows off a small shoulder above an empty hollow before going to sleep", () => {
