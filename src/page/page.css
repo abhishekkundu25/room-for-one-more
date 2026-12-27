@@ -202,3 +202,24 @@ body:has(#end:not([hidden])) header { visibility: hidden }
   #score { font-size: 30px }
   header, #goal { font-size: 13px }
 }
+
+#end { pointer-events: none }
+#end button { pointer-events: auto }
+#squeeze {
+  position: absolute;
+  top: calc(50% + 134px);
+  justify-self: center;
+  color: var(--soft);
+  font-size: 14px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (orientation: portrait) {
+  #squeeze { top: calc(max(6dvh, var(--top)) + clamp(52px, 10vmin, 90px) + 40px) }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #drawer { padding-block: 12px; max-height: calc(100dvh - 42px) }
+  #drawer h1 { margin: 4px 0 10px }
+  #explain { margin-block: 8px }
+  #new { margin-top: 8px }
+}

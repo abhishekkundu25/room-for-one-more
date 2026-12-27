@@ -2,6 +2,7 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
+  let pressing = false, held = 0;
   const j = game.jar.jellies;
   for (let i = 0; i < j.end; i++) {
     if (j.id[i] && j.place[i] === 0) x = j.x[i];
@@ -17,7 +18,18 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, re
     aim(e.pointerType === "touch" ? x + at - last : at);
     last = at;
   }
+  function press(e: PointerEvent) {
+    const floor = picture.onScreen(0, 0).y;
+    const scale = floor - picture.onScreen(0, 1).y;
+    game.jar.poke?.(picture.jarX(e.clientX), (floor - e.clientY) / scale, 1);
+    pressing = true;
+  }
+  function release() {
+    if (pressing) game.jar.poke?.(0, 0, 0);
+    pressing = false;
+  }
   function cancel() {
+    release();
     pointer = -1;
     direction = 0;
   }
@@ -27,19 +39,34 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, re
     if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
+    if (game.state.phase === "over") {
+      held = 0;
+      press(e);
+      return;
+    }
     last = picture.jarX(e.clientX);
     aim(last);
   };
   canvas.onpointermove = e => {
+    if (game.state.phase === "over") {
+      if (pointer === e.pointerId) press(e);
+      return;
+    }
     if (pointer === e.pointerId || (pointer === -1 && e.pointerType === "mouse")) move(e);
   };
   canvas.onpointerup = e => {
     if (pointer !== e.pointerId) return;
     pointer = -1;
+    if (game.state.phase === "over") {
+      if (held >= .06) release();
+      return;
+    }
     move(e);
     game.drop();
   };
-  canvas.onlostpointercapture = () => { pointer = -1; };
+  canvas.onpointercancel = canvas.onlostpointercapture = e => {
+    if (e.pointerId === pointer) cancel();
+  };
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -64,6 +91,11 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, re
   return {
     cancel,
     reset() { cancel(); x = 0; },
-    step(dt: number) { if (direction) aim(x + direction * dt * .8); },
+    step(dt: number) {
+      if (direction) aim(x + direction * dt * .8);
+      // A tap can start and end between two frames. Give it a moment to dent the skin.
+      if (pressing && pointer < 0 && held >= .06) release();
+      if (pressing) held += dt;
+    },
   };
 }

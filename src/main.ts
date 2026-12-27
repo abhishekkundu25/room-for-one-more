@@ -21,6 +21,11 @@ for (const button of document.querySelectorAll("button")) button.tabIndex = 0;
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el("jar") as HTMLCanvasElement;
 const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
+const hint = document.createElement("span");
+hint.id = "squeeze";
+hint.textContent = "Press the jelly to squeeze it.";
+el("record").after(hint);
+
 const game = makeGame(makeJar, keep, () => new Date());
 const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
 const paused = () => drawer.open || shelf.open;
@@ -47,6 +52,22 @@ el("music").onclick = () => {
 audio();
 for (const event of ["pointerdown", "pointerup", "touchend", "keydown"]) {
   window.addEventListener(event, () => sound.wake(), { capture: true, passive: true });
+}
+
+const canTick = navigator.maxTouchPoints > 0 && typeof navigator.vibrate === "function";
+let ticks = canTick && keep.get("ticks") !== "0";
+if (canTick) {
+  const button = document.createElement("button");
+  button.className = "toggle";
+  button.textContent = "Vibration";
+  button.tabIndex = 0;
+  button.setAttribute("aria-pressed", String(ticks));
+  button.onclick = () => {
+    ticks = !ticks;
+    button.setAttribute("aria-pressed", String(ticks));
+    keep.set("ticks", ticks ? "1" : "0");
+  };
+  el("music").after(button);
 }
 
 let selected: Mode;
@@ -129,6 +150,7 @@ function hear(event: GameEvent) {
   if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
   if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
+    if (ticks) navigator.vibrate(8 + 2 * event.of);
     gain(event, picture);
     el("score").textContent = String(event.total);
     if (!el("goal").hidden) {
@@ -145,6 +167,8 @@ function hear(event: GameEvent) {
     el("best").textContent = String(event.best);
     el("total").textContent = String(event.total);
     el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched" : `${event.best - event.total} to match your best`;
+    hint.hidden = !game.jar.poke || keep.get("squeezed") === "1";
+    if (!hint.hidden) keep.set("squeezed", "1");
     el("again").focus();
   }
 }
