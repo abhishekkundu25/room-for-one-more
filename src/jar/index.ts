@@ -75,9 +75,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     delay[i] = 5;
   }
 
-  function transmit(i: number, j: number, nx: number, ny: number) {
+  function transmit(i: number, j: number, k: number) {
     const energy = 0.65 * shiver[i];
     if (delay[i] !== 1 || energy < 0.1 || shiver[j] >= energy) return;
+    const nx = normalX[k],
+      ny = normalY[k];
     pulse(j, energy);
     const kick = give * 0.125 * frequency(radius[j]) * energy;
     da[j] -= kick * (nx * nx - ny * ny);
@@ -88,8 +90,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       const i = left[k],
         j = right[k];
       if (j < 0) continue;
-      if (delay[i] === 1) transmit(i, j, normalX[k], normalY[k]);
-      if (delay[j] === 1) transmit(j, i, normalX[k], normalY[k]);
+      if (delay[i] === 1) transmit(i, j, k);
+      if (delay[j] === 1) transmit(j, i, k);
     }
     for (let i = 0; i < end; i++)
       if (id[i]) {
@@ -581,13 +583,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         }
         if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.025) spin[i] *= 0.6;
         // Rising through the pile costs energy. A push from below must not become a launch.
-        if (place[i] === 2 && !strand[i] && y[i]>1.5*r && vy[i]>0)
-          vy[i] /= Math.sqrt(1 + 7 * vy[i]*vy[i]);
+        if (place[i] === 2 && !strand[i] && y[i] > 1.5 * r && vy[i] > 0) vy[i] /= Math.sqrt(1 + 7 * vy[i] * vy[i]);
         x[i] += vx[i] / HZ;
         y[i] += vy[i] / HZ;
-        if(y[i]<.68*r){
-          y[i]=.68*r;
-          vy[i]=Math.max(0,vy[i]);
+        if (y[i] < 0.68 * r) {
+          y[i] = 0.68 * r;
+          vy[i] = Math.max(0, vy[i]);
         }
         // Keep the separation, but dissipate recoil above a half-radius hop (v² = 2gh).
         if (!strand[i] && vy[i] > 0 && vy[i] * vy[i] > 7 * r) vy[i] = Math.sqrt(7 * r);
@@ -608,9 +609,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         if (place[i] === 3 && y[i] > rim) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5001, Math.abs(x[i]));
         if (y[i] <= rim) {
           if (place[i] === 3) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5 + 0.7 * r, Math.abs(x[i]));
-          else if(Math.abs(x[i])>.5-.7*r){
-            x[i]=clamp(x[i],.5-.7*r);
-            if(x[i]*vx[i]>0)vx[i]=0;
+          else if (Math.abs(x[i]) > 0.5 - 0.7 * r) {
+            x[i] = clamp(x[i], 0.5 - 0.7 * r);
+            if (x[i] * vx[i] > 0) vx[i] = 0;
           }
         }
       }

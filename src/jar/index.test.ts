@@ -144,3 +144,104 @@ it("keeps two unlike resting surfaces in contact", () => {
   expect(jar.unrest).toBe(0);
   expect(bottom - top).toBeCloseTo(0, 5);
 });
+
+it("trails a fast hand, falls on the guide, flattens and clears the floor again", () => {
+  const jar = makeJar(23),
+    s = jar.jellies;
+  jar.hold(0, -0.3);
+  jar.aim(0.21);
+  jar.step(0.016, quiet);
+  const [left, right] = bounds(jar);
+  expect((left + right) / 2).toBeLessThan(0.21);
+  jar.drop();
+  jar.step(0.25, quiet);
+  expect(s.x[0]).toBeCloseTo(0.21, 6);
+  const [l, r, b, t] = bounds(jar);
+  expect(t - b).toBeGreaterThan(r - l);
+  let splat = 1,
+    lift = 0,
+    peaks = 0,
+    extended = false;
+  for (let tick = 0; tick < 160; tick++) {
+    jar.step(1 / 120, quiet);
+    if (s.place[0] !== 2) continue;
+    const [, , low, high] = bounds(jar);
+    const h = (high - low) / (2 * RADIUS[0]);
+    splat = Math.min(splat, h);
+    if (splat < 0.7) lift = Math.max(lift, low);
+    if (!extended && h > 0.99) {
+      peaks++;
+      extended = true;
+    }
+    if (h < 0.96) extended = false;
+  }
+  expect(splat).toBeGreaterThan(0.6);
+  expect(splat).toBeLessThan(0.7);
+  expect(lift).toBeGreaterThan(0.015);
+  expect(peaks).toBeGreaterThanOrEqual(4);
+});
+
+it("passes a weakening ripple from contact to contact", () => {
+  const jar = makeJar(31);
+  jar.load({ version: 1, jellies: [1, 2, 1, 2, 1].map((kind, i) => circle(kind, 0, 0.1 + i * 0.18)) });
+  jar.step(4, quiet);
+  jar.poke!(0, 0.08, 1);
+  const peak = [0, 0, 0, 0, 0],
+    arrival = [0, 0, 0, 0, 0];
+  for (let t = 1; t <= 30; t++) {
+    jar.step(1 / 120, quiet);
+    for (let i = 0; i < 5; i++) {
+      const v = jar.jellies.shiver![i];
+      if (v > peak[i]) {
+        peak[i] = v;
+        arrival[i] = t;
+      }
+    }
+  }
+  expect(peak[4]).toBeGreaterThan(0.1);
+  for (let i = 1; i < 5; i++) {
+    expect(peak[i]).toBeLessThan(peak[i - 1]);
+    expect(arrival[i]).toBeGreaterThan(arrival[i - 1]);
+  }
+});
+
+it("sinks under the finger, spreads sideways and overshoots on release", () => {
+  const jar = makeJar(12);
+  jar.hold(4, 0.1);
+  jar.drop();
+  jar.step(3, quiet);
+  const [l, r, , top] = bounds(jar);
+  jar.poke!(0.1, 0.22, 1);
+  jar.step(0.18, quiet);
+  const [left, right, , height] = bounds(jar);
+  expect(height / top).toBeLessThan(0.72);
+  expect(right - left).toBeGreaterThan(r - l);
+  jar.poke!(0, 0, 0);
+  jar.step(0.12, quiet);
+  expect(bounds(jar)[3]).toBeGreaterThan(top);
+  jar.step(4, quiet);
+  expect(jar.unrest).toBe(0);
+});
+
+it("threads a narrow gap, then widens on the other side", () => {
+  const jar = makeJar(1);
+  jar.load({ version: 1, jellies: [circle(6, RADIUS[6] - 0.5, RADIUS[6]), circle(9, 0.5 - RADIUS[9], RADIUS[9])] });
+  jar.step(2, quiet);
+  const i = jar.hold(0, RADIUS[6] - RADIUS[9]);
+  jar.drop();
+  const j = jar.jellies;
+  let thin = 0,
+    wide = 0;
+  for (let k = 0; k < 160; k++) {
+    jar.step(1 / 120, quiet);
+    const ring = j.ring.subarray(i * 48, (i + 1) * 48);
+    const xs = ring.filter((_, p) => p % 2 === 0),
+      ys = ring.filter((_, p) => p % 2 === 1);
+    const ratio = (Math.max(...ys) - Math.min(...ys)) / (Math.max(...xs) - Math.min(...xs));
+    if (j.place[i] === 2 && j.y[i] > 0.13 && j.y[i] < 0.32) thin = Math.max(thin, ratio);
+    if (j.y[i] < 0.1) wide = Math.max(wide, 1 / ratio);
+  }
+  expect(thin).toBeGreaterThan(1.2);
+  expect(wide).toBeGreaterThan(1.2);
+  expect(j.y[i]).toBeLessThan(0.08);
+});
