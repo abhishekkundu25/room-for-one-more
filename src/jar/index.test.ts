@@ -91,6 +91,77 @@ it("touches for a tenth, draws together, inherits the joined outline and eases i
   }
 });
 
+it("remembers a brief touch across the gap before landing", () => {
+  const jar = makeJar(3),
+    r = RADIUS[1];
+  jar.load({ version: 1, jellies: [circle(1, 0, 0.14 + r), circle(1, 0, 0.14 + 3 * r)] });
+  jar.step(23 / 120, quiet);
+  const { ring, mate } = jar.jellies;
+  const top = Math.max(...ring.slice(0, 48).filter((_, p) => p % 2));
+  const bottom = Math.min(...ring.slice(48, 96).filter((_, p) => p % 2));
+  expect(bottom - top).toBeGreaterThan(0.001);
+  expect(mate[0]).toBe(-1);
+  jar.step(10 / 120, quiet);
+  expect(mate[0]).toBe(1);
+});
+
+it("takes the first touch at either lip and keeps the pair together under an outward push", () => {
+  for (const side of [-1, 1]) {
+    const jar = makeJar(3),
+      r = RADIUS[4],
+      x = side * 0.49,
+      events: string[] = [];
+    jar.load({ version: 1, jellies: [circle(4, x, JAR.rim + r), circle(4, x, JAR.rim + 3 * r)] });
+    jar.poke!(x - side * r, JAR.rim + r, 1);
+    const hear = (e: JarEvent) => events.push(e.kind);
+    jar.step(1 / 120, hear);
+    expect(events).toEqual(["melt"]);
+    jar.step(0.22, hear);
+    expect(events).toEqual(["melt", "merge"]);
+    expect(jar.jellies.kind[0]).toBe(5);
+    expect(side * jar.jellies.x[0]).toBeGreaterThan(0.45);
+    expect(side * jar.jellies.x[0]).toBeLessThanOrEqual(0.5);
+  }
+});
+
+it("lets a jelly slide inward during a chain but releases a teetering one after the last melt", () => {
+  for (const x of [0.46, 0.495]) {
+    const jar = makeJar(3);
+    jar.load({
+      version: 1,
+      jellies: [circle(2, x, JAR.rim + RADIUS[2]), circle(0, -0.2, JAR.rim), circle(0, -0.082, JAR.rim)],
+    });
+    jar.step(0.6, quiet);
+    expect(jar.jellies.place[0]).toBe(2);
+    expect(jar.jellies.y[0]).toBeLessThan(JAR.rim + RADIUS[2]);
+    jar.step(0.9, quiet);
+    expect(jar.jellies.place[0]).toBe(x < 0.48 ? 2 : 3);
+    expect(jar.jellies.y[0]).toBeLessThan(JAR.rim);
+  }
+});
+
+it("lets go after two and a half seconds even if new melts keep coming", () => {
+  const jar = makeJar(3);
+  jar.load({
+    version: 1,
+    jellies: [circle(2, 0.495, JAR.rim + RADIUS[2]), circle(0, -0.2, JAR.rim), circle(0, -0.082, JAR.rim)],
+  });
+  let out = 0,
+    lastMerge = 0;
+  for (let tick = 1; tick <= 330 && !out; tick++) {
+    if (tick % 24 === 1) {
+      jar.hold(0, -0.15);
+      jar.drop();
+    }
+    jar.step(1 / 120, (e) => {
+      if (e.kind === "out" && e.slot === 0) out = tick;
+      if (e.kind === "merge") lastMerge = tick;
+    });
+  }
+  expect(out).toBeGreaterThan(300);
+  expect(out - lastMerge).toBeLessThan(48);
+});
+
 it("can slide back from the rounded lip or cross it and land on the table", () => {
   for (const start of [0.435, 0.475]) {
     const jar = makeJar(3),

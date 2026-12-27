@@ -80,10 +80,13 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     creep = new Uint8Array(MOST);
   let opening = 0,
     floating = false,
-    safe = 0;
+    safe = 0,
+    afterMelt = 0,
+    chainTicks = 0;
   function float(on: boolean) {
     if (floating === on) return;
     floating = on;
+    afterMelt = chainTicks = 0;
     safe = on ? 0 : 2 * HZ;
     opening = on ? 84 : 0;
     let height = 0.24;
@@ -241,7 +244,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     while (end) remove(end - 1);
     held = -1;
     floating = false;
-    safe = opening = 0;
+    safe = opening = afterMelt = chainTicks = 0;
     for (const band of bands) band.x = band.y = 0;
     finger.x = finger.y = finger.strength = 0;
     finger.slot = -1;
@@ -436,7 +439,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       w += ((moving === i ? 0.075 : 0.925) - w) * force;
     }
     weight[k] = w;
-    if (!joined && speed > 0) {
+    if (speed > 0 && (!joined || place[i] === 1 || place[j] === 1)) {
       impact(i, k, heard);
       if (j >= 0) impact(j, k, heard);
     }
@@ -507,7 +510,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         square = dx * dx + dy * dy;
       const p = i * MOST + j;
       if (square > 2.56 * sum * sum && mate[i] !== j) {
-        touch[p] = 0;
+        if (touch[p]) touch[p]--;
         continue;
       }
       const d = Math.sqrt(square),
@@ -564,8 +567,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           vx[j] -= nx * tug;
           vy[j] -= ny * tug;
         }
-        if (parting || (floating && d > 1.18 * sum) || depth < (guided ? -0.22 * small : -0.001)) touch[p] = 0;
-        else if (++touch[p] >= (guided ? 2 : floating ? 5 : 0.1 * HZ)) {
+        // Each tick together takes five ticks apart to forget. Near the mouth
+        // there may be only one tick between the first touch and the fall.
+        const atRim = !floating && Math.max(y[i] + r, y[j] + radius[j]) >= rim;
+        const closing = atRim ? Math.max(0, (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny) / HZ : 0;
+        if (parting) touch[p] = 0;
+        else if ((floating && d > 1.18 * sum) || depth + closing < (guided ? -0.22 * small : -0.001)) {
+          if (touch[p]) touch[p]--;
+        } else if (atRim || (touch[p] += 5) >= 5 * (guided ? 2 : floating ? 5 : 0.1 * HZ)) {
           mate[i] = j;
           mate[j] = i;
           const e = meltEvent[i];
@@ -575,7 +584,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           heard(e);
         }
       }
-      if (mate[i] === j) depth = sum * (0.95 - 0.45 * melt[i]) - d;
+      if (mate[i] === j) {
+        if (!floating) afterMelt = 1 + 0.4 * HZ;
+        depth = sum * (0.95 - 0.45 * melt[i]) - d;
+      }
       const mu = Math.max(0.06, 0.32 - 1.8 * Math.max(0, y[i] - rim, y[j] - rim));
       contact(i, j, nx, ny, depth, mu * (1 - 0.9 * flow), heard);
     }
@@ -769,6 +781,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   }
   function tick(heard: Hear) {
     level.top = level.unrest = count = 0;
+    if (afterMelt) afterMelt--;
     for (let i = 0; i < end; i++)
       if (id[i]) {
         age[i] += 1 / HZ;
@@ -776,6 +789,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     for (let i = 0; i < end; i++) if (id[i] && place[i] && !strand[i]) gather(i, heard);
     solve();
+    chainTicks = afterMelt ? chainTicks + 1 : 0;
     ripple();
     for (let i = 0; i < end; i++)
       if (id[i] && place[i]) {
@@ -802,6 +816,19 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           if (y[i] > sky - 0.68 * r) vy[i] = Math.min(vy[i], 0);
           else vy[i] = Math.min(vy[i], (sky - 0.68 * r - y[i]) * HZ);
         }
+        if (!floating && !safe && place[i] !== 3 && y[i] + vy[i] / HZ > rim) {
+          const gap = 0.5 - Math.abs(x[i]);
+          if (mate[i] >= 0) {
+            // Keep both halves on the lip until their common centre takes over.
+            if (x[i] * vx[i] > 0) vx[i] = clamp(vx[i], Math.max(0, gap * HZ));
+          } else if (chainTicks && chainTicks <= 2.5 * HZ && gap < r) {
+            // Syrupy drag along the lip. Leave gravity and the slide inward free.
+            const grip = 1 - (gap / r) ** 2;
+            if (x[i] * vx[i] > 0) vx[i] *= 1 - grip;
+            spin[i] *= 1 - 0.35 * grip;
+            level.unrest = Math.max(level.unrest, 0.055);
+          }
+        }
         x[i] += vx[i] / HZ;
         y[i] += vy[i] / HZ;
         if (y[i] < 0.68 * r) {
@@ -811,14 +838,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         // Keep the separation, but dissipate recoil above a half-radius hop (v² = 2gh).
         if (!floating && !strand[i] && vy[i] > 0 && vy[i] * vy[i] > 7 * r) vy[i] = Math.sqrt(7 * r);
 
-        if (!floating && !safe && place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
+        if (!floating && !safe && place[i] !== 3 && mate[i] < 0 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
           if (held >= 0) {
             remove(held);
             held = -1;
-          }
-          if (mate[i] >= 0) {
-            melt[mate[i]] = melt[i] = 0;
-            mate[mate[i]] = mate[i] = -1;
           }
           place[i] = 3;
           const e = outEvent[i];
@@ -886,7 +909,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     sway();
     if (opening) opening--;
     if (safe > 1 || (safe && level.unrest < 0.15)) safe--;
-    if (!floating && !safe && level.unrest < 0.047 && !pull && !finger.strength) {
+    if (!floating && !safe && !afterMelt && level.unrest < 0.047 && !pull && !finger.strength) {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
         level.unrest = 0;
@@ -942,7 +965,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
             motion: columns.map((field) => field[i]),
             lobe: neck[i] ? Array.from(lobe.subarray(i * RING, (i + 1) * RING)) : undefined,
           });
-        for (let j = i + 1; j < end; j++) if (touch[i * MOST + j]) contacts.push([i * MOST + j, touch[i * MOST + j]]);
+        for (let j = i + 1; j < end; j++) if (touch[i * MOST + j]) contacts.push([i * MOST + j, touch[i * MOST + j] / 5]);
       }
     const hand = held < 0 ? null : { slot: held, kind: kind[held], motion: columns.map((field) => field[held]) };
     const clock = {
@@ -950,6 +973,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       floating,
       opening,
       safe,
+      afterMelt,
+      chainTicks,
       bands: bands.map((band) => ({ ...band })),
       serial,
       ticks,
@@ -970,6 +995,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     floating = c.floating ?? false;
     opening = c.opening ?? 0;
     safe = c.safe ?? 0;
+    afterMelt = c.afterMelt ?? 0;
+    chainTicks = c.chainTicks ?? 0;
     if (c.bands) for (let f = 0; f < 2; f++) Object.assign(bands[f], c.bands[f]);
     if (c.finger) Object.assign(finger, c.finger);
     if (
@@ -1004,7 +1031,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       ring.set(body.ring, body.slot * span);
       if (body.lobe) lobe.set(body.lobe, body.slot * RING);
     }
-    for (const [pair, n] of c.contacts) touch[pair] = n;
+    for (const [pair, n] of c.contacts) touch[pair] = n * 5;
     if (c.hand) {
       restore(c.hand);
       held = c.hand.slot;
