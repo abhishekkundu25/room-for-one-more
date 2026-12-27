@@ -12,9 +12,8 @@ const bundle = await build({
     load(id) {
       if (id.endsWith("/art.js")) return `
         export { makePicture } from "./src/picture";
-        export { LOOKS, WILD, GOLD } from "./src/picture/kinds/looks";
         export { makeJar } from "./src/jar";
-        export { makeFaces } from "./src/faces";
+        export { makeFaces, portrait } from "./src/faces";
         export { KINDS, RING, RADIUS } from "./src/contract";`;
     },
   }],
@@ -24,7 +23,7 @@ try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle[0].output[0].code });
   const files = await page.evaluate(() => {
-    const { makePicture, makeJar, makeFaces, LOOKS, WILD, GOLD, KINDS, RING, RADIUS } = art;
+    const { makePicture, makeJar, makeFaces, portrait, KINDS, RING, RADIUS } = art;
     const scene = document.createElement("canvas"), picture = makePicture(scene);
     const jar = makeJar(1), faces = makeFaces(), j = jar.jellies;
     const files = {};
@@ -33,7 +32,8 @@ try {
       const r = RADIUS[kind];
       const slot = jar.hold(kind, x, guest);
       jar.drop();
-      faces.now[slot].open = (guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[kind]).lift;
+      // Eyes open, before the first idle expression.
+      portrait(faces.now[slot], kind, guest, .25);
       j.place[slot] = 2;
       j.x[slot] = x;
       j.y[slot] = y;
@@ -51,8 +51,9 @@ try {
       return canvas.getContext("2d");
     }
     picture.resize(1800, 1800, 1);
-    const size = 224;
-    const strip = context(size * (KINDS + 2), size);
+    // Leave transparent space for filtering between neighbours at small sizes.
+    const size = 192, pad = size / 16, cell = size + 2 * pad;
+    const strip = context(cell * (KINDS + 2), cell);
     for (let i = 0; i < KINDS + 2; i++) {
       const guest = Math.max(0, i - KINDS + 1);
       const kind = guest ? 1 : i;
@@ -63,9 +64,9 @@ try {
       const a = picture.onScreen(-r, .72 + r), b = picture.onScreen(r, .72 - r);
       strip.save();
       strip.beginPath();
-      strip.arc((i + .5) * size, size / 2, size / 2 - 1, 0, Math.PI * 2);
+      strip.arc((i + .5) * cell, cell / 2, size / 2 - 1, 0, Math.PI * 2);
       strip.clip();
-      strip.drawImage(scene, a.x, a.y, b.x-a.x, b.y-a.y, i*size, 0, size, size);
+      strip.drawImage(scene, a.x, a.y, b.x-a.x, b.y-a.y, i*cell + pad, pad, size, size);
       strip.restore();
     }
     files["jellies.webp"] = strip.canvas.toDataURL("image/webp", .91);

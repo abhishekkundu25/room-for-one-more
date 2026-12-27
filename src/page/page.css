@@ -79,7 +79,6 @@ header:has(#star:not([hidden])) #points { max-width: calc(100% - 120px - var(--p
   width: 44px;
   aspect-ratio: 1;
   background: url("/jellies.webp") no-repeat;
-  background-size: auto 100%;
 }
 .unknown { filter: brightness(0) opacity(.62) drop-shadow(0 0 1px #ffe9bd66) }
 nav { bottom: var(--bottom); color: var(--soft) }
