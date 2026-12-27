@@ -138,6 +138,30 @@ export function voices(ctx: AudioContext) {
       body(out, at, kind, .033 + .17 * force);
       mist(out, at, 1080 - kind * 62, .078 * force, .003, .021);
     },
+    swing(at: number, kind: number, x: number, amount: number) {
+      const f = hz(8 - kind);
+      const out = pan(x);
+      tone(out, at, f, .021 * amount, .009, .029, f * .71);
+      mist(out, at, f * 2, .033 * amount, .007, .022);
+    },
+    slip(at: number, kind: number, x: number) {
+      const out = pan(x);
+      body(out, at, kind, .052);
+      bubble(out, at + .036, 482 - 19 * kind, .022);
+    },
+    shiver(at: number, x: number, strength: number) {
+      const out = pan(x * 1.6);
+      const gain = Math.sqrt(strength);
+      mist(out, at, 680, .042 * gain, .011, .028);
+      tone(out, at, 314, .01 * gain, .013, .025, 475);
+    },
+    poke(at: number, kind: number, x: number, release: boolean) {
+      const out = pan(x, ending);
+      const f = hz(4 - kind), gain = release ? .043 : .085;
+      tone(out, at, f, gain, .01, .071, f * (release ? .64 : 1.64));
+      tone(out, at, f * 2, gain * .43, .014, .053, f * (release ? 1.32 : 2.85));
+      bubble(out, at + .026, 420 - 19 * kind, gain * .28);
+    },
     melt(at: number, x: number) {
       const out = pan(x);
       mist(out, at, 310, .09, .11, .033).exponentialRampToValueAtTime(1220, at + .18);

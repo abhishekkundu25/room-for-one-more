@@ -1,4 +1,5 @@
 import { JAR, KINDS, RADIUS, type Sound } from "../contract";
+import { motion } from "./motion";
 import { voices } from "./voices";
 
 // The bass, right hand and spaces turn around at different times.
@@ -16,12 +17,13 @@ export function makeSound(): Sound {
     return { wake() {}, hear() {}, step() {}, mute() {}, music() {} };
   }
   const band = voices(ctx);
+  const feel = motion(band);
   let awake = false, muted = false, music = true, over = false;
   let nextBeat = .26, tick = 0, phrase = 0, space = 0;
-  let plop = 0, pull = 0, squeeze = 0, pressed = false, secret = false;
+  let plop = 0, pull = 0, secret = false;
   let force = 0, kind = 0, x = 0;
   let start = 0, ring = 0, glint = 0;
-  let falling = -1, hit = false, holdUntil = 0;
+  let falling = -1, hit = false;
   const notes: { kind: number; x: number; degree: number; chain: number }[] = [];
 
   function wake() {
@@ -79,9 +81,9 @@ export function makeSound(): Sound {
       if (over || (falling >= 0 && e.kind === "ready")) {
         if (e.kind !== "ready" && e.kind !== "drop") return;
         band.restart(at);
-        over = pressed = secret = hit = false;
+        over = secret = hit = false;
         falling = -1;
-        holdUntil = glint = ring = pull = plop = squeeze = 0;
+        glint = ring = pull = plop = 0;
         tick = 0;
         nextBeat = at + .26;
       }
@@ -93,6 +95,7 @@ export function makeSound(): Sound {
           if (e.slot === falling && e.y < RADIUS[j.kind[e.slot]] * 1.7) splat(at, e.x);
           if (falling < 0 && e.force > force && e.force >= .075 && at >= plop) {
             force = e.force;
+            feel.land(j.id[e.slot], force);
             kind = j.kind[e.slot];
             x = e.x;
           }
@@ -131,9 +134,10 @@ export function makeSound(): Sound {
       }
     },
     step(_dt, game) {
-      if (!awake || over || document.hidden) return;
+      if (!awake || document.hidden) return;
       const at = ctx.currentTime + .004;
       const j = game.jar.jellies;
+      if (over) return feel.step(at, j, true);
       if (force) {
         band.land(at, kind, x, force);
         force = 0;
@@ -154,24 +158,7 @@ export function makeSound(): Sound {
         band.rim(at, !hit);
         return;
       }
-      let pressure = 0, side = 0, rim = false;
-      for (let i = 0; i < j.end; i++) {
-        if (!j.id[i] || j.place[i] !== 2) continue;
-        if (j.press[i] > pressure) {
-          pressure = j.press[i];
-          side = j.x[i];
-        }
-        const radius = RADIUS[j.kind[i]];
-        if (j.y[i] > JAR.rim - .18 * radius && Math.abs(j.x[i]) > .5 - radius) rim = true;
-      }
-      if (!pressed && pressure > .68 && at >= squeeze) {
-        band.squeeze(at, side);
-        squeeze = at + 1.4;
-        pressed = true;
-      }
-      if (pressure < .51) pressed = false;
-      if (rim) holdUntil = at + .24;
-      band.rim(at, at < holdUntil);
+      feel.step(at, j, false);
       accompany(at, game.jar.top / JAR.rim);
     },
   };

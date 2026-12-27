@@ -3,7 +3,7 @@ import { build } from "vite";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chromium, webkit } from "./silent.mjs";
 
-const dir = ".builds/05";
+const dir = ".builds/09";
 const rate = 48000;
 
 export async function studio() {
@@ -94,7 +94,10 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
       };
     }
   }
-  const j = { end: 60, id: Array(60).fill(1), kind: Array(60).fill(0), place: Array(60).fill(2),
+  const { RING, RADIUS } = window.jar;
+  const j = { end: 60, id: Array.from({ length: 60 }, (_, i) => i + 1),
+    ring: new Float32Array(60 * RING * 2), melt: new Float32Array(60),
+    poke: new Float32Array(60), shiver: new Float32Array(60), kind: Array(60).fill(0), place: Array(60).fill(2),
     x: Array(60).fill(0), vy: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
   const game = { jar: { top: fill * 1.25, jellies: j } };
   const sound = window.jar.makeSound();
@@ -127,7 +130,20 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
       const e = events[cursor++];
       if (e.kind === "music") sound.music(e.on);
       else if (e.kind === "mute") sound.mute(e.on);
-      else if (e.kind === "pile") {
+      else if (e.kind === "shape") {
+        const i = e.slot ?? 0;
+        j.kind[i] = e.of ?? j.kind[i];
+        j.x[i] = e.x ?? 0;
+        j.press[i] = e.press ?? 0;
+        j.vy[i] = e.vy ?? 0;
+        j.poke[i] = e.poke ?? 0;
+        j.shiver[i] = e.shiver ?? 0;
+        for (let k = 0; k < RING; k++) {
+          const angle = k * 2 * Math.PI / RING, r = RADIUS[j.kind[i]];
+          j.ring[2 * (i * RING + k)] = j.x[i] + Math.cos(angle) * r * (e.width ?? 1);
+          j.ring[2 * (i * RING + k) + 1] = j.y[i] + Math.sin(angle) * r * (e.height ?? 1);
+        }
+      } else if (e.kind === "pile") {
         game.jar.top = e.fill * 1.25;
         j.press[0] = e.press ?? 0;
         j.x[0] = e.x ?? 0;

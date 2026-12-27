@@ -153,3 +153,54 @@ test("the breath lasts through a long fall and only the first outside impact get
   assert.ok(rms(data, 3.01, 3.09) > 5 * rms(data, 2.8, 3));
   assert.equal(rms(data, 3.6, 4.9), 0);
 });
+
+test("rebound follows a reversal of the skin, even after a long hold", async () => {
+  function bounce(turn) {
+    return s.render({ seconds: 2, music: false, events: [
+      { at: 0, kind: "land", slot: 0, of: 2, x: 0, force: 1 },
+      { at: 0, kind: "shape", width: 1.26, height: .73 },
+      { at: .18, kind: "shape", width: .84, height: 1.16 },
+      { at: turn, kind: "shape", width: .95, height: 1.05 },
+    ] });
+  }
+  const early = await bounce(.6), late = await bounce(1.1);
+  assert.ok(rms(early.data, .6, .69) > .009);
+  assert.equal(rms(late.data, .6, .69), 0);
+  assert.ok(rms(late.data, 1.1, 1.19) > .009);
+  assert.equal(rms(early.data, 1.1, 1.19), 0);
+});
+
+test("a squeezed jelly gives one plop when its width returns", async () => {
+  const { data } = await s.render({ seconds: 1.6, music: false, events: [
+    { at: 0, kind: "shape", width: .72, height: 1.31, vy: -.35, press: .52 },
+    { at: .7, kind: "shape", width: .8, height: 1.22 },
+    { at: .9, kind: "shape" },
+  ] });
+  assert.ok(rms(data, 0, .17) > .003);
+  assert.equal(rms(data, .7, .9), 0);
+  assert.ok(rms(data, .9, .99) > .02);
+  assert.equal(rms(data, 1.35, 1.6), 0);
+});
+
+test("after the end the finger presses and releases once, lower on a large jelly", async () => {
+  const { data } = await s.render({ seconds: 4, music: false, events: [
+    { at: 0, kind: "over", slot: 1, isBest: false },
+    { at: .8, kind: "shape", of: 0, poke: 1 },
+    { at: 1.7, kind: "shape", poke: 0 },
+    { at: 2.5, kind: "shape", of: 10, poke: 1 },
+    { at: 3.1, kind: "shape", poke: 0 },
+  ] });
+  assert.ok(rms(data, .8, .9) > .04);
+  assert.equal(rms(data, 1.4, 1.7), 0);
+  assert.ok(rms(data, 1.7, 1.8) > .015);
+  assert.ok(pitch(data, .84) > 1.5 * pitch(data, 2.54));
+});
+
+test("a whole pile shivering together stays as quiet as a single shiver", async () => {
+  const events = Array.from({ length: 60 }, (_, slot) => ({ at: .1, kind: "shape", slot, shiver: .8 }));
+  const all = await s.render({ seconds: 1, music: false, events });
+  const one = await s.render({ seconds: 1, music: false, events: events.slice(0, 1) });
+  assert.ok(one.peak > .006 && one.peak < .1);
+  sameAudio(all.data, one.data);
+  assert.equal(rms(all.data, .4, 1), 0);
+});
