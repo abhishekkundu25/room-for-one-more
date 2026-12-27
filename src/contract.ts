@@ -43,6 +43,9 @@ export interface Jellies {
   /** Local strength of the finger and of a passing shock, from 0 to 1. */
   readonly poke?: Float32Array;
   readonly shiver?: Float32Array;
+  /** Latest point of a finger press, in jar coordinates. */
+  readonly fingerX?: number;
+  readonly fingerY?: number;
   /** Seconds since it was born. Those that came out of two are born at the moment when the two are one. */
   readonly age: Float32Array;
   /** 0, or from 0 to 1 while it melts into another one, and the slot of that one, or -1. */
