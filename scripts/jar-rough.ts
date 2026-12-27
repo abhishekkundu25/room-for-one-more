@@ -23,7 +23,10 @@ function random() {
 }
 const lowId = s.id.slice(),
   lowAt = new Float64Array(MOST);
-let clock = 0;
+let clock = 0,
+  firstSpill = 0,
+  flags = 0,
+  initial = 0;
 function hear(e: JarEvent) {
   if (e.kind === "merge") {
     for (let i = 0; i < s.end; i++)
@@ -33,7 +36,17 @@ function hear(e: JarEvent) {
       }
   } else if (e.kind === "out") {
     spills++;
-    if (lowId[e.slot] === s.id[e.slot] && clock - lowAt[e.slot] < 1) fail("shot", e.slot);
+    if (!firstSpill) firstSpill = drops;
+    if (lowId[e.slot] === s.id[e.slot] && clock - lowAt[e.slot] < 1) {
+      flags++;
+      if (firstSpill === drops) initial++;
+      console.log("out within 1 s of a merge from below 80% rim", {
+        drops,
+        firstSpill,
+        slot: e.slot,
+        elapsed: clock - lowAt[e.slot],
+      });
+    }
   }
 }
 function fail(why: string, i: number) {
@@ -104,6 +117,7 @@ function check() {
 
 for (let g = 0; g < games; g++) {
   jar.clear();
+  firstSpill = 0;
   prevId.fill(0);
   lowId.fill(0);
   const fixed = g % 3 === 0 ? 0 : g % 3 === 1 ? random() - 0.5 : null;
@@ -131,4 +145,5 @@ for (let g = 0; g < games; g++) {
   if (jar.unrest > 0) fail("trembling", 0);
   longest = Math.max(wait * 0.05, longest);
 }
-console.log({ first, games, drops, snapshots, spills, peak, longest, maxRadius: Math.sqrt(maxRadius) });
+console.log({ first, games, drops, snapshots, spills, flags, initial, peak, longest, maxRadius: Math.sqrt(maxRadius) });
+if (flags) process.exitCode = 1;

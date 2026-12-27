@@ -134,3 +134,14 @@ it("continues a saved melt and the next release exactly after a JSON round trip"
   }
   expect(right.save()).toEqual(left.save());
 });
+
+it("keeps two unlike resting surfaces in contact", () => {
+  const jar = makeJar(3);
+  jar.load({ version: 1, jellies: [circle(5, 0, 0.2), circle(0, 0, 0.55)] });
+  jar.step(4, quiet);
+  const ring = jar.jellies.ring;
+  const top = Math.max(...ring.slice(0, 48).filter((_, i) => i % 2));
+  const bottom = Math.min(...ring.slice(48, 96).filter((_, i) => i % 2));
+  expect(jar.unrest).toBe(0);
+  expect(bottom - top).toBeCloseTo(0, 5);
+});
