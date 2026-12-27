@@ -135,6 +135,18 @@ describe("what stays", () => {
     expect(copy.state.total).toBe(g.state.total);
   });
 
+  it("archives old points once, keeping discoveries and starting with a reachable best", () => {
+    const keep = memory();
+    const old = JSON.stringify({ version: 1, mode: "today", best: 300000, made: [1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0], run: null });
+    keep.set("game", old);
+    const game = makeGame(flat, keep, today);
+    expect(game.state).toMatchObject({ best: 0, total: 0, mode: "today" });
+    expect(game.state.made[2]).toBe(3);
+    game.drop();
+    expect(makeGame(flat, keep, today).state.drops).toBe(1);
+    expect(keep.get("game-v1")).toBe(old);
+  });
+
   it("does not duplicate a dropped jelly on reload", () => {
     const keep = memory(), g = makeGame(flat, keep, today);
     g.drop();
@@ -248,7 +260,7 @@ describe("a run", () => {
     copy.step(2, e => events.push(e));
     expect(events).toContainEqual(expect.objectContaining({ kind: "secret", progress: 1 }));
     expect(copy.jar.save().jellies.map(j => j.kind)).toEqual([5]);
-    expect(copy.state.total).toBeGreaterThan(10000);
+    expect(copy.state.total).toBeGreaterThan(1000);
   });
 
   it("completes the secret and leaves play open", () => {
@@ -271,6 +283,23 @@ describe("the star", () => {
     run.step(1, ...Array.from({ length: 25 }, () => merge(1)));
     return run;
   }
+
+  it("doubles points while the star waits, including a direct hit and its chain", () => {
+    const { game, events, step } = charged();
+    const j = game.jar.jellies;
+    game.aim(.25);
+    const slot = j.id.findIndex(id => !!id);
+    j.x[slot + 1] = .25;
+    j.kind[slot + 1] = game.state.holds;
+    game.drop();
+    game.aim(-.25);
+    step(.5, { kind: "melt", a: slot, b: slot + 1, x: .25, y: .4 }, merge(2), merge(3));
+    game.drop();
+    step(.1, merge(2));
+    expect(events.filter(e => e.kind === "score").slice(-3).map(e => e.gain)).toEqual([
+      26 * 3 * 2, (41 * 3 + 10) * 2, 26 * 2,
+    ]);
+  });
 
   it("keeps one star, slows on the lip and honours a rescue up to the spill", () => {
     const { game, events, step } = charged();
@@ -357,7 +386,7 @@ describe("the star", () => {
     game.float?.();
     step(.3, merge(1));
     expect(game.state.floats).toBeGreaterThan(0);
-    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBeGreaterThan(1000);
+    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBe(515);
     step(.4);
     expect(game.state.floats).toBe(0);
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
@@ -435,9 +464,9 @@ describe("visitors", () => {
   it("multiplies a gold merge by ten, and awards wild by the matched kind", () => {
     const { game, step } = scene();
     step(.2, { kind: "merge", guest: 2, of: 3, slot: 0, x: 0, y: .5 });
-    expect(game.state.total).toBe(270);
+    expect(game.state.total).toBe(410);
     step(.2, { kind: "merge", guest: 1, of: 6, slot: 0, x: 0, y: .5 });
-    expect(game.state.total).toBe(270 + 2 * 3 ** 6);
+    expect(game.state.total).toBe(410 + 168 + 10);
     expect(game.state.made[7]).toBe(1);
   });
 });

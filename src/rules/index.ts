@@ -1,4 +1,4 @@
-import { JAR, KINDS, RADIUS, type GameEvent, type Guest, type Jar, type JarEvent, type MakeGame, type Mode, type State } from "../contract.ts";
+import { JAR, KINDS, RADIUS, STAR_BONUS, type GameEvent, type Guest, type Jar, type JarEvent, type MakeGame, type Mode, type State } from "../contract.ts";
 import { feats } from "./feats.ts";
 import { read, type Save } from "./save.ts";
 
@@ -67,7 +67,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       slow: Math.max(0, slow), pace: state.pace,
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
-    const record: Save = { version: 1, mode, best, made, feats: goals.bits, run };
+    const record: Save = { version: 2, mode, best, made, feats: goals.bits, run };
     try {
       keep.set("game", JSON.stringify(record));
     } catch {
@@ -175,13 +175,14 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
-    let gain = 3 ** of * ++chain;
-    if (direct) gain *= 3;
-    if (state.hasStar) gain *= 2;
+    const base = Math.round(10 * 1.6 ** of);
+    let gain = base * (direct ? 3 : 1) + 10 * chain;
+    chain++;
+    if (state.hasStar) gain *= STAR_BONUS;
     if (state.floats) {
       merges++;
-      gain = Math.max(lastGain + 10, 10 + 2 ** of);
-      if (!pairs(jar)) gain += 1500;
+      gain = Math.max(lastGain + 5, 10 + 5 * of);
+      if (!pairs(jar)) gain += 500;
       goals.reach("air", merges, heard);
     } else if (!state.hasStar && out < 0) {
       state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / (120 + uses * 45));

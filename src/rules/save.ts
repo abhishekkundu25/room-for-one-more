@@ -1,7 +1,7 @@
 import { KINDS, MOST, RING, type Guest, type JarSave, type Keep, type Mode } from "../contract.ts";
 
 export interface Save {
-  version: 1;
+  version: 2;
   mode: Mode;
   best: number;
   made: number[];
@@ -23,10 +23,17 @@ const hand = (n: number) => count(n) && n < 5;
 
 export function read(keep: Keep): Save | null {
   try {
-    const s: Save = JSON.parse(keep.get("game") ?? "null");
-    if (!s || s.version !== 1 || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
+    const text = keep.get("game");
+    if (!text) return null;
+    const s: Save | (Omit<Save, "version"> & { version: 1 }) = JSON.parse(text);
+    if (!s || (s.version !== 1 && s.version !== 2) || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
       || !Array.isArray(s.made) || s.made.length !== KINDS || !s.made.every(count)) return null;
     if (s.feats !== undefined && (!count(s.feats) || s.feats >= 2 ** 24)) return null;
+    if (s.version === 1) {
+      // Old points would leave an unreachable best. Keep the original game intact for recovery.
+      keep.set("game-v1", text);
+      return { ...s, version: 2, best: 0, run: null };
+    }
     const r = s.run;
     if (r === null) return s;
     if (!hand(r.holds) || !hand(r.next) || !count(r.drops) || !count(r.total)
