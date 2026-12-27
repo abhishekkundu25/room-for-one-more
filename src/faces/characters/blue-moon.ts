@@ -5,7 +5,7 @@ const sigh = { open: .27, lookY: .65, gape: .62, lid: -.64 };
 const bliss = { open: .06, smile: 1, warmth: .84, lookY: .72 };
 
 export const blueMoon: Character = {
-  rest: { open: .85, lookY: .82, lookX: -.29, lid: -.36 },
+  rest: { open: .85, wide: 0, lookX: -.29, lookY: .82, lid: -.36, wink: 0 },
   blink: .47, wait: 8.1,
   idle: [
     [.22, { open: .67, lookY: .09, lookX: -.41 }], [.86, dream],

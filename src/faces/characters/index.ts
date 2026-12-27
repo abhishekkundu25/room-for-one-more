@@ -1,5 +1,5 @@
 import { KINDS, type Portrait } from "../../contract";
-import { clear, play, type Character } from "../expression";
+import { clear, play, prepare, type Character } from "../expression";
 import { pip } from "./pip";
 import { fizz } from "./fizz";
 import { sunny } from "./sunny";
@@ -14,13 +14,21 @@ import { cloudNine } from "./cloud-nine";
 import { wild } from "./wild";
 import { gold } from "./gold";
 
-export const cast: readonly Character[] = [
+const characters = [
   pip, fizz, sunny, velvet, minty, blush, honeycomb, blueMoon, sprout, jam, cloudNine, wild, gold,
 ];
+
+export const cast: readonly Character[] = characters.map(c => ({
+  ...c, idle: prepare(c.idle), drop: prepare(c.drop), squeeze: prepare(c.squeeze),
+  twin: prepare(c.twin), float: prepare(c.float),
+  friend: c.friend && { kind: c.friend.kind, scene: prepare(c.friend.scene) },
+}));
 
 export function role(kind: number, guest = 0) {
   return guest ? KINDS + guest - 1 : kind;
 }
+
+const album = { scene: cast[0].idle, time: 0, x: .78, y: .1 };
 
 export const portrait: Portrait = (face, kind, guest, seconds, pokedFor = Infinity) => {
   const who = cast[role(kind, guest)];
@@ -35,8 +43,11 @@ export const portrait: Portrait = (face, kind, guest, seconds, pokedFor = Infini
   face.lid = rest.lid ?? 0;
   face.wink = rest.wink ?? 0;
   if (pokedFor < who.squeeze[who.squeeze.length - 1][0] + .25) {
-    play(face, who.squeeze, pokedFor);
+    album.scene = who.squeeze;
+    album.time = pokedFor;
   } else if (pokedFor > time) {
-    play(face, who.idle, time - .38);
-  }
+    album.scene = who.idle;
+    album.time = time - .38;
+  } else return;
+  play(face, album);
 };

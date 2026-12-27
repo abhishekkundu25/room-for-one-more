@@ -5,7 +5,7 @@ const hide = { open: .02, toward: -.69, lookY: -.51, warmth: 1, smile: .33 };
 const peek = { ...shy, wink: .95, warmth: .91, smile: .59 };
 
 export const blush: Character = {
-  rest: { open: .64, lookX: -.34, lookY: -.74, lid: -.44 },
+  rest: { open: .64, wide: 0, lookX: -.34, lookY: -.74, lid: -.44, wink: 0 },
   blink: .27, wait: 7.7,
   idle: [[.21, shy], [.41, shy], [.58, hide], [1, hide], [1.21, peek], [1.61, peek], [1.84, hide]],
   drop: [[.11, hide], [.43, hide], [.57, { ...peek, lookY: -.54 }]],

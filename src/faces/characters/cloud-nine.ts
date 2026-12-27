@@ -5,7 +5,7 @@ const nod = { ...kind, open: .01, lookY: -.51 };
 const serene = { ...kind, open: .04, lookY: .18, warmth: .83 };
 
 export const cloudNine: Character = {
-  rest: { open: .09, lookY: .07 },
+  rest: { open: .09, wide: 0, lookX: 0, lookY: .07, lid: 0, wink: 0 },
   blink: .71, wait: 9.7,
   idle: [[.61, kind], [1.12, nod], [1.61, kind], [2.23, serene]],
   drop: [[.22, kind], [.63, serene]],

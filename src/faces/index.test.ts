@@ -491,3 +491,85 @@ test("a full jar keeps the same faces and stays within a heap probe's noise afte
     }
   }
 });
+test("a minute at rest leaves at least seven in ten asleep and gives different characters turns", () => {
+  const { j, now, advance } = scene(11);
+  for (let i = 0; i < 11; i++) place(j, i, (i % 4 - 1.5) * .21, .2 + Math.floor(i / 4) * .3, i);
+  let acting = false;
+  const starts: number[] = [];
+  let prior = -1;
+  for (let frame = 0; frame < 3600; frame++) {
+    advance(1);
+    const active = now.slice(0, 11).flatMap((face, i) =>
+      face.open > .06 || face.mouth! > .03 || face.warmth! > .03 || Math.abs(face.lookX) > .08 ? [i] : []);
+    expect(active.length).toBeLessThanOrEqual(3);
+    if (active.length && !acting) {
+      starts.push(frame);
+      expect(active).not.toContain(prior);
+      prior = active[0];
+    }
+    acting = active.length > 0;
+  }
+  expect(starts.length).toBeGreaterThanOrEqual(6);
+  for (let n = 1; n < starts.length; n++) {
+    expect(starts[n] - starts[n-1]).toBeGreaterThanOrEqual(290);
+    expect(starts[n] - starts[n-1]).toBeLessThanOrEqual(610);
+  }
+});
+
+test("a spill interrupts even a full cast in one frame and leaves the eye springs intact", () => {
+  const { j, now, advance } = scene(7);
+  for (let i = 0; i < 7; i++) place(j, i, (i - 3) * .12, .4, 1);
+  j.poke.fill(1);
+  advance(6);
+  expect(now.filter(f => f.mouth! > .9)).toHaveLength(3);
+  j.poke.fill(0);
+  j.place[6] = 3;
+  advance(1);
+  for (const face of now.slice(0, 7)) {
+    expect(face.mouth).toBe(0);
+    expect(face.warmth).toBe(0);
+    expect(face.wink).toBe(0);
+  }
+  advance(28);
+  expect(now[0].lookX).toBeGreaterThan(.95);
+});
+
+test("Pip screams on the way down, Minty keeps a level gaze and Wild mirrors its mate", () => {
+  const { j, now, advance } = scene(3);
+  place(j, 0, -.2, .6, 0);
+  place(j, 1, .2, .6, 4);
+  place(j, 2, 0, .41, 1);
+  j.place[0] = j.place[1] = 1;
+  j.vy[0] = j.vy[1] = -2;
+  advance(13);
+  expect(now[0].gape).toBeGreaterThan(.9);
+  expect(now[0].open).toBeLessThan(.05);
+  expect(now[1].mouth).toBe(0);
+  expect(now[1].open).toBeCloseTo(.37);
+  j.guest[0] = 1;
+  j.place[0] = 2;
+  j.mate[0] = 2;
+  j.mate[2] = 0;
+  advance(7);
+  expect(now[0].smile).toBeGreaterThan(.9);
+  expect(now[0].gape).toBeCloseTo(now[2].gape!);
+  j.id[0] = 44;
+  j.guest[0] = 0;
+  j.mate.fill(-1);
+  advance(1);
+  expect(now[0].mouth).toBe(0);
+});
+
+test("a squeeze draws a glare, then lets the same jelly doze under the weight", () => {
+  const { j, now, advance } = scene(1);
+  place(j, 0, 0, .5, 8);
+  advance(190);
+  j.press[0] = 1;
+  advance(24);
+  expect(now[0].lid).toBeGreaterThan(.9);
+  expect(now[0].smile).toBeLessThan(-.8);
+  expect(now[0].lookY).toBeGreaterThan(.9);
+  advance(105);
+  expect(now[0].mouth).toBe(0);
+  expect(now[0].open).toBeLessThan(.05);
+});

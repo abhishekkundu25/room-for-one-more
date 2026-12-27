@@ -5,7 +5,7 @@ const yawn = { open: .03, lookY: .37, gape: 1, warmth: .39 };
 const hungry = { open: .76, toward: 1, smile: .81, gape: .48 };
 
 export const honeycomb: Character = {
-  rest: { open: .17, lookY: -.46, wink: -.29 },
+  rest: { open: .17, wide: 0, lookX: 0, lookY: -.46, lid: 0, wink: -.29 },
   blink: .64, wait: 9.1,
   idle: [[.37, { open: .44, gape: .25 }], [.92, yawn], [1.48, yawn], [1.93, { ...doze, gape: .22 }], [2.34, doze]],
   drop: [[.09, doze], [.41, doze], [.53, { open: 1, wide: 1, gape: .67 }], [.83, { open: .34, gape: .36 }]],

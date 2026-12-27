@@ -6,14 +6,14 @@ const hide = { open: .02, smile: -.66, warmth: .32 };
 const relief = { open: .08, smile: .88, warmth: .56 };
 
 export const pip: Character = {
-  rest: { open: 1, wide: .84, lid: -.36 },
+  rest: { open: 1, wide: .84, lookX: 0, lookY: 0, lid: -.36, wink: 0 },
   blink: .09, wait: 5.2,
   idle: [
     [.1, { ...peep, lookX: -.94 }], [.32, { ...peep, lookX: -.94 }],
     [.41, { ...alarm, lookX: .93 }], [.69, { ...alarm, lookX: .93 }],
     [.78, hide], [.95, hide], [1.08, { ...peep, wink: -.98, lookY: .53 }], [1.42, hide],
   ],
-  drop: [[.09, alarm], [.17, { open: 0, gape: 1 }], [.45, { open: 0, gape: 1 }], [.62, peep]],
+  drop: [[.09, alarm], [.15, { open: 0, gape: 1 }], [.45, { open: 0, gape: 1 }], [.62, peep]],
   squeeze: [[.08, hide], [.27, hide], [.38, { ...alarm, wink: 1, smile: -.85, gape: .14 }], [.76, hide]],
   twin: [[.04, alarm], [.13, relief], [.28, relief]],
   float: [[.15, { ...alarm, lookX: -.75 }], [.32, { ...alarm, lookX: .75 }],

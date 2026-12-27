@@ -5,7 +5,7 @@ const admire = { ...pose, smile: .62, warmth: .35, wink: .35 };
 const offended = { open: 1, wide: .72, gape: .65, lid: -.75 };
 
 export const velvet: Character = {
-  rest: { open: .55, wink: .47, lookX: -.88, lookY: .26, lid: .21 },
+  rest: { open: .55, wide: 0, lookX: -.88, lookY: .26, lid: .21, wink: .47 },
   blink: .4, wait: 7.2,
   idle: [
     [.24, { ...pose, wink: .85, lid: .48 }], [.61, { ...pose, wink: .85, lid: .48 }],

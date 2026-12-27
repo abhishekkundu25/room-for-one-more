@@ -1,4 +1,6 @@
-import { JAR, MOST, RADIUS, type Faces, type Jellies } from "../contract";
+import { JAR, MOST, RADIUS, type Face, type Faces, type Jellies } from "../contract";
+import { makeDirector } from "./director";
+import { cast, role } from "./characters";
 import { pairClosest } from "./pairs";
 import { landing } from "./landing";
 import { GOLD, LOOKS, WILD } from "../picture/kinds/looks";
@@ -61,7 +63,14 @@ function swing() {
 }
 
 export function makeFaces(): Faces {
-  const now = Array.from({ length: MOST }, () => ({ open: 0, squint: 0, lookX: 0, lookY: 0, wide: 0 }));
+  const now: Face[] = Array.from({ length: MOST }, () => ({
+    open: 0, squint: 0, lookX: 0, lookY: 0, wide: 0,
+    lid: 0, wink: 0, mouth: 0, smile: 0, gape: 0, warmth: 0,
+  }));
+  const director = makeDirector(now);
+  // Keep filtering the physical reaction under the performance. A cut to
+  // danger can then show the live eyes again in the very same frame.
+  const live = Array.from({ length: MOST }, () => ({ open: 0, squint: 0, lookX: 0, lookY: 0, wide: 0 }));
   const floats = () => new Float32Array(MOST);
   const id = new Int32Array(MOST), age = floats(), awake = floats(), delay = floats();
   const born = floats(), hit = floats(), moving = new Int16Array(MOST);
@@ -72,7 +81,7 @@ export function makeFaces(): Faces {
   const brace = floats(), wave = floats(), shock = floats();
   const touch = floats(), linger = floats(), fingerX = floats(), fingerY = floats();
   // Negative while held, then seconds left to follow this throw.
-  const flight = floats();
+  const flight = floats(), matches = new Int16Array(MOST);
   let floating = false, bang = 0;
   let handId = 0, handX = 0, fallen = -1;
 
@@ -108,7 +117,7 @@ export function makeFaces(): Faces {
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i]) continue;
         if (id[i] !== j.id[i] || j.age[i] < age[i]) {
-          const face = now[i], look = appearance(j, i);
+          const face = live[i], look = appearance(j, i);
           id[i] = j.id[i];
           horizontal.reset(i, j.x[i]);
           vertical.reset(i, j.y[i]);
@@ -161,6 +170,9 @@ export function makeFaces(): Faces {
       handId = hand < 0 ? 0 : j.id[hand];
       if (aim) handX = j.x[hand];
       const watch = floating ? (thrown >= 0 ? thrown : rider) : fallen >= 0 ? fallen : rim;
+      if (floating && watch < 0) {
+        for (let i = 0; i < j.end; i++) if (j.id[i] && j.mate[i] < 0) matches[i] = match(j, i);
+      }
       partner.fill(-1);
       if (!floating && !bang && watch < 0) {
         // The second pass skips both members of the first pair.
@@ -200,7 +212,7 @@ export function makeFaces(): Faces {
       }
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i]) continue;
-        const face = now[i], look = appearance(j, i);
+        const face = live[i], look = appearance(j, i);
         const phase = (j.id[i] * .618034) % 1;
         const notice = look.notice * (.66 + .85 * phase);
         const radius = RADIUS[j.kind[i]], mate = j.mate[i];
@@ -235,7 +247,7 @@ export function makeFaces(): Faces {
         if ((i === first || i === second) && (j.age[high] + (i === first ? 0 : 1.6)) % 3.6 < .74) target = high;
         else if (paired) target = partner[i];
         else if (floating && mate >= 0) target = mate;
-        else if (floating && watch < 0) target = match(j, i);
+        else if (floating && watch < 0) target = matches[i];
         let dx = 0, dy = 0;
         if (held) {
           dx = held.x - j.x[i];
@@ -293,13 +305,30 @@ export function makeFaces(): Faces {
           const blinkTime = (rest[i] + 2 * phase) % (4 + 1.5 * phase);
           lift = .86 * Math.min(1, Math.max(0, Math.abs(blinkTime - .25) - .055) / .15);
         }
+        const atEase = !urgent && !peeking && !paired && alert && j.place[i] !== 1;
+        const out = now[i];
+        out.lid = out.wink = 0;
+        if (atEase) {
+          const resting = cast[role(j.kind[i], j.guest?.[i])].rest;
+          out.lid = resting.lid;
+          out.wink = resting.wink;
+          lift = resting.open;
+        }
         const rate = blink || born[i] > 0 ? 50 : urgent ? 32 : alert ? 15 : 6;
         face.open += ((blink ? 0 : lift) - face.open) * (1 - Math.exp(-dt * rate));
+        out.mouth = out.smile = out.gape = out.warmth = 0;
+        out.open = face.open;
+        out.squint = face.squint;
+        out.wide = face.wide;
+        out.lookX = face.lookX;
+        out.lookY = face.lookY;
         wave[i] = Math.max(0, wave[i] - dt);
         brace[i] = Math.max(0, brace[i] - dt);
         born[i] = Math.max(0, born[i] - dt);
         hit[i] = Math.max(0, hit[i] - dt * 4);
       }
+      director.step(dt, j, partner, floating, floating ? watch >= 0 : aim || count > 0,
+        bang > 0 || (!floating && (watch >= 0 || high >= 0 || danger > .55)));
       bang = Math.max(0, bang - dt);
       impact.fill(0);
       newborn.fill(0);
