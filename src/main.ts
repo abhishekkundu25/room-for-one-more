@@ -7,6 +7,8 @@ import { makePicture } from "./picture";
 import { LOOKS } from "./picture/kinds/looks";
 import { makeSound } from "./sound";
 import { hand } from "./page/hand";
+import { clearAwards, discover, gain } from "./page/awards";
+import { photo } from "./page/photo";
 import { mini } from "./page/mini";
 
 const keep: Keep = {
@@ -63,8 +65,7 @@ el("again").onclick = () => start(game.state.mode);
 el("collection").onclick = () => {
   controls.cancel();
   el("kinds").replaceChildren(...LOOKS.map(({ name }, i) => {
-    const box = document.createElement("div"), icon = document.createElement("canvas");
-    icon.width = icon.height = 120;
+    const box = document.createElement("div"), icon = document.createElement("i");
     const known = game.state.made[i] > 0;
     mini(icon, i, known);
     box.append(icon, known ? name : "·");
@@ -80,16 +81,30 @@ for (const panel of [drawer, shelf]) {
   };
 }
 
+el("share").hidden = !navigator.canShare?.({ files: [new File([], "jar.png", { type: "image/png" })] });
+for (const id of ["save", "share"]) {
+  el(id).onclick = async () => {
+    try {
+      // Copy in the same turn as the draw. WebGL may discard the pixels immediately after.
+      picture.draw(0, game, faces);
+      await photo(canvas, game.state.total, id === "share");
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) el(id).textContent = "Try again";
+    }
+  };
+}
+
 function show() {
   el("end").hidden = game.state.phase !== "over";
   el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
   el("score").textContent = String(game.state.total);
   el("best").textContent = String(game.state.best);
-  mini(document.querySelector("#next canvas")!, game.state.next);
+  mini(document.querySelector("#next i")!, game.state.next);
 }
 function start(mode: Mode) {
   drawer.close();
   controls.reset();
+  clearAwards();
   game.start(mode);
   show();
   canvas.focus();
@@ -98,8 +113,10 @@ function hear(event: GameEvent) {
   picture.hear(event);
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
-  if (event.kind === "ready") mini(document.querySelector("#next canvas")!, event.next);
+  if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
+  if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
+    gain(event, picture);
     el("score").textContent = String(event.total);
     if (!el("goal").hidden) {
       el("goal").hidden = true;
@@ -107,8 +124,10 @@ function hear(event: GameEvent) {
     }
   }
   if (event.kind === "over") {
+    clearAwards();
     el("end").hidden = false;
     el("goal").hidden = true;
+    el("best").textContent = String(event.best);
     el("total").textContent = String(event.total);
     el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched" : `${event.best - event.total} to match your best`;
     el("again").focus();
@@ -142,3 +161,7 @@ document.addEventListener("visibilitychange", () => {
 resize();
 show();
 if (!document.hidden) frame = requestAnimationFrame(draw);
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => { /* Play online if the cache is unavailable. */ });
+}
