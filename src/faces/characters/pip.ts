@@ -6,6 +6,7 @@ const hide = { open: .02, smile: -.66, warmth: .32 };
 const relief = { open: .08, smile: .88, warmth: .56 };
 
 export const pip: Character = {
+  rest: { open: 1, wide: .84, lid: -.36 },
   blink: .09, wait: 5.2,
   idle: [
     [.1, { ...peep, lookX: -.94 }], [.32, { ...peep, lookX: -.94 }],

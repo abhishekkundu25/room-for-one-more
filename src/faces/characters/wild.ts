@@ -4,6 +4,7 @@ const grin = { open: 1, toward: 1, smile: 1, gape: .32, warmth: .34 };
 const wink = { ...grin, wink: -1, lid: .28, gape: .6, squint: 0 };
 
 export const wild: Character = {
+  rest: { open: .96, wink: -.58, lookX: .61, lid: .24 },
   blink: .1, wait: 5.4,
   idle: [[.17, grin], [.36, wink], [.61, wink], [.76, grin], [.89, wink], [1.16, grin]],
   drop: [[.09, grin], [.28, wink], [.54, grin]],

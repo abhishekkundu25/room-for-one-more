@@ -5,6 +5,7 @@ const shine = { open: 1, wide: .58, smile: 1, warmth: 1 };
 const worry = { open: .88, wide: .77, lid: -1, smile: -.81 };
 
 export const gold: Character = {
+  rest: { open: .62, lookY: .23, wink: .36, lookX: -.38 },
   blink: .21, wait: 6.3,
   idle: [[.22, smug], [.66, { ...smug, lookX: .83 }], [.83, shine], [1.18, { ...smug, lookX: -.83 }], [1.58, smug]],
   drop: [[.13, shine], [.38, smug], [.63, { ...smug, wink: -.55 }]],

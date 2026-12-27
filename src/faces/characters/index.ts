@@ -26,8 +26,14 @@ export const portrait: Portrait = (face, kind, guest, seconds, pokedFor = Infini
   const who = cast[role(kind, guest)];
   const time = seconds % who.wait;
   clear(face);
-  face.open = Math.min(1, Math.abs(time - 3.6) / who.blink, seconds * 6);
-  face.wide = face.squint = face.lookX = face.lookY = 0;
+  const rest = who.rest;
+  face.open = rest.open * Math.min(1, Math.abs(time - 3.6) / who.blink, seconds * 6);
+  face.squint = 0;
+  face.wide = rest.wide ?? 0;
+  face.lookX = rest.lookX ?? 0;
+  face.lookY = rest.lookY ?? 0;
+  face.lid = rest.lid ?? 0;
+  face.wink = rest.wink ?? 0;
   if (pokedFor < who.squeeze[who.squeeze.length - 1][0] + .25) {
     play(face, who.squeeze, pokedFor);
   } else if (pokedFor > time) {

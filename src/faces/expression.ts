@@ -6,6 +6,7 @@ type Pose = Partial<Face> & { toward?: number };
 type Beat = readonly [seconds: number, pose: Pose];
 export type Scene = readonly Beat[];
 export interface Character {
+  rest: Pose & { open: number };
   blink: number;
   wait: number;
   idle: Scene;
@@ -41,8 +42,8 @@ export function play(face: Face, scene: Scene, time: number, x = .78, y = .1) {
                    b.lookX ?? (b.toward == null ? face.lookX : x * b.toward), t);
   face.lookY = mix(a.lookY ?? (a.toward == null ? face.lookY : y * a.toward),
                    b.lookY ?? (b.toward == null ? face.lookY : y * b.toward), t);
-  face.wink = mix(a.wink ?? 0, b.wink ?? 0, t);
-  face.lid = mix(a.lid ?? 0, b.lid ?? 0, t);
+  face.wink = mix(a.wink ?? (a === rest ? face.wink ?? 0 : 0), b.wink ?? (b === rest ? face.wink ?? 0 : 0), t);
+  face.lid = mix(a.lid ?? (a === rest ? face.lid ?? 0 : 0), b.lid ?? (b === rest ? face.lid ?? 0 : 0), t);
   face.warmth = mix(a.warmth ?? 0, b.warmth ?? 0, t);
   face.mouth = mix(mouth(a), mouth(b), t);
   // Keep the silhouette as it fades in and out.

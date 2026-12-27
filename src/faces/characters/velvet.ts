@@ -5,9 +5,14 @@ const admire = { ...pose, smile: .62, warmth: .35, wink: .35 };
 const offended = { open: 1, wide: .72, gape: .65, lid: -.75 };
 
 export const velvet: Character = {
+  rest: { open: .55, wink: .47, lookX: -.88, lookY: .26, lid: .21 },
   blink: .4, wait: 7.2,
-  idle: [[.27, pose], [.65, pose], [.99, { ...admire, open: .03 }],
-    [1.36, { ...admire, wink: -.66 }], [1.94, { ...admire, wink: -.66 }]],
+  idle: [
+    [.24, { ...pose, wink: .85, lid: .48 }], [.61, { ...pose, wink: .85, lid: .48 }],
+    [.79, { open: .05, smile: -.53 }], [1.08, { ...pose, toward: -1, smile: -.53 }],
+    [1.47, { ...pose, toward: -1, smile: -.53 }], [1.62, { ...admire, wink: -.62, open: .99 }],
+    [2.04, { ...admire, wink: -.62, open: .99 }],
+  ],
   drop: [[.12, { ...pose, lookX: -.62 }], [.52, { ...pose, smile: -.32, lookX: -.76 }]],
   squeeze: [[.19, offended], [.41, { ...offended, squint: 0 }], [.73, { ...pose, lookX: -.93, smile: -.88 }],
     [1.15, { open: .03, smile: -.8, lookY: .53 }]],

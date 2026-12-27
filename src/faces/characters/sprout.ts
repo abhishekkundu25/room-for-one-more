@@ -5,6 +5,7 @@ const bah = { ...glare, gape: .57, lid: .76 };
 const soft = { open: .47, lid: .37, smile: .72, warmth: .51 };
 
 export const sprout: Character = {
+  rest: { open: .78, lid: .74, lookY: -.21 },
   blink: .17, wait: 6.9,
   idle: [[.17, glare], [.66, glare], [.83, bah], [.96, glare], [1.11, bah], [1.42, { ...glare, toward: -.75 }]],
   drop: [[.07, bah], [.17, glare], [.29, bah], [.39, glare], [.56, bah]],

@@ -6,6 +6,7 @@ const flourish = { open: 1, wide: .81, smile: 1, gape: .63, warmth: 1 };
 const gasp = { open: 1, wide: 1, gape: .95, lid: -.64, squint: 0 };
 
 export const jam: Character = {
+  rest: { open: .81, lookY: .37, wide: .38, lid: .14 },
   blink: .31, wait: 6.5,
   idle: [[.27, queen], [.63, { ...queen, lookX: -.77 }], [.92, { ...queen, lookX: .77 }],
     [1.17, flourish], [1.42, bow], [1.75, bow], [2.09, queen]],

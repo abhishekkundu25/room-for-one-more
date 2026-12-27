@@ -12,7 +12,7 @@ export const LOOKS: readonly JellyLook[] = [
   {
     name: "Pip", tint: [.92, .055, .29], cloud: .09, ridges: 0, deep: 0,
     inside: "seeds", insideTint: [1, .76, .38],
-    eyes: { apart: .57, size: .122, up: .025 }, notice: .045, linger: 2.4, lift: 1,
+    eyes: { apart: .47, size: .122, up: .025 }, notice: .045, linger: 2.4, lift: 1,
   },
   {
     name: "Fizz", tint: [.07, .68, .86], cloud: .04, ridges: 6, deep: .058,

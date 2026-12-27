@@ -5,6 +5,7 @@ const shut = { ...cool, open: 0 };
 const grin = { ...cool, smile: .98, warmth: .39 };
 
 export const minty: Character = {
+  rest: { open: .38, lookX: .73 },
   blink: .55, wait: 8.6,
   idle: [[.3, cool], [.93, cool], [1.38, shut], [1.62, shut], [1.95, { ...cool, lookX: .87 }]],
   drop: [[.11, cool], [.71, cool]],

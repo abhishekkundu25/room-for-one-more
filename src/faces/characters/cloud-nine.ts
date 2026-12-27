@@ -1,10 +1,11 @@
 import type { Character } from "../expression";
 
-const kind = { open: .23, smile: .74, warmth: .53, lookY: -.22 };
+const kind = { open: .09, smile: .59, warmth: .53, lookY: -.22 };
 const nod = { ...kind, open: .01, lookY: -.51 };
 const serene = { ...kind, open: .04, lookY: .18, warmth: .83 };
 
 export const cloudNine: Character = {
+  rest: { open: .09, lookY: .07 },
   blink: .71, wait: 9.7,
   idle: [[.61, kind], [1.12, nod], [1.61, kind], [2.23, serene]],
   drop: [[.22, kind], [.63, serene]],

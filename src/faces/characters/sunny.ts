@@ -5,8 +5,9 @@ const beam = { open: .12, smile: 1, warmth: .76, toward: .55 };
 const friend = { ...hello, smile: 1, warmth: .49 };
 
 export const sunny: Character = {
+  rest: { open: 1, lookX: .47, wide: .23 },
   blink: .18, wait: 6.2,
-  idle: [[.22, hello], [.48, friend], [.88, beam], [1.23, friend], [1.63, friend]],
+  idle: [[.22, hello], [.48, friend], [.83, { ...friend, gape: .67 }], [1.16, { ...friend, wink: .93 }], [1.42, friend], [1.76, friend]],
   drop: [[.11, { open: 1, wide: .75, gape: .42 }], [.37, { open: 1, smile: .93 }], [.59, beam]],
   squeeze: [[.08, { ...beam, lid: -.83 }], [.38, { open: .72, lid: -.91, smile: .94, squint: 0 }], [.84, beam]],
   twin: [[.06, { ...friend, gape: .78 }], [.16, { ...beam, gape: .64 }]],
