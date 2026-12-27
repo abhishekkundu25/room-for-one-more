@@ -245,7 +245,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     finger.slot = -1;
     serial = ticks = level.unrest = level.top = pull = still = px = py = reach = 0;
   }
-  function impact(i: number, nx: number, ny: number, speed: number, heard: Hear) {
+  function impact(i: number, k: number, heard: Hear) {
+    const nx = normalX[k],
+      ny = normalY[k],
+      speed = normal[k] * (i === left[k] ? weight[k] : 1 - weight[k]);
     if (place[i] !== 1 && (speed < 1.1 || age[i] - last[i] < 0.18)) return;
     if (place[i] === 1) {
       place[i] = 2;
@@ -385,7 +388,6 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function prepare(k: number, heard: Hear) {
     const i = left[k],
       j = right[k],
-      nx = normalX[k],
       ny = normalY[k],
       depth = bias[k],
       speed = normal[k];
@@ -400,20 +402,21 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       friction[k] *= 1 - 0.92 * force;
       w += ((moving === i ? 0.075 : 0.925) - w) * force;
     }
-    if (!joined && speed > 0) {
-      impact(i, nx, ny, speed * w, heard);
-      if (j >= 0) impact(j, nx, ny, speed * (1 - w), heard);
-    }
     weight[k] = w;
+    if (!joined && speed > 0) {
+      impact(i, k, heard);
+      if (j >= 0) impact(j, k, heard);
+    }
     const load = give * (j < 0 ? (ny === -1 ? Math.min(0.145, r * 0.6) : 0.087) * r : 0.083 * (r + s));
     const dent = joined || depth < 0 ? depth : Math.max(depth * 0.03, depth - load);
-    softness[k] = joined ? 0.38 : give * 1.04 * clamp(Math.max(0.06, 1 - dent / (0.195 * (r + s))), 1);
+    softness[k] = joined ? 0.38 : give * 1.04 * Math.min(1, Math.max(0.06, 1 - dent / (0.195 * (r + s))));
 
     normal[k] = tangent[k] = 0;
-    bias[k] = clamp(dent * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
+    const limit = joined ? 1.6 : 0.68;
+    bias[k] = Math.max(-limit, Math.min(limit, dent * HZ * (joined ? 0.23 : 0.55 - 0.32 * give)));
     if (floating && joined) {
       softness[k] = 0.1;
-      bias[k] = clamp(depth * HZ * 0.32, 2.8);
+      bias[k] = Math.max(-2.8, Math.min(2.8, depth * HZ * 0.32));
     }
     if (floating && j < 0 && speed > 0.48) {
       softness[k] = 0.16;
@@ -421,13 +424,17 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
   }
 
+  function flat(i: number, nx: number, ny: number, heard: Hear) {
+    const d = support(i, nx, ny),
+      depth = nx ? d + Math.abs(x[i]) - 0.5 : ny < 0 ? d - y[i] : d + y[i] - sky;
+    contact(i, -1, nx, ny, depth, ny < 0 ? 0.17 : 0.03, heard);
+  }
   function glass(i: number, heard: Hear) {
     const r = radius[i];
-    if (y[i] < r * 1.6) contact(i, -1, 0, -1, support(i, 0, -1) - y[i], 0.17, heard);
+    if (y[i] < r * 1.6) flat(i, 0, -1, heard);
     if ((floating || safe) && place[i] !== 3) {
-      const side = x[i] < 0 ? -1 : 1;
-      contact(i, -1, side, 0, support(i, side, 0) + Math.abs(x[i]) - 0.5, 0.03, heard);
-      if (floating) contact(i, -1, 0, 1, support(i, 0, 1) + y[i] - sky, 0.03, heard);
+      flat(i, x[i] < 0 ? -1 : 1, 0, heard);
+      if (floating) flat(i, 0, 1, heard);
       return;
     }
     const side = x[i] < 0 ? -1 : 1,
@@ -641,7 +648,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
   }
   // Outermost crossing of a ray with one parent's polygon, measured from their shared middle.
-  function edge(i: number, cx: number, cy: number, nx: number, ny: number) {
+  function edge(i: number, event: (typeof mergeEvent)[number], ray: number) {
+    const cx = event.x,
+      cy = event.y,
+      nx = ux[ray],
+      ny = uy[ray];
     const start = i * span;
     let far = 0,
       ax = ring[start + span - 2] - cx,
@@ -659,7 +670,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       ay = by;
       side = next;
     }
-    return far;
+    free[ray] = Math.max(free[ray], far);
   }
 
   function merge(i: number, j: number, heard: Hear) {
@@ -675,6 +686,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       ey = (y[j] - y[i]) / 2,
       r = radius[i];
     const orbit = ex * (vy[j] - vy[i]) - ey * (vx[j] - vx[i]);
+    const e = mergeEvent[i];
+    e.x = cx;
+    e.y = cy;
     remove(i);
     remove(j);
     const slot = of + 1 < RADIUS.length ? birth(of + 1, cx, cy, 2) : -1;
@@ -686,9 +700,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       let area = 0;
       const start = slot * RING;
       for (let k = 0; k < RING; k++) {
-        const nx = ux[k],
-          ny = uy[k];
-        const h = Math.max(0.35 * r, edge(i, cx, cy, nx, ny), edge(j, cx, cy, nx, ny));
+        free[k] = 0.35 * r;
+        edge(i, e, k);
+        edge(j, e, k);
+        const h = free[k];
         lobe[start + k] = h;
         if (k) area += h * lobe[start + k - 1];
       }
@@ -699,12 +714,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       a[slot] = q * (ex * ex - ey * ey);
       b[slot] = q * 2 * ex * ey;
     }
-    const e = mergeEvent[i];
     e.guest = special;
     e.slot = slot;
     e.of = of;
-    e.x = cx;
-    e.y = cy;
     heard(e);
   }
   function tick(heard: Hear) {

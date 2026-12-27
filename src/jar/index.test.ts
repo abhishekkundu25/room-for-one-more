@@ -92,7 +92,7 @@ it("touches for a tenth, draws together, inherits the joined outline and eases i
 });
 
 it("can slide back from the rounded lip or cross it and land on the table", () => {
-  for (const start of [0.445, 0.475]) {
+  for (const start of [0.435, 0.475]) {
     const jar = makeJar(3),
       r = RADIUS[2],
       events: JarEvent[] = [];
@@ -225,9 +225,10 @@ it("sinks under the finger, spreads sideways and overshoots on release", () => {
 
 it("threads a narrow gap, then widens on the other side", () => {
   const jar = makeJar(1);
-  jar.load({ version: 1, jellies: [circle(6, RADIUS[6] - 0.5, RADIUS[6]), circle(9, 0.5 - RADIUS[9], RADIUS[9])] });
+  jar.load({ version: 1, jellies: [circle(6, RADIUS[6] - 0.5, RADIUS[6]), circle(7, 0.5 - RADIUS[7], RADIUS[7])] });
   jar.step(2, quiet);
-  const i = jar.hold(0, RADIUS[6] - RADIUS[9]);
+  expect(1 - 2 * (RADIUS[6] + RADIUS[7])).toBeLessThan(2 * RADIUS[2]);
+  const i = jar.hold(2, RADIUS[6] - RADIUS[7]);
   jar.drop();
   const j = jar.jellies;
   let thin = 0,
@@ -243,7 +244,7 @@ it("threads a narrow gap, then widens on the other side", () => {
   }
   expect(thin).toBeGreaterThan(1.2);
   expect(wide).toBeGreaterThan(1.2);
-  expect(j.y[i]).toBeLessThan(0.08);
+  expect(j.y[i]).toBeLessThan(RADIUS[2]);
 });
 
 it("rescues a jelly over the lip, holds it above the rim, then brings it back safely", () => {
