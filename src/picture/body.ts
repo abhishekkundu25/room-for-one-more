@@ -26,7 +26,7 @@ export function dome(bands = 12) {
 }
 
 // Each row holds one body's material, expression and boundary. Only live rows are drawn.
-const stride = 11 + RING / 2
+const stride = 12 + RING / 2
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
@@ -82,13 +82,13 @@ export class Bodies {
       a[p++] = j.id[i] * .618034 % 1
       a[p++] = j.turn[i]
       a[p++] = look.eyes.apart * .5
-      a[p++] = look.eyes.size
+      a[p++] = look.eyes.size * (1 + .28 * face.wide)
       a[p++] = look.eyes.up
-      a[p++] = face.wide
+      a[p++] = face.lid ?? 0
       a[p++] = face.lookX
       a[p++] = face.lookY
-      a[p++] = face.open
-      a[p++] = face.squint
+      a[p++] = face.open * (1 - .82 * face.squint)
+      a[p++] = face.wink ?? 0
       const mate = j.mate[i], delta = p
       a[p++] = mate < 0 ? 0 : j.x[mate] - j.x[i]
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
@@ -110,6 +110,10 @@ export class Bodies {
       // The second moments follow the stretch and tilt of the actual skin.
       const motion = p
       p += 4
+      a[p++] = face.mouth ?? 0
+      a[p++] = face.smile ?? 0
+      a[p++] = face.gape ?? 0
+      a[p++] = face.warmth ?? 0
       const poke = j.poke?.[i] ?? 0
       let stretch = 0, tilt = 0, dentX = 0, dentY = 0
       for (let n = i * RING * 2; n < (i + 1) * RING * 2; n += 2) {

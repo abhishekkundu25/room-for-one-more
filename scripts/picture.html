@@ -17,7 +17,7 @@
   import { makeGame } from '../src/rules'
   import { makeJar } from '../src/jar'
   import { landing } from '../src/faces/landing'
-  import { makeFaces } from '../src/faces'
+  import { makeFaces, portrait } from '../src/faces'
   import { makePicture } from '../src/picture'
   import { JAR, RADIUS, RING } from '../src/contract'
   const canvas = document.querySelector('canvas')
@@ -124,5 +124,5 @@
       }
     }
   }
-  Object.assign(window, { makeJar, checkRings, pile, landing, makeJuice, game, faces, picture, jar, draw, step, load, scene, JAR, RADIUS })
+  Object.assign(window, { portrait, makeJar, checkRings, pile, landing, makeJuice, game, faces, picture, jar, draw, step, load, scene, JAR, RADIUS })
 </script>

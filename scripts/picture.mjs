@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
+import { sheet as expressions } from './picture-faces.mjs'
 import { sequence } from './picture-peak.mjs'
 import { chromium, webkit } from './silent.mjs'
 
@@ -78,6 +79,13 @@ try {
       throw Error('Expected eight draws offscreen, got ' + draws + ' for ' + links + ' programs')
     return { parallel, progress, prepared: performance.now() - start }
   }))
+  if (process.argv.includes('faces')) {
+    for (const large of [false, true]) {
+      const images = await page.evaluate(expressions, large)
+      for (const [key, url] of Object.entries(images))
+        await writeFile(dir + '/' + key + '.png', Buffer.from(url.split(',')[1], 'base64'))
+    }
+  }
   await page.evaluate(() => pile())
   await page.screenshot({ path: dir + '/high.png' })
   await page.evaluate(() => showPile(1))
@@ -301,6 +309,7 @@ async function bench() {
   jar.grab(0.42, 0.08, 1)
   jar.drag(0.28, 0.7, 1)
   if (jar.jellies.bands.some((b) => b.slot < 0)) throw Error('Peak load needs both grips')
+  for (let i = 0; i < 60; i++) portrait(faces.now[i], i % 3, 0, 0.91)
   const render = () => picture.draw(1 / 60, game, faces, juice)
   for (let i = 0; i < 36; i++) render()
   finish()

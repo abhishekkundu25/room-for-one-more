@@ -10,13 +10,13 @@ out vec2 contour;
 out vec3 normal;
 out vec3 local;
 out vec2 world;
-flat out vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape;
+flat out vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape, lips;
 #endif
 vec3 origin;
 
 vec2 point(int i) {
   int j = (i+24)%24;
-  vec4 pair = readBody(11+j/2);
+  vec4 pair = readBody(12+j/2);
   return (j%2==0 ? pair.xy : pair.zw) - origin.xy;
 }
 
@@ -36,6 +36,7 @@ void main() {
   nextBits=readBody(8);
   nextShape=readBody(9);
   motion=readBody(10);
+  lips=readBody(11);
 #endif
 
   // Uniform cubic B-spline. Restore the radius it removes from a regular 24-gon.

@@ -3,29 +3,54 @@ flat in vec4 motion;
 in vec3 normal;
 in vec3 local;
 in vec2 world;
-flat in vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape;
+flat in vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape, lips;
 flat in vec3 body;
 
 float spot(vec2 p){ return exp(-dot(p,p)); }
 
 uniform float gaze;
-vec3 eye(vec3 color, vec2 p, vec3 n) {
+vec2 expression(vec2 p, vec3 n) {
   // Follow the bulge, but stay upright as the mould rolls.
   p+=.09*(n.xy-p)*(1.-motion.z);
   if(join.z==0.) p+=.32*motion.z*join.xy;
   p-=face.xy*gaze*(1.-.78*motion.z)+vec2(0.,eyes.z);
+  return p;
+}
+
+vec3 features(vec3 color, vec2 p) {
+  if(abs(p.x)>.72 || abs(p.y)>.5) return color;
+  float unit=pixel/body.z;
   float side=p.x<0. ? -1. : 1.;
+  vec3 ink=vec3(.048,.027,.048)+.044*color;
+  if(lips.x>0. && abs(p.x)<.27){
+    float smile=lips.y, open=lips.z;
+    float small=smoothstep(.009,.023,unit);
+    float span=.095+.054*abs(smile)-.016*open+.018*small;
+    float t=min(1.,abs(p.x)/span);
+    float bend=smile*(.084-.026*open)*(t*t-.54);
+    float width=max(.022+.011*small,.68*unit);
+    float chin=open*(1.-abs(smile));
+    float thick=width+open*(.084-.01*abs(smile))*(1.-t*t*(1.-chin));
+    vec2 q=vec2(max(0.,abs(p.x)-span*(1.-chin)),p.y+.22+.067*chin-bend);
+    float d=length(q)-thick;
+    float aa=max(.006,.65*unit);
+    vec3 lip=ink+open*vec3(.43,.086,.079)*spot((q+vec2(0.,.094))*vec2(11.,25.));
+    color=mix(color,lip,lips.x*(1.-smoothstep(-aa,aa,d)));
+  }
   p.x-=side*eyes.x*(1.-.09*abs(face.x)-.17*motion.z);
   p.x/=1.-.18*max(side*face.x,0.);
-  p.y+=side*face.x*face.y*.033;
-  float size=max(eyes.y*(1.+.28*eyes.w),1.48*pixel/body.z);
-  float lid=face.z*(1.-.82*face.w);
+  p.y+=side*face.x*face.y*.033-.031*max(lips.y,0.)*lips.x;
+  float size=max(eyes.y,1.48*unit);
+  float lid=face.z*(1.-max(0.,side*face.w));
   p/=size;
-  p.y+=(1.-lid)*.32*(1.-p.x*p.x);
-  float aa=max(.04,pixel/size/body.z*.64);
-  float h=mix(max(.13,aa*.7),1.23,lid);
-  float d=length(p/vec2(.87,h))-1.;
-  vec3 ink=vec3(.048,.027,.048)+.044*color;
+  float aa=max(.04,unit/size*.64);
+  float h=mix(max(.16,aa*.82),1.23,lid);
+  float slope=eyes.w*side*p.x;
+  p.y-=.52*slope;
+  p.y+=(1.-lid)*(.32-.76*max(lips.y,0.)*lips.x)*(1.-p.x*p.x);
+  // Keep a closed eye intact as the upper lid descends.
+  float cut=smoothstep(.12,.53,lid)*(.74*abs(eyes.w)-.28*slope);
+  float d=max(length(p/vec2(.87,h))-1.,p.y-h+cut);
   ink+=.86*smoothstep(.34,.8,lid)*(1.-smoothstep(.23-aa,.23+aa,length(p-vec2(-.21,.4)+face.xy*.16)));
   return mix(color,ink,1.-smoothstep(-aa,aa,d));
 }
@@ -100,7 +125,17 @@ void main() {
   float s=sin(mould.w), co=cos(mould.w);
   vec3 inner=n;
   inner.xy=mat2(co,-s,s,co)*n.xy;
-  vec3 old=insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,time);
+  vec2 upright=mat2(co,s,-s,co)*local.xy;
+  vec2 pose=expression(mix(q,upright,.58*(1.-motion.z)),n);
+  vec2 eyeDistance=vec2(abs(pose.x)-eyes.x,pose.y);
+  float veil=spot(eyeDistance*vec2(5.9,5.5));
+  vec3 old=mix(insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,time),c,.62*veil);
+  if(lips.w>0.){
+    vec2 cheek=eyeDistance-vec2(.077,-.172);
+    float heat=spot(cheek*vec2(4.2,6.5))+.34*spot(cheek*vec2(2.3,3.4));
+    vec3 warmth=.16*sqrt(syrup)+vec3(.46,.05,.015)-old*vec3(0.,.22,.12);
+    old+=lips.w*heat*z*warmth*(.62+.55*through);
+  }
   if(melt>.53){
     vec3 fresh=insideJelly(c,joint,n,nextBits.w,nextBits.rgb,nextShape.z,time);
     c=mix(old,fresh,fuse);
@@ -132,6 +167,7 @@ void main() {
   c+=through*through*(.14*sqrt(syrup)+.07*syrup);
   c+=syrup*(side*.055+floorLight*.12);
   c+=syrup*(.17*squeeze+.16*motion.w+.11*motion.z)*through;
+  spec*=1.-.86*veil;
   c+=spec*(1.-.51*c)*(1.+.21*squeeze);
   c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.12,.44,z))*.79);
   // A thinner path near the exit gives a band of more concentrated light.
@@ -165,8 +201,7 @@ void main() {
     float pool=spot((world-aim.xy)/(width*1.38));
     c+=vec3(1.,.86,.59)*handAlpha()*(.94*arc*exp(-6.*z*z)+.23*pool);
   }
-  vec2 upright=mat2(co,s,-s,co)*local.xy;
-  c=mix(eye(c,mix(q,upright,.58*(1.-motion.z)),n),c,smoothstep(.67,.99,melt));
+  c=mix(features(c,pose),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   if(join.w==0.) aa*=handAlpha();
   outColor=vec4(c,aa);
