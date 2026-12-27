@@ -138,7 +138,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function advance(i: number) {
     const r = radius[i],
       f = frequency(r);
-    da[i] = (da[i] - f * f * a[i]) * (1 - 0.39 * f);
+    const sag = place[i] === 1 ? 0 : Math.min(0.065, r * r * 1.2) * give;
+    da[i] = (da[i] - f * f * (a[i] - sag)) * (1 - 0.39 * f);
     db[i] = (db[i] - f * f * b[i]) * (1 - 0.39 * f);
     a[i] = clamp(a[i] + da[i], 0.24);
     b[i] = clamp(b[i] + db[i], 0.24);
@@ -211,10 +212,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     normalX[count] = nx;
     normalY[count] = ny;
     weight[count] = w;
-    softness[count] = joined ? 0.38 : give * 0.82 * clamp(Math.max(0.06, 1 - depth / (0.185 * (r + s))), 1);
+    const load = give * (j < 0 && ny === -1 ? Math.min(0.145, r * 0.6) * r : Math.min(0.06, r * s * 1.5) * (r + s));
+    const dent = joined || depth < 0 ? depth : Math.max(depth * 0.03, depth - load);
+    softness[count] = joined ? 0.38 : give * 0.82 * clamp(Math.max(0.06, 1 - dent / (0.185 * (r + s))), 1);
     friction[count] = mu;
     normal[count] = tangent[count] = 0;
-    bias[count] = clamp(depth * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
+    bias[count] = clamp(dent * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
     count++;
   }
 
