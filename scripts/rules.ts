@@ -11,7 +11,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   game.start("today");
   let throws = day;
   const useStar = star(game, timing, () => ((throws = Math.imul(throws, 1664525) + 1013904223) >>> 0) / 4294967296);
-  let at70 = 0, empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
+  let at70 = 0, airPoints = 0, empty = 0, lastReturn = -1000, words = 0, previousWord = -1000, close = 0;
   let clear = 0, firstStar = 0, floats = 0, air = 0, rescues = 0, gold = 0, wild = 0;
   const trial = player === "planner" ? jar(0) : undefined;
   let seed = Math.imul(day, 2654435761);
@@ -22,7 +22,10 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   let above = 0, longest = 0, hot = 0, high = 0, highLead = 0;
   let tens = 0, firstTen = 0, near = false;
   function hear(e: GameEvent) {
-    if (e.kind === "score" && state.drops <= 70) at70 = e.total;
+    if (e.kind === "score") {
+      if (state.drops <= 70) at70 = e.total;
+      if (state.floats) airPoints += e.gain;
+    }
     if (e.kind === "star" && !firstStar) firstStar = tick / 60;
     if (e.kind === "float" && e.on) floats++;
     if (e.kind === "float" && !e.on) {
@@ -90,7 +93,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   }
   return {
     day, drops: state.drops, score: state.total, seconds: tick / 60, first, lead, invalid, half,
-    at70, empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
+    at70, airPoints, empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
     sinceMerge, hot: 100 * hot / tick, highLead, unfinished: state.phase !== "over", highest, longest, largest,
   };
 }

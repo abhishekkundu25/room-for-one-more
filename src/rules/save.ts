@@ -13,7 +13,7 @@ export interface Save {
     shot?: { dropped: number; aim: number; direct: boolean };
     slow?: number; pace?: number;
     guests?: { visit: number; hand: Guest; gold: number };
-    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; gain?: number };
+    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; gain?: number; ground?: number };
     secret?: { cx: number; cy: number; left: number };
   } | null;
 }
@@ -50,6 +50,7 @@ export function read(keep: Keep): Save | null {
       const { visit, hand, gold } = r.guests;
       if (!count(visit) || !count(hand) || hand > 2 || !count(gold)) return null;
     }
+    if (r.star?.ground !== undefined && (!count(r.star.ground) || r.star.ground > r.total)) return null;
     if (r.star?.gain !== undefined && !count(r.star.gain)) return null;
     if (r.star !== undefined) {
       const { juice, floats, uses, merges, safe } = r.star;

@@ -381,24 +381,50 @@ describe("the star", () => {
     step(.05, merge(7));
     const first = events.filter(e => e.kind === "score").at(-1)!;
     expect(first.chain).toBe(1);
+    expect(first.gain).toBe(120);
     const copy = scene(keep);
     expect(copy.game.state.floats).toBeCloseTo(9.95);
     copy.step(.05, merge(0));
     const second = copy.events.find(e => e.kind === "score")!;
     expect(second.chain).toBe(2);
-    expect(second.gain).toBeGreaterThan(first.gain);
+    expect(second.gain).toBe(first.gain + 10);
     expect(copy.game.state.juice).toBe(0);
   });
 
   it("pays for clearing the sky and returns after a breath", () => {
     const { game, step, events } = charged();
+    const before = game.state.total;
     game.float?.();
     step(.3, merge(1));
     expect(game.state.floats).toBeGreaterThan(0);
-    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBe(515);
+    expect(events.filter(e => e.kind === "score").at(-1)!.gain).toBe(60 + 500 + Math.floor(before / 2));
     step(.4);
     expect(game.state.floats).toBe(0);
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
+  });
+
+  it("counts only ground points since the last return, even after reloading in the air", () => {
+    const keep = memory();
+    const { game, step } = charged(keep);
+    game.float?.();
+    step(.7, merge(2));
+    const returned = game.state.total;
+    step(1, ...Array.from({ length: 25 }, () => merge(1)));
+    const ground = game.state.total - returned;
+    game.float?.();
+    const copy = scene(keep);
+    copy.step(.1, { kind: "merge", guest: 2, of: 2, slot: 0, x: 0, y: .5 });
+    expect(copy.game.state.total - game.state.total).toBe(70 * 10 + 500 + Math.floor(ground / 2));
+  });
+
+  it("caps the clear bonus even when the star waited a long time", () => {
+    const { game, step } = charged();
+    step(1, ...Array.from({ length: 40 }, () => merge(8)));
+    const before = game.state.total;
+    expect(before).toBeGreaterThan(24000);
+    game.float?.();
+    step(.1, merge(3));
+    expect(game.state.total - before).toBe(12000 + 80);
   });
 
   it("credits an immediate first float while its announcement waits behind the star", () => {
