@@ -12,6 +12,8 @@ export const RING = 24;
 export const MOST = 96;
 /** From the smallest, 0, to the largest, 10. */
 export const KINDS = 11;
+/** Points for each merge while the star waits. */
+export const STAR_BONUS = 2;
 export type Kind = number;
 
 /** The glass. Above `rim` there is no wall: what gets over it falls out. */
