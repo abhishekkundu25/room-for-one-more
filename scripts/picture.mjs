@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
 import { chromium, webkit } from './silent.mjs'
 
-const dir = '.builds/03'
+const dir = '.builds/08'
 const outDir = dir + '/build'
 await build({ logLevel: 'warn', build: { outDir, rollupOptions: { input: 'scripts/picture.html' } } })
 const server = await preview({ build: { outDir }, preview: { port: 5730, strictPort: true, host: '127.0.0.1' } })
@@ -19,6 +19,7 @@ try {
     if (m.type() !== 'debug') console.log(m.text())
   })
   await page.addInitScript(() => {
+    window.still = matchMedia('(prefers-reduced-motion: reduce)')
     const gl = WebGL2RenderingContext.prototype
     const source = gl.shaderSource
     window.longest = window.textures = 0
@@ -40,6 +41,10 @@ try {
   })
   await page.goto('http://127.0.0.1:5730/scripts/picture.html')
   await page.waitForFunction(() => window.scene !== undefined, undefined, { timeout: 5000 })
+  await page.evaluate(() => pile())
+  await page.screenshot({ path: dir + '/high.png' })
+  await page.evaluate(() => showPile(1))
+  await page.screenshot({ path: dir + '/low.png' })
   for (const name of ['hand', 'full', 'largest']) {
     await page.evaluate((name) => scene(name), name)
     await page.screenshot({ path: dir + '/' + name + '.png' })
@@ -70,6 +75,18 @@ try {
       await page.screenshot({ path: dir + '/' + width + '.png', scale: 'css' })
     }
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.waitForFunction(() => still.matches, undefined, { timeout: 2500 })
+    await page.evaluate(() => {
+      scene('hand')
+      const canvas = document.querySelector('canvas')
+      const before = canvas.toDataURL()
+      picture.hear({ kind: 'land', slot: 0, x: 0, y: 0.2, force: 1 })
+      draw(0.1)
+      if (canvas.toDataURL() !== before) throw Error('Motion in still scene')
+    })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.waitForFunction(() => !still.matches, undefined, { timeout: 2500 })
     console.log(await page.evaluate(restore))
     await page.evaluate(() => {
       const canvas = document.querySelector('canvas')
@@ -80,7 +97,7 @@ try {
     })
   }
   if (process.argv.includes('motion')) {
-    for (const name of ['melt', 'small', 'out', 'secret', 'land']) {
+    for (const name of ['melt', 'small', 'out', 'secret', 'land', 'beads']) {
       const url = await page.evaluate(sheet, name)
       await writeFile(dir + '/' + name + '.png', Buffer.from(url.split(',')[1], 'base64'))
     }
@@ -99,9 +116,10 @@ function sheet(name) {
     src = document.querySelector('canvas')
   const out = name === 'out',
     secret = name === 'secret',
+    beads = name === 'beads',
     melt = name === 'melt'
-  const w = out ? 195 : 260,
-    h = out ? 422 : 160
+  const w = out ? 195 : beads ? 350 : 260,
+    h = out ? 422 : beads ? 270 : 160
   sheet.width = 4 * w
   sheet.height = 4 * h
   const ctx = sheet.getContext('2d')
@@ -132,22 +150,29 @@ function sheet(name) {
     ])
     step(5)
   }
-  if (name === 'land') {
+  if (name === 'land' || beads) {
     jar.clear()
     jar.hold(4, 0)
     jar.drop()
-    step(33)
+    step(beads ? 37 : 33)
   }
   for (let i = 0; i < 16; i++) {
     if (secret) picture.hear({ kind: 'secret', x: 0, y: 0.55, progress: (i + 1) / 16 })
-    const frames = out ? 10 : secret ? 3 : 1
+    const frames = out ? 10 : secret ? 3 : beads ? (i < 6 ? 2 : 11) : 1
     for (let k = 0; k < frames; k++) {
       step(1)
       draw()
     }
-    const p = picture.onScreen(0, secret ? 0.55 : name === 'small' ? 0.087 : r)
-    if (out) ctx.drawImage(src, (i % 4) * w, Math.floor(i / 4) * h, w, h)
-    else if (name === 'small')
+    const p = picture.onScreen(0, secret ? 0.55 : beads ? 0.18 : name === 'small' ? 0.087 : r)
+    if (out) {
+      const j = jar.jellies
+      const at = picture.onScreen(j.x[0], j.y[0])
+      const floor = picture.onScreen(0, 0).y
+      const scale = floor - picture.onScreen(0, 1).y
+      if (Math.abs(picture.jarX(at.x) - j.x[0]) > 1e-6 || Math.abs((floor - at.y) / scale - j.y[0]) > 1e-6)
+        throw Error('Press drift during spill')
+      ctx.drawImage(src, (i % 4) * w, Math.floor(i / 4) * h, w, h)
+    } else if (name === 'small' || beads)
       ctx.drawImage(src, 2 * p.x - w / 2, 2 * p.y - h / 2, w, h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
     else ctx.drawImage(src, 2 * p.x - w, 2 * p.y - h, 2 * w, 2 * h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
   }
@@ -168,6 +193,7 @@ async function bench() {
   finish()
   for (let batch = 0; batch < 11; batch++) {
     await new Promise((resolve) => requestAnimationFrame(resolve))
+    picture.hear({ kind: 'land', slot: 0, x: 0, y: 0.4, force: 1 })
     const query = timer && gl.createQuery()
     if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
     const start = performance.now()

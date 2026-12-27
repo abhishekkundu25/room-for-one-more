@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { build, preview } from 'vite'
 import { chromium } from './silent.mjs'
 
-const outDir = '.builds/03/game'
+const outDir = '.builds/08/game'
 await build({ logLevel: 'warn', build: { outDir } })
 const files = [
   'index.html',
@@ -29,7 +29,7 @@ try {
   await page.goto('http://127.0.0.1:5730/')
   console.log(await page.evaluate(play))
   await page.waitForTimeout(450)
-  await page.screenshot({ path: '.builds/03/end.png', scale: 'css' })
+  await page.screenshot({ path: '.builds/08/end.png', scale: 'css' })
 } finally {
   await browser?.close()
   await server.close()

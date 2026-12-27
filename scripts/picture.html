@@ -13,6 +13,7 @@
 </style>
 <canvas></canvas>
 <script type="module">
+  import { makeGame } from '../src/rules'
   import { makeJar } from '../src/jar'
   import { makeFaces } from '../src/faces'
   import { makePicture } from '../src/picture'
@@ -25,11 +26,11 @@
   function draw(dt = 1 / 60) {
     picture.draw(dt, game, faces)
   }
-  function step(n) {
+  function step(n, listen = true) {
     for (let i = 0; i < n; i++) {
       jar.step(1 / 60, (e) => {
         faces.hear(e)
-        picture.hear(e)
+        if (listen) picture.hear(e)
       })
       faces.step(1 / 60, jar.jellies, 0)
     }
@@ -50,6 +51,7 @@
   function scene(name, density = 2) {
     picture.resize(innerWidth, innerHeight, density)
     jar.clear()
+    picture.draw(0, { jar, state: { phase: 'ready', drops: 0 } }, faces)
     if (name === 'full') {
       load([
         [6, -0.315, 0.18],
@@ -69,14 +71,44 @@
         [4, -0.125, 0.932],
         [1, 0.417, 0.985],
       ])
-      step(80)
+      step(80, false)
     }
     if (name === 'largest') {
       load([[10, 0, 0.32]])
-      step(165)
+      step(165, false)
     } else jar.hold(2, 0.04)
-    step(14)
+    step(14, false)
     draw()
   }
-  Object.assign(window, { picture, jar, draw, step, load, scene, JAR, RADIUS })
+  function pile() {
+    const run = makeGame(makeJar, { get: () => null, set() {} }, () => new Date(2026, 11, 27))
+    const actors = makeFaces()
+    run.start('today')
+    let seed = 7,
+      count = 0
+    function advance(n) {
+      for (let k = 0; k < n; k++) {
+        run.step(1 / 60, (e) => actors.hear(e))
+        actors.step(1 / 60, run.jar.jellies, run.state.danger)
+      }
+    }
+    for (let i = 0; i < 95 && run.state.phase !== 'over'; i++) {
+      seed = (seed * 16807) % 2147483647
+      run.aim((seed / 2147483647 - 0.5) * 0.86)
+      run.drop()
+      advance(42)
+      count = run.jar.jellies.id.filter(Boolean).length
+      if (count >= 24 && run.jar.top > 1.02) break
+    }
+    advance(75)
+    count = run.jar.jellies.id.filter(Boolean).length
+    console.log('Pile', count, run.state.drops, run.state.phase)
+    if (count < 20) throw Error('Pile too small for comparison')
+    window.showPile = (density) => {
+      picture.resize(innerWidth, innerHeight, density)
+      picture.draw(0, run, actors)
+    }
+    showPile(devicePixelRatio)
+  }
+  Object.assign(window, { pile, picture, jar, draw, step, load, scene, JAR, RADIUS })
 </script>
