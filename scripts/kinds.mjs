@@ -19,6 +19,8 @@ try {
   if (!useWebKit) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const solo = page.locator("body > canvas");
+    await page.goto(gallery + "?spill");
+    await solo.screenshot({ path: outDir + "/spill.png", timeout: 5000 });
     for (const kind of [9, 10]) {
       await page.goto(gallery + "?solo=" + kind);
       await solo.screenshot({ path: outDir + "/solo-" + kind + ".png", timeout: 5000 });

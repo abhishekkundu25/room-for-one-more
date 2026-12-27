@@ -84,6 +84,7 @@ export function makeFaces(): Faces {
         const phase = (j.id[i] * .618034) % 1;
         const notice = look.notice * (.66 + .85 * phase);
         const mate = j.mate[i];
+        const staring = watch >= 0 && watch !== i;
         const urgent = watch >= 0 || mate >= 0 || hit[i] > 0 || born[i] > 0;
         const stirred = urgent || aim || j.place[i] < 2 || motionNear(j, i, moving, count);
         if (stirred && !awake[i]) delay[i] = j.place[i] < 2 ? 0 : notice;
@@ -95,6 +96,9 @@ export function makeFaces(): Faces {
         if (alert && target >= 0 && target !== i) {
           dx = j.x[target] - j.x[i];
           dy = j.y[target] - j.y[i];
+        } else if (i === fallen) {
+          dx = -j.x[i];
+          dy = .5 - j.y[i];
         } else if (i === hand || j.place[i] === 1) {
           dy = -.55;
           dx = -j.x[i] * .6;
@@ -104,10 +108,12 @@ export function makeFaces(): Faces {
         const breath = Math.sin(j.age[i] * (2.3 - .08 * j.kind[i]) + phase * 6.28);
         face.lookX += (dx / length - face.lookX) * follow;
         face.lookY += ((alert ? dy / length : .083 * breath) - face.lookY) * follow;
-        face.wide = Math.max(hit[i], face.wide - dt * 3.6);
-        face.squint += (j.press[i] * (1 - face.wide) - face.squint) * (1 - Math.exp(-dt * 22));
+        const surprise = staring ? .44 : 0;
+        face.wide = Math.max(hit[i], face.wide - dt * 3.6, Math.min(surprise, face.wide + dt * 4));
+        const squeeze = j.press[i] * (staring ? .12 : 1) * (1 - face.wide);
+        face.squint += (squeeze - face.squint) * (1 - Math.exp(-dt * 22));
         const blink = born[i] > .34 || (born[i] < .21 && born[i] > .135);
-        const lift = alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
+        const lift = staring ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
         const rate = born[i] > 0 ? 50 : urgent ? 32 : alert ? 15 : 6;
         face.open += ((blink ? 0 : lift) - face.open) * (1 - Math.exp(-dt * rate));
         born[i] = Math.max(0, born[i] - dt);

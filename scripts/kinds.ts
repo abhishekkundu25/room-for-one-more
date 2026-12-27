@@ -7,7 +7,7 @@ import { makeGame } from "../src/rules";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#jar")!;
 const picture = makePicture(canvas);
-const game = makeGame(makeJar, { get: () => null, set() {} }, () => new Date());
+const game = makeGame(makeJar, { get: () => null, set() {} }, () => new Date(2026, 0, 5));
 const j = game.jar.jellies;
 
 function pose(slot: number, kind: number, x: number, y: number, radius = RADIUS[kind]) {
@@ -52,18 +52,36 @@ function portrait(row: string, label: string, size: number, radius: number) {
 const params = new URLSearchParams(location.search);
 const solo = Number(params.get("solo") ?? -1);
 const width = 740;
-if (LOOKS[solo]) {
+if (params.has("spill") || LOOKS[solo]) {
   const faces = makeFaces();
-  game.jar.clear();
-  game.jar.hold(solo, 0);
-  game.jar.drop();
-  game.jar.step(4, () => {});
-  faces.step(.5, j, 0);
-  picture.resize(650, 900, 1);
-  picture.draw(Number(params.get("time")), game, faces);
+  if (params.has("spill")) {
+    game.start("today");
+    let seed = 7;
+    for (let n = 0; game.state.phase !== "over" && n < 3000; n++) {
+      if (n % 14 === 0 && game.state.phase === "ready") {
+        seed = seed * 16807 % 2147483647;
+        game.aim((seed / 2147483647 - .5) * .8);
+        game.drop();
+      }
+      game.step(.05, faces.hear);
+      faces.step(.05, j, game.state.danger);
+    }
+    if (game.state.phase !== "over") throw new Error("The jar did not spill");
+    picture.resize(390, 844, 2);
+    picture.draw(.8, game, faces);
+  } else {
+    game.jar.clear();
+    game.jar.hold(solo, 0);
+    game.jar.drop();
+    game.jar.step(4, () => {});
+    faces.step(.5, j, 0);
+    picture.resize(650, 900, 1);
+    picture.draw(Number(params.get("time")), game, faces);
+  }
   const target = document.createElement("canvas");
   target.width = canvas.width;
   target.height = canvas.height;
+  if (params.has("spill")) target.style.width = "390px";
   target.getContext("2d")!.drawImage(canvas, 0, 0);
   document.body.replaceChildren(target);
   picture.dispose();

@@ -1,6 +1,6 @@
 # The eleven
 
-Open `kinds.html` in development. The portraits come from the same picture as the jar. The second row uses the camera scale at 390 × 844. The interactive pile has fixed centres and squeezes the rings to fit all eleven. Hold any one, then let go. For a single resting jelly use `kinds.html?solo=10` and add `&time=6` to see its light six seconds later.
+Open `kinds.html` in development. The portraits come from the same picture as the jar. The second row uses the camera scale at 390 × 844. The interactive pile has fixed centres and squeezes the rings to fit all eleven. Hold any one, then let go. For a single resting jelly use `kinds.html?solo=10` and add `&time=6` to see its light six seconds later. Use `kinds.html?spill` for the end of a seeded game at phone size. The pile watches the first jelly out, which looks back into the jar.
 
 `node scripts/kinds.mjs` builds the gallery into `.builds/06/site`, checks every press target, saves the moods, the full set, both top kinds and the two red-green simulations. It compares Cloud Nine at zero and six seconds, including a still frame under reduced motion. Add `webkit` to check the gallery and presses in WebKit. Run these separately on port 5760.
 

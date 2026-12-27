@@ -105,6 +105,8 @@ test("a high pile in the middle leaves everyone's attention on the hand", () => 
 test("everyone looks past the hand to the rim and down at the fallen one", () => {
   const { j, advance, faces, now } = scene(4);
   j.x.set([0,.46,-.3,-.1]);
+  j.kind[3] = 10;
+  j.press[3] = 1;
   j.y.set([.6,JAR.rim,1.4,.4]);
   j.place[2] = 0;
   advance(15,.9);
@@ -117,6 +119,9 @@ test("everyone looks past the hand to the rim and down at the fallen one", () =>
   advance(240);
   expect(now[0].lookY).toBeLessThan(-.6);
   expect(now[3].lookY).toBeLessThan(-.3);
+  expect(now[3].open).toBeGreaterThan(.95);
+  expect(now[3].squint).toBeLessThan(.1);
+  expect(now[1].lookX).toBeLessThan(-.5);
 });
 
 test("a full jar keeps the same faces and stays within a heap probe's noise after warmup", () => {
