@@ -43,6 +43,14 @@ void main(){
   world=frame.xy+position.xy/frame.zw;
   gl_Position=vec4(position.xy,0.,1.);
 }`
+// The front of the glass covers only what it can light.
+const pane = `
+uniform vec4 box;
+out vec2 world;
+void main(){
+  world=mix(box.xy,box.zw,.5+.5*position.xy);
+  gl_Position=project(world,0.);
+}`
 
 export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const gpu = new WebGLRenderer({canvas, alpha: false, antialias: false})
@@ -70,7 +78,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, beam: {value: new Vector2()}, aim: {value: new Vector3()},
-    album: {value: new Vector3()}, gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
+    box: {value: new Vector4()}, album: {value: new Vector3()}, gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
   }
   function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {
     const material = new RawShaderMaterial({
@@ -112,7 +120,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   // Only the broad clouds use a smaller buffer. Pinpoints of light stay sharp.
   const sky = mesh(plane, screen, '#define CLOUDS\n' + night)
   const back = mesh(plane, screen, night + glass)
-  const front = mesh(plane, screen, '#define FRONT\n' + glass)
+  const front = mesh(plane, pane, '#define FRONT\n' + glass)
   front.material.transparent = front.material.premultipliedAlpha = true
   const jelly = mesh(dome(), bodyVertex, INSIDE + bodyFragment)
   jelly.material.transparent = true
@@ -121,6 +129,32 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   // The strength of the sky under which the soft light was drawn. A lost context loses the light.
   let lit = -1
   canvas.addEventListener('webglcontextrestored', () => { lit = -1 })
+
+  // Left, low, right and high edge of what the front glass can light, in jar widths.
+  function fitPane() {
+    const { box, frame, wave, impact, eclipse, aim, beam, meter, spark, bands, air } = uniforms
+    const { x, y, z, w } = frame.value
+    // The great moments reach the edges of the screen.
+    if (wave.value.z < 1 || impact.value.y < .9 || (eclipse.value.z > 0 && eclipse.value.z < 1)) {
+      box.value.set(x - 1 / z, y - 1 / w, x + 1 / z, y + 1 / w)
+      return
+    }
+    let left = -.6, right = .6, low = -.12, high = JAR.rim + .12
+    const reach = (px: number, py: number, by: number) => {
+      left = Math.min(left, px - by)
+      right = Math.max(right, px + by)
+      low = Math.min(low, py - by)
+      high = Math.max(high, py + by)
+    }
+    if (aim.value.z) high = Math.max(high, beam.value.y + .05, aim.value.y + aim.value.z + .05)
+    if (meter.value.y > 0) reach(spark.value.x, spark.value.y, .14)
+    if (air.value > 0) for (const { x, y, z, w } of bands.value) {
+      const by = .13 + .04 * Math.hypot(z - x, w - y)
+      reach(x, y, by)
+      reach(z, w, by)
+    }
+    box.value.set(left, low, right, high)
+  }
 
   const passes = [back, jelly, front, halos, wet, drops, liquid, sky]
 
@@ -188,6 +222,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
+      fitPane()
       jelly.geometry.instanceCount = halos.geometry.instanceCount = bodies.count
       // Context restoration resets the clear alpha to one, which means a full field of juice.
       gpu.setClearAlpha(0)

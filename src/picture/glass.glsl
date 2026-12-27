@@ -52,28 +52,34 @@ float dust(vec2 p) {
   return spot((fract(grid)-centre)/radius)*(.21-.17*seed.z)*smoothstep(.25,.67,seed.y);
 }
 vec3 room(vec2 p, vec4 glow) {
-  vec2 lamp=(p-vec2(-.12,.52))*vec2(1.95,1.54);
-  vec3 wall=vec3(.024,.02,.031)+vec3(.22,.129,.072)*spot(lamp);
-  wall+=vec3(.11,.078,.044)*spot(lamp*2.)+glow.rgb*.27;
-  wall+=honey*dust(p)*spot(lamp*.72);
-  wall+=sky*.039*spot((p-vec2(.36,1.16))*vec2(2.,3.));
-  vec3 hash=fract(floor(p.xyx*vec3(520.,1100.,520.))*vec3(.1031,.103,.0973));
-  hash+=dot(hash,hash.yzx+33.33);
-  float stone=fract((hash.x+hash.y)*hash.z)-.5;
+  // The sky hides the wall, and the table ends at its far edge. Work out only what shows.
+  vec3 wall=vec3(0.), table=vec3(0.);
+  if(p.y>.07 && air<1.){
+    vec2 lamp=(p-vec2(-.12,.52))*vec2(1.95,1.54);
+    wall=vec3(.024,.02,.031)+vec3(.22,.129,.072)*spot(lamp);
+    wall+=vec3(.11,.078,.044)*spot(lamp*2.)+glow.rgb*.27;
+    wall+=honey*dust(p)*spot(lamp*.72);
+    wall+=sky*.039*spot((p-vec2(.36,1.16))*vec2(2.,3.));
+  }
   float y=p.y+.054;
   float x=p.x/(1.-min(0.,y)*1.6);
-  vec3 pool=texture(lightMap,lightUV(vec2(x,.07))).rgb;
-  pool+=texture(lightMap,lightUV(vec2(x,.25))).rgb*.38;
-  if(hasJuice && abs(x)<.54 && y<.2){
-    vec2 base=vec2(x+.5,.009);
-    vec4 syrup=texture(juiceMap,base)+texture(juiceMap,base+vec2(.019,.006))+texture(juiceMap,base-vec2(.019,.003));
-    pool+=syrup.rgb*(.37/max(.68,syrup.a))*gleam(x*1.3)*(1.-smoothstep(.48,.54,abs(x)));
+  if(p.y<(air>0.?.65:.145)){
+    vec3 hash=fract(floor(p.xyx*vec3(520.,1100.,520.))*vec3(.1031,.103,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    float stone=fract((hash.x+hash.y)*hash.z)-.5;
+    vec3 pool=texture(lightMap,lightUV(vec2(x,.07))).rgb;
+    pool+=texture(lightMap,lightUV(vec2(x,.25))).rgb*.38;
+    if(hasJuice && abs(x)<.54 && y<.2){
+      vec2 base=vec2(x+.5,.009);
+      vec4 syrup=texture(juiceMap,base)+texture(juiceMap,base+vec2(.019,.006))+texture(juiceMap,base-vec2(.019,.003));
+      pool+=syrup.rgb*(.37/max(.68,syrup.a))*gleam(x*1.3)*(1.-smoothstep(.48,.54,abs(x)));
+    }
+    table=vec3(.048,.041,.047)+honey*.14*gleam(x*1.9)*gleam(y*4.);
+    table+=(.79*pool+.055*honey)*gleam(y*7.)*(.87+.11*stone);
+    table+=honey*.17*line(abs(x)-.42,.016)*gleam(y*10.);
+    table*=1.-.86*spot(vec2(p.x*1.92,y*22.));
+    table+=(.022+.14*table)*stone;
   }
-  vec3 table=vec3(.048,.041,.047)+honey*.14*gleam(x*1.9)*gleam(y*4.);
-  table+=(.79*pool+.055*honey)*gleam(y*7.)*(.87+.11*stone);
-  table+=honey*.17*line(abs(x)-.42,.016)*gleam(y*10.);
-  table*=1.-.86*spot(vec2(p.x*1.92,y*22.));
-  table+=(.022+.14*table)*stone;
   vec3 c=mix(table,wall,smoothstep(.07,.145,p.y));
   c+=honey*.037*line(p.y-.107,.007)*gleam(x*.94);
   if(air>0.){
@@ -88,9 +94,30 @@ vec3 room(vec2 p, vec4 glow) {
 void main(){
   vec2 p=world;
   float x=abs(p.x);
+  vec4 glow=texture(lightMap,lightUV(p));
+#ifndef FRONT
+  if(album.z>0.){
+    vec2 q=(p-album.xy)/album.z;
+    vec3 c=vec3(13.,9.,8.)/255.+(.14*honey+.23*glow.rgb)*spot(q*.82);
+    outColor=vec4(c,1.);
+    return;
+  }
+  vec3 c=room(p,glow);
+  if(wave.z<1.){
+    vec2 delta=p-wave.xy;
+    float peak=smoothstep(0.,.085,wave.z)*(1.-smoothstep(.11,.64,wave.z));
+    c+=(sqrt(radiance)+.19)*peak*(.38*spot(delta*1.73)+.55*spot(delta*3.7));
+  }
+  if(impact.y<.9){
+    c+=vec3(1.,.69,.48)*impact.z*(.29*spot(p*vec2(1.49,1.42))+.43*spot(p*vec2(1.54,5.)));
+  }
+  if(x>.57 || p.y<-.12 || p.y>rimY+.1){
+    outColor=vec4(c,1.);
+    return;
+  }
+#endif
   float side=sign(p.x);
   float bow=sqrt(max(0.,1.-sq(x/.534)));
-  vec4 glow=texture(lightMap,lightUV(p));
   vec3 warm=mix(honey,sky,smoothstep(-.44,.27,p.x));
   warm=mix(warm,mix(vec3(.72,.51,1.),vec3(.38,.85,1.),smoothstep(-.5,.5,p.x)),air);
   float low=-.043-.035*bow;
@@ -130,20 +157,23 @@ void main(){
     float fade=smoothstep(.02,.18,t)*(1.-smoothstep(.87,1.,t));
     light+=fade*(vec3(1.,.85,.57)*spot(q/.009)+honey*.38*spot(q/.024));
   }
-  float base=p.y-low;
-  float behind=smoothstep(.115,.54,glow.a);
-  float strip=x+side*lean.x*bow-.008*behind;
-  float reflection=.013*gleam((strip-.385)/.07)+.064*gleam((strip-.445)/.021);
-  reflection+=.25*line(strip-.46,.003+.004*behind)+.06*line(strip-.466,.002);
-  reflection*=.27+.73*gleam((p.y-.87)/.52);
-  light+=warm*reflection*band*(1.-.82*behind);
-  light+=warm*band*gleam((p.y-.99)/.23)*(.13*line(strip-.439,.012)+.07*line(strip-.419,.004));
-  light+=warm*.035*gleam((strip-.414)/.027)*band;
-  light+=warm*(.62*line(base-.008,.0023)+.21*line(base-.014,.002))*shell;
-  light+=(.16*warm+.66*glow.rgb)*line(p.y-foot-.016,.005)*shell;
-  light+=warm*(.32*line(wall+.002,.002)+.21*line(wall+.013,.0016))*band;
-  shade+=.39*line(base-.022,.007)*shell;
-  shade+=.22*line(wall+.022,.005)*band;
+  // The middle of the pane is clear.
+  if(x>.2 || p.y<.05 || p.y>rimY-.21){
+    float base=p.y-low;
+    float behind=smoothstep(.115,.54,glow.a);
+    float strip=x+side*lean.x*bow-.008*behind;
+    float reflection=.013*gleam((strip-.385)/.07)+.064*gleam((strip-.445)/.021);
+    reflection+=.25*line(strip-.46,.003+.004*behind)+.06*line(strip-.466,.002);
+    reflection*=.27+.73*gleam((p.y-.87)/.52);
+    light+=warm*reflection*band*(1.-.82*behind);
+    light+=warm*band*gleam((p.y-.99)/.23)*(.13*line(strip-.439,.012)+.07*line(strip-.419,.004));
+    light+=warm*.035*gleam((strip-.414)/.027)*band;
+    light+=warm*(.62*line(base-.008,.0023)+.21*line(base-.014,.002))*shell;
+    light+=(.16*warm+.66*glow.rgb)*line(p.y-foot-.016,.005)*shell;
+    light+=warm*(.32*line(wall+.002,.002)+.21*line(wall+.013,.0016))*band;
+    shade+=.39*line(base-.022,.007)*shell;
+    shade+=.22*line(wall+.022,.005)*band;
+  }
   if(air>0.) light+=ribbon(p,bands[0],reach.x)+ribbon(p,bands[1],reach.y);
   if(wave.z<1.){
     float v=length(p-wave.xy)-.08-1.32*wave.z;
@@ -177,21 +207,6 @@ void main(){
       +arc*(.67*gleam((ring-2.2)*4.)+.12*gleam((ring-2.2)*1.2))*(.7+.3*swirl.y));
   }
 #else
-  if(album.z>0.){
-    vec2 q=(p-album.xy)/album.z;
-    vec3 c=vec3(13.,9.,8.)/255.+(.14*honey+.23*glow.rgb)*spot(q*.82);
-    outColor=vec4(c,1.);
-    return;
-  }
-  vec3 c=room(p,glow);
-  if(wave.z<1.){
-    vec2 delta=p-wave.xy;
-    float peak=smoothstep(0.,.085,wave.z)*(1.-smoothstep(.11,.64,wave.z));
-    c+=(sqrt(radiance)+.19)*peak*(.38*spot(delta*1.73)+.55*spot(delta*3.7));
-  }
-  if(impact.y<.9){
-    c+=vec3(1.,.69,.48)*impact.z*(.29*spot(p*vec2(1.49,1.42))+.43*spot(p*vec2(1.54,5.)));
-  }
   float rim=lip-(.033-lean.y*.31)*bow;
   float shade=0.;
   float vessel=band*shell;
@@ -205,17 +220,21 @@ void main(){
   light+=shell*(.13*warm+.66*glow.rgb)*line(p.y-.013*bow,.008);
   light+=shell*(.31*warm+glow.rgb)*line(p.y-foot,.016);
 #endif
-  float across=1.-smoothstep(.528,.535,x);
-  float flare=.35+.71*gleam((x-.419)/.067)+.38*gleam((p.x+.22)/.095);
-  light+=warm*across*flare*(.99*line(rim-.008,.0026)+.23*line(rim,.009)+.66*line(rim+.008,.002));
-  light+=warm*flare*.59*spot(vec2((x-.522)/.012,lip/.018));
-  shade+=across*.55*line(rim+.002,.006);
+  if(abs(lip)<.17){
+    float across=1.-smoothstep(.528,.535,x);
+    float flare=.35+.71*gleam((x-.419)/.067)+.38*gleam((p.x+.22)/.095);
+    light+=warm*across*flare*(.99*line(rim-.008,.0026)+.23*line(rim,.009)+.66*line(rim+.008,.002));
+    light+=warm*flare*.59*spot(vec2((x-.522)/.012,lip/.018));
+    shade+=across*.55*line(rim+.002,.006);
+  }
 #ifdef FRONT
   // Let the front lip pass over a face like tinted glass, even with a full meter.
-  float behindRim=1.-.985*smoothstep(.71,.99,texture(neighbours,lightUV(p)).a)*gleam(rim/.06);
-  shade*=behindRim;
-  light*=behindRim;
-  if(aim.z>0.){
+  if(abs(rim)<.17){
+    float behindRim=1.-.985*smoothstep(.71,.99,texture(neighbours,lightUV(p)).a)*gleam(rim/.06);
+    shade*=behindRim;
+    light*=behindRim;
+  }
+  if(aim.z>0. && abs(p.x-beam.x)<aim.z+.14 && p.y<max(beam.y,aim.y+aim.z)+.05){
     vec2 q=p-aim.xy;
     float axis=p.x-beam.x;
     float rise=sqrt(max(0.,sq(aim.z)-sq(aim.x-beam.x)));
