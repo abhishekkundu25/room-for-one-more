@@ -92,7 +92,6 @@ function plan(game: Game, trial: Jar) {
   return aim;
 }
 
-
 export type Timing = "hold" | "instant" | "never";
 
 // Try to pull the largest pair together. The hand gets a new target every .6 seconds.
@@ -103,7 +102,8 @@ export function star(game: Game, timing: Timing, random: () => number) {
     if (state.hasStar && timing !== "never") {
       let edge = false;
       for (let i = 0; i < j.end; i++) {
-        if (j.id[i] && j.place[i] === 2 && j.y[i] >= JAR.rim && .5 - Math.abs(j.x[i]) < RADIUS[j.kind[i]]) edge = true;
+        if (j.id[i] && j.place[i] === 2 && j.mate[i] < 0 && j.y[i] >= JAR.rim
+          && .5 - Math.abs(j.x[i]) <= .5 * RADIUS[j.kind[i]]) edge = true;
       }
       if (timing === "instant" || edge || state.danger > .9) game.float?.();
     }

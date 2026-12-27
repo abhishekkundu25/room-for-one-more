@@ -16,20 +16,25 @@ function pairs(jar: Jar) {
   return count + Number(wild && target);
 }
 
-function onRim(jar: Jar) {
+function overhang(jar: Jar, i: number) {
   const j = jar.jellies;
-  for (let i = 0; i < j.end; i++) {
-    if (j.id[i] && j.place[i] === 2 && j.mate[i] < 0 && j.y[i] >= JAR.rim
-      && .5 - Math.abs(j.x[i]) < RADIUS[j.kind[i]]) return i;
-  }
-  return -1;
+  return 1 - (.5 - Math.abs(j.x[i])) / RADIUS[j.kind[i]];
 }
 
-function danger(jar: Jar, edge: number) {
+function onRim(jar: Jar) {
   const j = jar.jellies;
-  let near = (jar.top / JAR.rim - .78) / .36;
-  if (edge >= 0) near = Math.max(near, 1 - .25 * (.5 - Math.abs(j.x[edge])) / RADIUS[j.kind[edge]]);
-  return Math.max(0, Math.min(1, near));
+  let lip = -1;
+  for (let i = 0; i < j.end; i++) {
+    if (!j.id[i] || j.place[i] !== 2 || j.mate[i] >= 0 || j.y[i] < JAR.rim) continue;
+    if (overhang(jar, i) > (lip < 0 ? 0 : overhang(jar, lip))) lip = i;
+  }
+  return lip;
+}
+
+function danger(jar: Jar, lip: number) {
+  const height = (jar.top / JAR.rim - .78) / .36;
+  const rim = lip < 0 ? 0 : .75 + .25 * overhang(jar, lip);
+  return Math.min(1, Math.max(height, rim));
 }
 
 export const makeGame: MakeGame = (makeJar, keep, now) => {
@@ -57,7 +62,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
       star: { juice: state.juice, floats: state.floats, uses, merges, safe, gain: lastGain },
       guests: { visit, hand, gold },
-      slow: Math.max(0, slow),
+      slow: Math.max(0, slow), pace: state.pace,
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
     const record: Save = { version: 1, mode, best, made, feats: goals.bits, run };
@@ -112,7 +117,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     jar.load(run.jar);
     ({ seed, x, wait, chain, largest } = run);
     slow = run.slow ?? 0;
-    if (slow) state.pace = .3;
+    if (slow) state.pace = run.pace ?? .3;
     if (run.guests) ({ visit, hand, gold } = run.guests);
     if (run.star) {
       lastGain = run.star.gain ?? 0;
@@ -122,7 +127,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       state.floats = run.star.floats;
       if (state.floats) events.push({ kind: "float", on: true, seconds: state.floats, merges });
     }
-    if (!state.floats && !safe) edge = onRim(jar);
+    if (!state.floats && !safe) {
+      const lip = onRim(jar);
+      if (lip >= 0 && overhang(jar, lip) >= .5) edge = lip;
+    }
     if (run.secret) {
       ({ cx, cy, left: secret } = run.secret);
       jar.pull(cx, cy, 1, 2);
@@ -136,9 +144,9 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     else ready();
   }
 
-  function slowDown() {
+  function slowDown(pace = .3) {
     slow = .36;
-    state.pace = .3;
+    state.pace = pace;
   }
 
   function word(text: string, x: number, y: number, size: number) {
@@ -259,9 +267,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     if (Math.ceil(state.floats) !== remaining) changed = true;
     const lip = state.floats || safe || out >= 0 ? -1 : onRim(jar);
-    if (lip >= 0 && lip !== edge) slowDown();
-    edge = lip;
-    const target = state.floats || safe ? 0 : danger(jar, edge);
+    const tipping = lip >= 0 && overhang(jar, lip) >= .5 ? lip : -1;
+    if (tipping >= 0 && tipping !== edge) slowDown(.1);
+    edge = tipping;
+    const target = state.floats || safe ? 0 : danger(jar, lip);
     state.danger = out < 0 ? Math.max(state.danger - dt, Math.min(state.danger + 2 * dt, target)) : 1;
     const tenth = Math.floor(state.danger * 10);
     if (tenth !== level) {

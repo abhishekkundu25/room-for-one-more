@@ -276,10 +276,13 @@ describe("the star", () => {
     const { game, events, step } = charged();
     const j = game.jar.jellies;
     j.place[0] = 2;
-    j.x[0] = -.48;
+    j.x[0] = -.5 + .9 * RADIUS[j.kind[0]];
     j.y[0] = JAR.rim;
     step(.05);
-    expect(game.state.pace).toBeLessThan(1);
+    expect(game.state.pace).toBe(1);
+    j.x[0] = -.48;
+    step(.05);
+    expect(game.state.pace).toBe(.1);
     expect(game.state.juice).toBe(1);
     expect(events.filter(e => e.kind === "star")).toHaveLength(1);
     game.float?.();

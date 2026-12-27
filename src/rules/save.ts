@@ -10,7 +10,7 @@ export interface Save {
     holds: number; next: number; drops: number; total: number;
     seed: number; x: number; wait: number; chain: number; largest: number;
     jar: JarSave;
-    slow?: number;
+    slow?: number; pace?: number;
     guests?: { visit: number; hand: Guest; gold: number };
     star?: { juice: number; floats: number; uses: number; merges: number; safe: number; gain?: number };
     secret?: { cx: number; cy: number; left: number };
@@ -32,6 +32,7 @@ export function read(keep: Keep): Save | null {
       || !count(r.seed) || r.seed >= 2 ** 32 || !count(r.chain) || !count(r.largest) || r.largest >= KINDS
       || !Number.isFinite(r.x) || Math.abs(r.x) > .5 || !Number.isFinite(r.wait) || r.wait < 0 || r.wait > .45
       || r.jar.version !== 1 || !Array.isArray(r.jar.jellies) || r.jar.jellies.length >= MOST) return null;
+    if (r.pace !== undefined && ![.1, .3, 1].includes(r.pace)) return null;
     if (r.slow !== undefined && (!Number.isFinite(r.slow) || r.slow < 0 || r.slow > .4)) return null;
     if (r.guests !== undefined) {
       const { visit, hand, gold } = r.guests;
