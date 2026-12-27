@@ -13,6 +13,7 @@ import { clearAwards, complete, discover, gain, praise } from "./page/awards";
 import { photo } from "./page/photo";
 import { pour } from "./page/pour";
 import { points } from "./page/points";
+import { focusRing } from "./page/focus";
 import { mini } from "./page/mini";
 
 const keep: Keep = {
@@ -33,12 +34,17 @@ const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDia
 const hint = document.createElement("span");
 hint.id = "squeeze";
 hint.textContent = "Press the jelly to squeeze it.";
+const ladder = document.createElement("span");
+ladder.id = "ladder";
+ladder.setAttribute("role", "group");
+ladder.setAttribute("aria-label", "Kinds from smallest to largest");
 const task = document.createElement("span");
 task.id = "task";
 
 const game = makeGame(makeJar, keep, () => new Date());
 const juice = makeJuice(0);
 const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound(juice);
+const focus = focusRing(el("aim"), canvas, game, picture);
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
 
@@ -113,21 +119,31 @@ if (canTick) {
   el("music").after(button);
 }
 
-let selected: Mode;
-function select(mode: Mode) {
-  selected = mode;
-  el("today").setAttribute("aria-pressed", String(mode === "today"));
-  el("free").setAttribute("aria-pressed", String(mode === "free"));
-  el("explain").textContent = mode === "today" ? "The same order for everyone today." : "A fresh mix every game.";
+function changeMode(mode: Mode) {
+  if (mode === game.state.mode) return;
+  if (game.state.drops < 2 || game.state.phase === "over") return start(mode);
+  const today = mode === "today";
+  el("options").hidden = true;
+  el("switch").hidden = false;
+  el("question").textContent = today ? "Start today’s jar? This one is lost." : "Start a free game? This jar is lost.";
+  el("change").textContent = today ? "Start Today" : "Start Free";
+  el("change").onclick = () => start(mode);
+  el("keep").focus();
 }
 el("settings").onclick = () => {
   controls.cancel();
-  select(game.state.mode);
+  const today = game.state.mode === "today";
+  el("options").hidden = false;
+  el("switch").hidden = true;
+  el("today").setAttribute("aria-pressed", String(today));
+  el("free").setAttribute("aria-pressed", String(!today));
+  el("explain").textContent = today ? "The same order for everyone today." : "A fresh mix every game.";
   drawer.showModal();
 };
-el("today").onclick = () => select("today");
-el("free").onclick = () => select("free");
-el("new").onclick = () => start(selected);
+el("keep").onclick = () => drawer.close();
+el("today").onclick = () => changeMode("today");
+el("free").onclick = () => changeMode("free");
+el("new").onclick = () => start(game.state.mode);
 el("again").onclick = () => start(game.state.mode);
 el("collection").onclick = () => {
   controls.cancel();
@@ -257,7 +273,16 @@ function hear(event: GameEvent) {
       task.textContent = "Next · " + feat.text;
       el("record").append(task);
     }
-    el("record").append(hint);
+    ladder.replaceChildren(...LOOKS.map(({ name }, i) => {
+      const icon = document.createElement("i");
+      mini(icon, i, game.state.made[i] > 0);
+      if (i === event.largest) {
+        icon.classList.add("largest");
+        icon.setAttribute("aria-label", name + ", largest this game");
+      }
+      return icon;
+    }));
+    el("record").append(ladder, hint);
     hint.hidden = !game.jar.poke || keep.get("squeezed") === "1";
     if (!hint.hidden) keep.set("squeezed", "1");
     el("again").focus();
@@ -276,6 +301,7 @@ function draw(time: number) {
     sound.step(dt, game);
     if (leaving && !leaving.step(dt)) leaving = undefined;
     picture.draw(dt, leaving?.scene ?? game, leaving?.eyes ?? faces, juice, controls.hover);
+    focus();
     if (placeTitle) {
       // Only after the draw has the camera come back from the previous spill.
       sizePreview();

@@ -54,6 +54,11 @@ async function play(browser, name, width, height, touch) {
     assert.ok(await page.locator("#drawer").isVisible());
     await page.keyboard.press("Escape");
     await page.keyboard.press("r");
+    await page.keyboard.press("ArrowLeft");
+    await advance(2);
+    assert.equal(await page.locator("#jar").evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    assert.ok(await page.locator("#aim").isVisible());
+    await shot("aim");
   }
   let seed = 8, drops = 0, over = false;
   while (!over && drops < 240) {
@@ -77,6 +82,8 @@ async function play(browser, name, width, height, touch) {
   assert.equal(await page.locator("#score").textContent(), score);
   assert.ok(!await page.locator("#goal").isVisible());
   await page.waitForTimeout(350);
+  assert.equal(await page.locator("#ladder .mini").count(), 11);
+  assert.equal(await page.locator("#ladder .largest:not(.unknown)").count(), 1);
   await shot("end");
   if (width === 1440) {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -110,6 +117,9 @@ async function play(browser, name, width, height, touch) {
   await page.keyboard.press("Escape");
   await click("settings");
   await click("today");
+  assert.ok(!await page.locator("#drawer").isVisible());
+  await click("settings");
+  assert.equal(await page.locator("#today").getAttribute("aria-pressed"), "true");
   await click("music");
   await page.keyboard.press("m");
   await shot("settings");
@@ -173,9 +183,56 @@ async function star(browser, name) {
   await page.context().close();
 }
 
+async function revisit(browser, name) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.addInitScript(clock);
+  await page.addInitScript(() => {
+    Math.random = () => .1;
+    window.ticks = 0;
+    Object.defineProperty(navigator, "vibrate", { value: () => { window.ticks++; return true; } });
+  });
+  await page.goto(url);
+  const advance = n => page.evaluate(n => advance(n), n);
+  const tap = () => page.touchscreen.tap(195, 500);
+  const click = id => page.locator("#" + id).click({ force: true });
+  const score = () => page.locator("#score").textContent();
+  await advance(2);
+  await tap();
+  await advance(4);
+  await tap();
+  await advance(5);
+  assert.equal(await score(), "0");
+  await page.reload();
+  await advance(30);
+  assert.notEqual(await score(), "0", "the queued tap should complete a pair after reload");
+  assert.equal(await page.evaluate(() => window.ticks), 0);
+  await tap();
+  await advance(10);
+  await tap();
+  await advance(32);
+  assert.ok(await page.evaluate(() => window.ticks > 0), "first touch enables vibration");
+  const before = await score();
+  await click("settings");
+  await click("today");
+  assert.ok(await page.locator("#question").isVisible());
+  await page.screenshot({ path: out + "/" + name + ".png" });
+  await click("keep");
+  assert.equal(await score(), before);
+  await click("settings");
+  assert.equal(await page.locator("#free").getAttribute("aria-pressed"), "true");
+  await click("today");
+  await click("change");
+  assert.equal(await score(), "0");
+  await click("settings");
+  assert.equal(await page.locator("#today").getAttribute("aria-pressed"), "true");
+  console.log(name, "queued tap, vibration on return and mode confirmation passed");
+  await page.context().close();
+}
+
 for (const [engine, type] of Object.entries({ chromium, webkit })) {
   const browser = await type.launch();
   try {
+    if (pick(engine + "-revisit")) await revisit(browser, engine + "-revisit");
     if (pick(engine + "-star")) await star(browser, engine + "-star");
     for (const [width,height] of sizes) {
       for (const input of ["touch", "keys"]) {

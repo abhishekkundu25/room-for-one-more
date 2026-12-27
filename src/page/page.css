@@ -41,7 +41,17 @@ button:hover { background: #ffe7bd12 }
 button:active { opacity: .7 }
 :focus-visible { outline: 2px solid #ffce88 }
 .pointer :focus-visible { outline: none }
-#jar:focus-visible { outline-offset: -4px }
+#jar:focus { outline: none }
+#aim {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  outline: 2px solid #ffe7ae;
+  outline-offset: 4px;
+  box-shadow: 0 0 14px #ffd38a6b;
+}
 header, #goal, #lesson, nav {
   position: fixed;
   left: var(--left);
@@ -116,6 +126,9 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
 .toggle::after { content: 'Off'; color: var(--soft) }
 .toggle[aria-pressed=true]::after { content: 'On'; color: #ffd895 }
 #new { width: 100%; margin-top: 14px }
+#switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center }
+#switch p { grid-column: span 2; margin: 4px 0 16px; text-wrap: balance }
+#change { min-width: 0 }
 #kinds { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px 0; text-align: center; font-size: 14px }
 #kinds .mini { display: block; width: min(8vh, 64px); margin: auto }
 @media (orientation: landscape) {
@@ -220,6 +233,44 @@ body:has(#end:not([hidden])) header { visibility: hidden }
   color: var(--soft);
 }
 #task { color: #ffda98; max-width: min(340px, 92vw); margin-inline: auto }
+#ladder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(84vw, 340px);
+  margin: 13px auto;
+}
+#ladder i { width: calc(100% / 11); flex: none }
+#ladder .unknown { filter: brightness(0) opacity(.8) drop-shadow(0 0 1px #ffe9bdb0) }
+#ladder .largest {
+  border-radius: 50%;
+  outline: 2px solid #ffdf98;
+  outline-offset: 1px;
+  box-shadow: 0 0 11px #ffae5480;
+}
+@media (min-aspect-ratio: 7/5) and (min-width: 690px) {
+  #ladder { width: var(--block) }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #ladder { margin-block: 8px }
+  #record { margin-block: 5px 12px }
+  #squeeze, #task { margin-top: 4px }
+}
+@media (max-height: 690px) and (orientation: portrait) {
+  #end { padding-top: var(--top) }
+  #total { font-size: 42px }
+  #record {
+    margin-top: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: start;
+    column-gap: 12px;
+  }
+  #squeeze { margin-top: 2px }
+  #task { width: 100%; margin-top: 3px; order: 1 }
+  #ladder { margin-block: 6px; order: 2 }
+}
 #done::before { content: "✓ " }
 #done {
   position: absolute;
@@ -358,4 +409,18 @@ header:has(#star:not([hidden])) #score {
 #next.away { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
   #next { transition: opacity .25s }
+}
+
+@media (orientation: landscape) and (min-height: 800px) {
+  :root { font-size: clamp(16px, 2vmin, 26px) }
+  header, .photo, #goal, #lesson, #found { font-size: 1rem }
+  #goal { line-height: 1.5 }
+  #done, #task, #squeeze, #explain, #kinds { font-size: .9rem }
+  #total { font-size: min(4.6rem, var(--block, 360px) / 4) }
+  #task { max-width: 16rem }
+  #again { min-width: min(100%, 10rem); min-height: 2.7rem; border-radius: 2rem }
+  nav svg { width: 1.4rem }
+  h1 { font-size: 1.2rem }
+  dialog { width: min(19rem, 82vw) }
+  .toggle, .modes button { min-height: 2.6rem }
 }

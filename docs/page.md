@@ -1,12 +1,14 @@
 # The page
 
-Move over the glass and click, touch anywhere and release, or aim with the left and right arrows and press Space. R starts again in the same mode. M toggles all sound. Tab reaches the jar, shelf and settings, then the actions available in each. Escape closes either drawer. Free and Today take effect with New game.
+Move over the glass and click, touch anywhere and release, or aim with the left and right arrows and press Space. R starts again in the same mode. M toggles all sound. Tab reaches the jar, shelf and settings, then the actions available in each. Escape closes either drawer. The keyboard focus ring follows the jelly in hand. Free and Today start immediately until the second drop and after the game ends. Switching during a longer run asks before discarding it.
+
+A tap or Space while a jelly falls reserves the next drop at that spot for up to 600 ms. Another tap replaces it. A pause, restart, float or loss of focus cancels it. A merge after reloading a saved game can vibrate only after the first touch ends on this visit.
 
 Next uses the jar’s scale where it fits. On tighter screens all five diameters shrink in the same proportion. A tap on Again starts the new game immediately. For 0.35 seconds the picture also shows the old pile falling away, unless reduced motion is on. Only the new game sees input and scores.
 
 The opening goal wraps between sentences on a narrow phone. The first score retires it. A discovery lasts one second and waits its turn if two arrive together. The game keeps going. Opening a drawer pauses play. A hidden tab cancels the frame request and starts again without counting the hidden time.
 
-Only the rules decide when play is over. The page keeps stepping after the spill and after the result. On wide screens the camera can leave less space on one side, so the page measures the glass before placing the result. Save picture draws the current jar again before copying its pixels, since WebGL can discard them after a frame. Only Share can invoke the system share sheet.
+Only the rules decide when play is over. The page keeps stepping after the spill and after the result. The result shows the kinds in order, outlines the largest of this game and darkens those never made. On wide screens the camera can leave less space on one side, so the page measures the glass before placing the result. Save picture draws the current jar again before copying its pixels, since WebGL can discard them after a frame. Only Share can invoke the system share sheet.
 
 ## Reproduce the checks
 
@@ -23,9 +25,10 @@ In a second shell, run either group or pass one name such as `webkit-390-touch`.
 ```sh
 node scripts/page.mjs 390- 844-
 node scripts/page.mjs 768- 1440-
+node scripts/page.mjs revisit
 ```
 
-The script advances the browser frame callback in 50 ms steps to play whole games quickly. CSS animations, the audio device clock and system dialogs do not follow this clock. Use the runs for behaviour, not frame rate or judging chains from a still. Screenshots go to `.builds/04/`. The six-digit check changes the displayed total briefly after the game has finished. No test sends a file. The share method is replaced before the game loads.
+The revisit check queues two matching drops 200 ms apart, reloads while the second falls and checks the score and a simulated vibration device. It also tries both responses to the mode change. The script advances the browser frame callback in 50 ms steps to play whole games quickly. CSS animations, the audio device clock and system dialogs do not follow this clock. Use the runs for behaviour, not frame rate or judging chains from a still. Screenshots go to `.builds/04/`. The six-digit check changes the displayed total briefly after the game has finished. No test sends a file. The share method is replaced before the game loads.
 
 Run `node scripts/page-art.mjs` after changes to colours or lighting. It uses the game renderer and the silent browser to print the portraits, home screen icons and preview in `public/`. Rebuild after printing.
 

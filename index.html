@@ -15,6 +15,7 @@
 </head>
 <body>
   <canvas id="jar" tabindex="0" aria-label="Move with the arrows and press space to drop a jelly. Press F or Up to use a star, then arrows to choose and space to throw." aria-describedby="goal"></canvas>
+  <i id="aim" aria-hidden="true" hidden></i>
   <header>
     <div id="points"><strong id="score" aria-label="Score">0</strong><span>Best <b id="best">0</b></span></div>
     <div id="done" hidden role="status"></div>
@@ -57,11 +58,18 @@
   <dialog id="drawer" aria-labelledby="title">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <h1 id="title">Room for One More</h1>
-    <div class="modes"><button id="free">Free</button><button id="today">Today</button></div>
-    <p id="explain"></p>
-    <button class="toggle" id="sound">Sound</button>
-    <button class="toggle" id="music">Music</button>
-    <button id="new" class="primary">New game</button>
+    <div id="options">
+      <div class="modes"><button id="free">Free</button><button id="today">Today</button></div>
+      <p id="explain"></p>
+      <button class="toggle" id="sound">Sound</button>
+      <button class="toggle" id="music">Music</button>
+      <button id="new" class="primary">New game</button>
+    </div>
+    <div id="switch" hidden>
+      <p id="question"></p>
+      <button id="keep" aria-describedby="question">Keep playing</button>
+      <button id="change" class="primary">Start</button>
+    </div>
   </dialog>
   <dialog id="shelf" aria-labelledby="shelf-title">
     <form method="dialog"><button aria-label="Close">×</button></form>
