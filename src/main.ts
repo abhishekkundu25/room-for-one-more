@@ -112,6 +112,16 @@ function start(mode: Mode) {
   show();
   canvas.focus();
 }
+// The camera shifts after a spill, so the centre of the glass can move either way.
+function placeResult() {
+  const end = el("end");
+  const left = picture.onScreen(-.54, 0).x;
+  const right = innerWidth - picture.onScreen(.54, 0).x;
+  const useRight = left < 245 && right > left;
+  end.classList.toggle("right", useRight);
+  end.style.setProperty("--room", Math.floor(useRight ? right : left) + "px");
+}
+
 function hear(event: GameEvent) {
   picture.hear(event);
   sound.hear(event, game.jar.jellies);
@@ -129,6 +139,7 @@ function hear(event: GameEvent) {
   if (event.kind === "over") {
     controls.cancel();
     clearAwards();
+    placeResult();
     el("end").hidden = false;
     el("goal").hidden = true;
     el("best").textContent = String(event.best);
@@ -154,6 +165,7 @@ function draw(time: number) {
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
   if (paused()) picture.draw(0, game, faces);
+  if (game.state.phase === "over") placeResult();
 }
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {

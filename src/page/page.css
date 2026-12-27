@@ -176,10 +176,20 @@ body:has(#end:not([hidden])) header { visibility: hidden }
 }
 @media (min-aspect-ratio: 7/5) and (min-width: 690px) {
   #end {
-    padding-right: min(78vw, 66vh + 230px);
+    --block: min(340px, var(--room) - 60px);
+    grid-template-columns: var(--block);
+    justify-content: end;
+    padding-right: calc(100vw - var(--room) + 44px);
     background: linear-gradient(90deg, #0b0503aa, #10090638 43%);
   }
-  #total { font-size: clamp(46px, 6vw, 80px) }
+  #end.right {
+    padding: 0 0 0 calc(100vw - var(--room) + 44px);
+    justify-content: start;
+    background: linear-gradient(-90deg, #0b0503aa, #10090638 43%);
+  }
+  #total { font-size: min(80px, var(--block) / 4) }
+  #again { min-width: min(180px, 100%) }
+  .photo { gap: min(20px, 2vw) }
 }
 
 @media (orientation: portrait) and (min-width: 580px) {

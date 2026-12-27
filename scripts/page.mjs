@@ -77,6 +77,14 @@ async function play(browser, name, width, height, touch) {
   assert.ok(!await page.locator("#goal").isVisible());
   await page.waitForTimeout(350);
   await shot("end");
+  if (width === 1440) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => document.querySelector("#jar").width === 1280, null, { polling: 20 });
+    await advance(4);
+    await page.locator("#total").evaluate(el => { el.textContent = "123,456"; });
+    await shot("six");
+    await page.locator("#total").evaluate((el, value) => { el.textContent = value; }, String(score));
+  }
   if (width === 390 && touch) {
     assert.equal(await page.evaluate(() => window.sent), undefined);
     await click("share");
