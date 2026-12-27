@@ -1,0 +1,188 @@
+<!doctype html>
+<meta charset="utf-8" /><link rel="icon" href="data:," />
+<canvas></canvas>
+<script type="module">
+  // Frozen moments of the game, the same in every build, for perf-picture.mjs.
+  import { makeJuice } from '../src/juice'
+  import { makeGame } from '../src/rules'
+  import { makeJar } from '../src/jar'
+  import { makeFaces, portrait } from '../src/faces'
+  import { makePicture } from '../src/picture'
+  import { RADIUS, RING } from '../src/contract'
+
+  const canvas = document.querySelector('canvas')
+  const picture = makePicture(canvas)
+  const still = { jar: null, state: { phase: 'ready', drops: 0 } }
+  let width, height, density
+  let game, faces, juice, hover, shown
+
+  const row = ([kind, x, y]) => ({
+    kind,
+    ring: Array.from({ length: RING * 2 }, (_, i) =>
+      (i % 2 ? y : x) + RADIUS[kind] * (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2 * Math.PI / RING)),
+  })
+  function hear(e) {
+    faces.hear(e)
+    picture.hear(e)
+    juice.hear(e, game.jar.jellies)
+  }
+  function frame(dt = 1 / 60) {
+    if (game.step) game.step(dt, hear)
+    else game.jar.step(dt, hear)
+    faces.step(dt, game.jar.jellies, game.state.danger ?? 0)
+    juice.step(dt, game.jar.jellies, !!game.state.floats)
+    picture.draw(dt, game, faces, juice, hover)
+  }
+  function fresh() {
+    faces = makeFaces()
+    juice = makeJuice(5)
+    hover = -1
+    shown = undefined
+    // Resets every clock and effect that the picture keeps between games.
+    const jar = makeJar(1)
+    jar.hold(2, 0)
+    picture.resize(width, height, density)
+    picture.draw(0, { ...still, jar }, faces)
+    for (let i = 0; i < 90; i++) picture.draw(1 / 60, { jar, state: { phase: 'ready', drops: 1 } }, faces)
+  }
+  // Real games by a hand that wanders.
+  function play(drops, crowd = Infinity) {
+    fresh()
+    game = makeGame(makeJar, { get: () => null, set() {} }, () => new Date(2026, 11, 27))
+    game.start('today')
+    let seed = 7
+    for (let i = 0; i < drops && game.state.phase !== 'over'; i++) {
+      seed = seed * 16807 % 2147483647
+      game.aim((seed / 2147483647 - .5) * .86)
+      game.drop()
+      for (let k = 0; k < 42; k++) frame()
+      if (game.jar.jellies.id.filter(Boolean).length > crowd) break
+    }
+    game.aim(.13)
+  }
+  function rest(seconds) {
+    for (let i = 0; i < seconds * 60; i++) frame()
+  }
+  // Scenes built by hand.
+  function place(rows, floats = 0) {
+    fresh()
+    const jar = makeJar(23)
+    jar.load({ version: 1, jellies: rows.map(row) })
+    game = { jar, state: { phase: 'ready', drops: 1, juice: .4, floats } }
+  }
+
+  const scenes = {
+    empty() { play(0); rest(1) },
+    half() { play(22); rest(2) },
+    full() { play(400, 21); rest(2) },
+    aiming() { play(400, 21); game.aim(-.3); rest(.1) },
+    float() {
+      place(Array.from({ length: 60 }, (_, i) => [i % 3, (i % 8 - 3.5) * .12, .08 + Math.floor(i / 8) * .15]), 6)
+      const { jar } = game, j = jar.jellies
+      j.guest[7] = 1
+      j.guest[12] = 2
+      jar.float(true)
+      hear({ kind: 'float', on: true, seconds: 7, merges: 0 })
+      jar.grab(-.42, .08)
+      jar.drag(-.14, .44)
+      jar.grab(.42, .08, 1)
+      jar.drag(.28, .7, 1)
+      for (let i = 0; i < 24; i++) {
+        juice.hear({ kind: 'merge', x: (i % 5 - 2) * .162, y: .1 + Math.floor(i / 5) * .22, of: 7 + i % 3, slot: 0 }, j)
+      }
+      for (let i = 0; i < 60; i++) portrait(faces.now[i], i % 3, 0, .91)
+      for (let i = 0; i < 50; i++) picture.draw(1 / 60, game, faces, juice, 20)
+      hover = 20
+    },
+    'float-in'() {
+      scenes.half()
+      hear({ kind: 'float', on: true, seconds: 7, merges: 0 })
+      game.jar.float(true)
+      game = { jar: game.jar, state: { phase: 'ready', drops: 22, floats: 6.7 } }
+      for (let i = 0; i < 18; i++) frame()
+    },
+    merge(k = 7, frames = 22) {
+      const r = RADIUS[k]
+      place([[k, -r + .002, .62], [k, r - .002, .62], [2, -.24, .1], [4, .12, .15], [0, -.42, .21], [1, .38, .36]])
+      for (let i = 0; i < frames; i++) frame()
+    },
+    ring() { scenes.merge(7, 38) },
+    melting() { scenes.merge(4, 19) },
+    pool() { scenes.merge(7, 160) },
+    largest() { place([[10, 0, .32]]); for (let i = 0; i < 100; i++) frame() },
+    ribs() { place([[10, -.16, .32], [8, .24, .9], [9, -.2, .92]]); for (let i = 0; i < 160; i++) frame() },
+    guests() {
+      const rows = []
+      for (let k = 0; k < 5; k++) rows.push([k, -.19, .15 + .26 * k], [k, .19, .15 + .26 * k])
+      place(rows)
+      for (let k = 0; k < 5; k++) game.jar.jellies.guest[2 * k + 1] = 2
+      game.jar.jellies.guest[4] = 1
+      game.jar.hold(2, 0, 2)
+      picture.draw(1 / 60, game, faces, juice)
+    },
+    bang() {
+      place([[6, -.2, .3], [5, .2, .3]])
+      hear({ kind: 'float', on: false, seconds: 0, merges: 0 })
+      for (let i = 0; i < 18; i++) frame()
+    },
+    secret() {
+      scenes.half()
+      for (let i = 1; i < 28; i++) hear({ kind: 'secret', x: 0, y: .55, progress: i / 60 })
+      picture.draw(1 / 60, game, faces, juice)
+    },
+    end() { play(400); rest(6) },
+    album(kind = 10, guest = 0) {
+      place([[2, 0, .2]])
+      const jar = makeJar(1), eyes = makeFaces()
+      jar.hold(kind, 0, guest)
+      jar.drop()
+      jar.step(2, () => {})
+      portrait(eyes.now[0], kind, guest, 1.4)
+      shown = () => picture.portrait(0, jar.jellies, eyes, width / 2, height * .42, Math.min(width, height) * .29)
+    },
+    'album-pip'() { scenes.album(0) },
+    'album-gold'() { scenes.album(1, 2) },
+  }
+  // Draws the moment once more without letting time pass.
+  function draw() {
+    if (shown) shown()
+    else picture.draw(0, game, faces, juice, hover)
+  }
+  let side = 1
+  Object.assign(window, {
+    scenes: Object.keys(scenes),
+    prepare: () => picture.prepare(() => {}),
+    size(...to) {
+      [width, height, density] = to
+      canvas.style.width = width + 'px'
+      canvas.style.height = height + 'px'
+    },
+    show(name) {
+      scenes[name]()
+      draw()
+      const gl = canvas.getContext('webgl2'), pixels = new Uint8Array(canvas.width * canvas.height * 4)
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return { width: canvas.width, height: canvas.height, pixels, error: gl.getError() }
+    },
+    // Graphics time for one picture. A hair of movement keeps every pass honest.
+    async cost(frames) {
+      const gl = canvas.getContext('webgl2'), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+      const j = game.jar.jellies, query = gl.createQuery()
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+      const start = performance.now()
+      for (let i = 0; i < frames; i++) {
+        side = -side
+        for (let k = 0; k < RING * 2; k += 2) j.ring[k] += side * .0005
+        if (shown) shown()
+        else picture.draw(1e-6, game, faces, juice, hover)
+      }
+      const script = (performance.now() - start) / frames
+      gl.endQuery(timer.TIME_ELAPSED_EXT)
+      gl.flush()
+      while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) await new Promise(next => setTimeout(next, 2))
+      const gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / frames
+      gl.deleteQuery(query)
+      return { gpu, script }
+    },
+  })
+</script>
