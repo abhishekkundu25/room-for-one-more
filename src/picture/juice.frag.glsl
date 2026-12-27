@@ -7,7 +7,9 @@ float shine(float p) { return exp(-p*p); }
 void main() {
   float foot=1.-smoothstep(.035,.11,world.y);
   float wall=shine((abs(world.x)-.5)/.023);
-  vec2 at=uv-vec2(0.,foot*wall*.009);
+  float ripple=.00082*sin(world.x*26.+time*2.2)+.00048*sin(world.x*46.-time*2.8);
+  float flatten=min(.022,world.y*1.27);
+  vec2 at=uv+vec2(0.,foot*(flatten/1.7-wall*.0038-ripple));
   vec4 field=texture(juiceMap,at);
   float d=field.a;
   float aa=max(.004,.55*fwidth(d));
@@ -33,5 +35,10 @@ void main() {
     .34*shine((n.x+.84)*14.)*smoothstep(-.56,.13,n.y));
   float alpha=smoothstep(.069-aa,.069+aa,d);
   float cover=.6+.18*smoothstep(.06,.23,d)-.34*film;
-  outColor=vec4(c*(cover+.15),cover)*alpha;
+  float resting=.76*max(foot,wall);
+  vec3 stain=pow(tint,vec3(1.42))*(.87-.29*n.y)+.19*sqrt(tint);
+  stain+=.31*shine((n.y-.85)*8.)*sqrt(tint)+.16*edge*tint+.09*lamp;
+  cover=mix(cover,.84,resting);
+  c=mix(c*(cover+.15),stain*cover,resting);
+  outColor=vec4(c,cover)*alpha;
 }

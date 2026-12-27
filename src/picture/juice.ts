@@ -34,14 +34,19 @@ flat out vec3 tint;
 void main() {
   float speed=length(stream.zw);
   vec2 axis=speed>.0001?stream.zw/speed:vec2(1.,0.);
-  float floorFilm=(1.-smoothstep(.017,.080,stream.y))*(1.-smoothstep(.1,.7,speed));
+  float calm=1.-smoothstep(.12,.74,speed);
+  float floorFilm=calm*(1.-smoothstep(.029,.077,stream.y));
+  float wall=calm*smoothstep(.472,.496,abs(stream.x))*(1.-floorFilm);
   float stretch=1.+min(1.12,.53*speed);
   uv=position.xy*3.4;
   vec2 p=uv*dye.w*vec2(stretch,inversesqrt(stretch));
   p=mat2(axis,vec2(-axis.y,axis.x))*p;
-  p.x*=1.+1.25*floorFilm;
-  p.y*=1.-.18*floorFilm;
+  // A resting drop spreads sideways. The last film thins towards the glass.
+  p.x*=1.+2.25*floorFilm;
+  p.y*=1.+1.68*wall;
   p+=stream.xy;
+
+  p.x=mix(p.x,sign(stream.x)*.5,.61*wall);
   gl_Position=vec4(p.x*2.,p.y/(1.7*.5)-1.,0.,1.);
   tint=dye.rgb;
 }`
