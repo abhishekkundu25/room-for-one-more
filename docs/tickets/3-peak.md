@@ -39,3 +39,6 @@ What we have and it has not stays: a pile that one builds and is responsible for
 - A strip of a float is as good a picture as weightless.png.
 - The peak is at least 6 of the 10 best seconds of a game, as an outsider names them.
 - Limits of the design hold, with 60 jellies, 600 drops and the stars.
+
+## After the owner's first play
+- "Ease a bit on the liquid squirt stuff all the time, could be good for certain specific ones, but not all the time." Juice only for two of kind 6 or larger, for a gold one melted in time, and from the fourth merge of a chain on: at most about 1 merge in 10. An ordinary merge has its melting, its light and its note. The meter fills by a spark of light and not by juice.
