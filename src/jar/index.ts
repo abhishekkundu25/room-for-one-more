@@ -116,7 +116,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function clear() {
     while (end) remove(end - 1);
     held = -1;
-    serial = ticks = unrest = top = pull = still = 0;
+    serial = ticks = unrest = top = pull = still = px = py = reach = 0;
   }
   function impact(i: number, nx: number, ny: number, speed: number, heard: Hear) {
     if (place[i] !== 1 && (speed < 1.1 || age[i] - last[i] < 0.18)) return;
@@ -530,6 +530,88 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     } else still = 0;
   }
+  // Ring-only saves remain valid for hand-built scenes. Live saves also retain the integrator.
+  const columns = [
+    id,
+    place,
+    x,
+    y,
+    vx,
+    vy,
+    turn,
+    press,
+    age,
+    melt,
+    mate,
+    radius,
+    spin,
+    rx,
+    ry,
+    last,
+    a,
+    b,
+    da,
+    db,
+    swell,
+    neck,
+    joinedArea,
+    strand,
+  ];
+  function save() {
+    const jellies = [];
+    const contacts = [];
+    for (let i = 0; i < end; i++)
+      if (id[i]) {
+        if (i !== held)
+          jellies.push({
+            kind: kind[i],
+            ring: Array.from(ring.subarray(i * span, (i + 1) * span)),
+            slot: i,
+            motion: columns.map((field) => field[i]),
+            lobe: neck[i] ? Array.from(lobe.subarray(i * RING, (i + 1) * RING)) : undefined,
+          });
+        for (let j = i + 1; j < end; j++) if (touch[i * MOST + j]) contacts.push([i * MOST + j, touch[i * MOST + j]]);
+      }
+    const hand = held < 0 ? null : { slot: held, kind: kind[held], motion: columns.map((field) => field[held]) };
+    const clock = { serial, ticks, top, unrest, still, px, py, pull, reach, hand, contacts };
+    return { version: 1 as const, jellies, clock };
+  }
+  function resume(from: ReturnType<typeof save>) {
+    const c = from.clock;
+    if (
+      ![c.serial, c.ticks, c.top, c.unrest, c.still, c.px, c.py, c.pull, c.reach].every(Number.isFinite) ||
+      Math.abs(c.ticks) > 1
+    )
+      throw Error("Invalid clock");
+    ({ serial, ticks, top, unrest, still, px, py, pull, reach } = c);
+    function restore(body: { slot: number; kind: number; motion: number[] }) {
+      const i = body.slot;
+      if (
+        !Number.isInteger(i) ||
+        i < 0 ||
+        i >= MOST ||
+        id[i] ||
+        !RADIUS[body.kind] ||
+        body.motion.length !== columns.length ||
+        !body.motion.every(Number.isFinite)
+      )
+        throw Error("Invalid jelly");
+      end = Math.max(end, i + 1);
+      kind[i] = body.kind;
+      columns.forEach((field, k) => (field[i] = body.motion[k]));
+    }
+    for (const body of from.jellies) {
+      restore(body);
+      ring.set(body.ring, body.slot * span);
+      if (body.lobe) lobe.set(body.lobe, body.slot * RING);
+    }
+    for (const [pair, n] of c.contacts) touch[pair] = n;
+    if (c.hand) {
+      restore(c.hand);
+      held = c.hand.slot;
+      aim(x[held]);
+    }
+  }
   return {
     jellies: {
       get end() {
@@ -556,6 +638,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       return unrest;
     },
     hold(of, at) {
+      if (held >= 0 && kind[held] === of) {
+        aim(at);
+        return held;
+      }
       if (held >= 0) remove(held);
       // Continuing after a spill keeps the pile and clears the table.
       for (let i = 0; i < end; i++) if (id[i] && place[i] === 3 && y[i] < radius[i] * 1.25) remove(i);
@@ -590,15 +676,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       still = 0;
     },
     clear,
-    save() {
-      const jellies = [];
-      for (let i = 0; i < end; i++)
-        if (id[i] && place[i] && place[i] !== 3)
-          jellies.push({ kind: kind[i], ring: Array.from(ring.subarray(i * span, (i + 1) * span)) });
-      return { version: 1, jellies };
-    },
+    save,
     load(from: JarSave) {
       clear();
+      if ("clock" in from) return resume(from as ReturnType<typeof save>);
       for (const jelly of from.jellies) {
         let cx = 0,
           cy = 0;
