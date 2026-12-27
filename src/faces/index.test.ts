@@ -306,6 +306,99 @@ test("starting again during a float puts the first jelly back on landing watch",
   expect(now[0].lookY).toBeLessThan(-.9);
 });
 
+function place(j: Jellies, slot: number, x: number, y: number, kind = 0, width = RADIUS[kind]) {
+  j.kind[slot] = kind;
+  j.x[slot] = x;
+  j.y[slot] = y;
+  for (let n = 0; n < RING; n++) {
+    const t = n * Math.PI * 2 / RING, p = 2 * (slot * RING + n);
+    j.ring[p] = x + width * Math.cos(t);
+    j.ring[p + 1] = y + RADIUS[kind] * Math.sin(t);
+  }
+}
+
+test("a quiet pair keep looking through a slow blink while their neighbour sleeps", () => {
+  const { j, advance, now } = scene(3);
+  place(j, 0, -.14, .2, 3);
+  place(j, 1, .14, .2, 3);
+  place(j, 2, -.14, .4);
+  j.press[0] = 1;
+  advance(200);
+  let low = 1, high = 0, closing = 0;
+  for (let frame = 0; frame < 360; frame++) {
+    advance(1);
+    expect(now[0].lookX).toBeGreaterThan(.98);
+    expect(now[1].lookX).toBeLessThan(-.98);
+    expect(now[0].squint).toBeLessThan(.2);
+    expect(now[2].open).toBeLessThan(.04);
+    low = Math.min(low, now[0].open);
+    high = Math.max(high, now[0].open);
+    if (now[0].open < .5) closing++;
+  }
+  expect(low).toBeLessThan(.15);
+  expect(high).toBeGreaterThan(.72);
+  expect(closing).toBeGreaterThan(8);
+  expect(closing).toBeLessThan(50);
+});
+
+test("the two smallest clear skin gaps win, with no jelly in two pairs", () => {
+  const { j, advance, now } = scene(7);
+  const r = RADIUS[0];
+  place(j, 0, -.14, .1);
+  place(j, 1, -.14 + 2*r + .013, .1);
+  place(j, 2, -.14 + 4*r + .017, .1);
+  place(j, 3, -.08, .4);
+  place(j, 4, .08, .4, 0, .075);
+  place(j, 5, -.2, .8, 4, .195);
+  place(j, 6, .2, .8, 4, .195);
+  advance(90);
+  expect(now[1].lookX).toBeGreaterThan(.9);
+  expect(now[2].lookX).toBeLessThan(-.9);
+  expect(now[5].lookX).toBeGreaterThan(.9);
+  expect(now[6].lookX).toBeLessThan(-.9);
+  for (const i of [0,3,4]) expect(now[i].open).toBeLessThan(.04);
+});
+
+test("a sliver of another skin, a wide gap or moving bodies do not promise a match", () => {
+  const { j, advance, now } = scene(5);
+  place(j, 0, -.14, .25, 3);
+  place(j, 1, .14, .25, 3);
+  place(j, 2, 0, .308);
+  place(j, 3, -.08, .8);
+  place(j, 4, .08, .8);
+  advance(120);
+  for (const f of now.slice(0, 5)) expect(f.open).toBeLessThan(.04);
+  j.id[2] = 0;
+  j.vx[0] = .06;
+  advance(120);
+  expect(now[1].open).toBeLessThan(.04);
+  j.vx[0] = 0;
+  j.guest[0] = 1;
+  advance(90);
+  expect(now[1].open).toBeLessThan(.04);
+  j.guest[0] = 2;
+  advance(90);
+  expect(now[1].lookX).toBeLessThan(-.9);
+});
+
+test("the rim and the spill still command both members of a quiet pair", () => {
+  const { j, advance, now } = scene(3);
+  place(j, 0, -.14, .25, 3);
+  place(j, 1, .14, .25, 3);
+  place(j, 2, .46, JAR.rim);
+  advance(90);
+  expect(now[1].lookX).toBeLessThan(-.9);
+  advance(16, .8);
+  for (const f of now.slice(0,2)) expect(f.lookY).toBeGreaterThan(.8);
+  j.place[2] = 3;
+  j.y[2] = .07;
+  advance(45);
+  for (const f of now.slice(0,2)) {
+    expect(f.lookX).toBeGreaterThan(.8);
+    expect(f.open).toBeGreaterThan(.95);
+  }
+});
+
 test("a full jar keeps the same faces and stays within a heap probe's noise after warmup", () => {
   const { j, faces, now, advance } = scene(MOST);
   const original = now.slice();

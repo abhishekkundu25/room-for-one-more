@@ -1,4 +1,5 @@
 import { JAR, MOST, RADIUS, type Faces, type Jellies } from "../contract";
+import { pairClosest } from "./pairs";
 import { landing } from "./landing";
 import { GOLD, LOOKS, WILD } from "../picture/kinds/looks";
 
@@ -67,6 +68,7 @@ export function makeFaces(): Faces {
   const impact = floats(), landX = floats(), landY = floats(), newborn = new Uint8Array(MOST);
   const horizontal = swing(), vertical = swing();
   const contact = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
+  const rest = floats(), partner = new Int16Array(MOST);
   const brace = floats(), wave = floats(), shock = floats();
   const touch = floats(), linger = floats(), fingerX = floats(), fingerY = floats();
   // Negative while held, then seconds left to follow this throw.
@@ -109,7 +111,7 @@ export function makeFaces(): Faces {
           id[i] = j.id[i];
           horizontal.reset(i, j.x[i]);
           vertical.reset(i, j.y[i]);
-          flight[i] = born[i] = brace[i] = wave[i] = shock[i] = touch[i] = linger[i] = 0;
+          rest[i] = flight[i] = born[i] = brace[i] = wave[i] = shock[i] = touch[i] = linger[i] = 0;
           awake[i] = hit[i] = face.wide = face.squint = face.lookX = face.lookY = 0;
           face.open = j.place[i] < 2 ? look.lift : 0;
         }
@@ -129,6 +131,8 @@ export function makeFaces(): Faces {
           }
         }
         const speed2 = j.vx[i] ** 2 + j.vy[i] ** 2;
+        const quiet = !floating && !bang && j.place[i] === 2 && j.mate[i] < 0 && j.guest?.[i] !== 1 && speed2 < .02 ** 2;
+        rest[i] = quiet ? rest[i] + dt : 0;
         if (speed2 > .08 ** 2) moving[count++] = i;
         if (floating) {
           if (band(j, i)) {
@@ -146,6 +150,13 @@ export function makeFaces(): Faces {
       handId = hand < 0 ? 0 : j.id[hand];
       if (aim) handX = j.x[hand];
       const watch = floating ? (thrown >= 0 ? thrown : rider) : fallen >= 0 ? fallen : rim;
+      partner.fill(-1);
+      if (!floating && !bang && watch < 0) {
+        // The second pass skips both members of the first pair.
+        for (let pair = 0; pair < 2; pair++) {
+          if (!pairClosest(j, rest, partner)) break;
+        }
+      }
 
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i] || !impact[i]) continue;
@@ -187,10 +198,12 @@ export function makeFaces(): Faces {
         if (stirred && !awake[i]) delay[i] = j.place[i] < 2 ? 0 : notice;
         awake[i] = stirred ? look.linger * (.82 + .35 * phase) : Math.max(0, awake[i] - dt);
         delay[i] = urgent ? 0 : Math.max(0, delay[i] - dt);
-        const alert = awake[i] > 0 && delay[i] === 0;
+        const paired = partner[i] >= 0;
+        const alert = paired || (awake[i] > 0 && delay[i] === 0);
         const held = flight[i] < 0 ? band(j, i) : null;
         let target = watch >= 0 ? watch : mate >= 0 ? mate : hand;
-        if (floating && mate >= 0) target = mate;
+        if (paired) target = partner[i];
+        else if (floating && mate >= 0) target = mate;
         else if (floating && watch < 0) target = match(j, i);
         let dx = 0, dy = 0;
         if (held) {
@@ -235,11 +248,15 @@ export function makeFaces(): Faces {
         const flinch = poked && touch[i] < .13;
         // Squint into the tug of a fast drag and spring wide on release.
         const pull = held ? Math.min(.68, .22 * (j.vx[i] ** 2 + j.vy[i] ** 2)) : 0;
-        const squeeze = floating ? pull : flinch ? 1 : j.press[i] * (finger ? .27 : staring ? .12 : 1) * (1 - face.wide);
+        const squeeze = floating ? pull : flinch ? 1 : j.press[i] * (finger ? .27 : staring || paired ? .12 : 1) * (1 - face.wide);
         face.squint += (squeeze - face.squint) * (1 - Math.exp(-dt * (flinch ? 44 : 22)));
         const ripple = wave[i] < .30 && wave[i] > .235 && mate < 0 && !finger && !born[i];
         const blink = bang > 0 || ripple || brace[i] > 0 || born[i] > .34 || (born[i] < .21 && born[i] > .135);
-        const lift = floating || staring || finger ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
+        let lift = floating || staring || finger ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
+        if (paired) {
+          const blinkTime = (rest[i] + 2 * phase) % (4 + 1.5 * phase);
+          lift = .86 * Math.min(1, Math.max(0, Math.abs(blinkTime - .25) - .055) / .15);
+        }
         const rate = blink || born[i] > 0 ? 50 : urgent ? 32 : alert ? 15 : 6;
         face.open += ((blink ? 0 : lift) - face.open) * (1 - Math.exp(-dt * rate));
         wave[i] = Math.max(0, wave[i] - dt);
