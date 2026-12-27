@@ -97,7 +97,7 @@ export type Timing = "hold" | "instant" | "never";
 // Try to pull the largest pair together. The hand gets a new target every .6 seconds.
 export function star(game: Game, timing: Timing, random: () => number) {
   const { state, jar } = game, j = jar.jellies;
-  let target = -1, age = 0, offset = 0;
+  let target = -1, age = 0, tx = 0, ty = 0;
   return (dt: number) => {
     if (state.hasStar && timing !== "never") {
       let edge = false;
@@ -105,7 +105,7 @@ export function star(game: Game, timing: Timing, random: () => number) {
         if (j.id[i] && j.place[i] === 2 && j.mate[i] < 0 && j.y[i] >= JAR.rim
           && .5 - Math.abs(j.x[i]) <= .5 * RADIUS[j.kind[i]]) edge = true;
       }
-      if (timing === "instant" || edge || state.danger > .9) game.float?.();
+      if (timing === "instant" || edge || state.danger > .8) game.float?.();
     }
     if (!state.floats) { age = 0; target = -1; return; }
     if (!age) {
@@ -124,12 +124,13 @@ export function star(game: Game, timing: Timing, random: () => number) {
       }
       if (from >= 0) {
         const aim = random() - .5;
-        offset = aim * (Math.abs(aim) > .4 ? .55 : .08);
+        tx = j.x[target] + aim * (Math.abs(aim) > .4 ? .72 : .17);
+        ty = j.y[target];
         jar.grab?.(j.x[from], j.y[from]);
       }
     }
     age += dt;
-    if (target >= 0 && age <= .3 && j.id[target]) jar.drag?.(j.x[target] + offset, j.y[target]);
+    if (target >= 0 && age <= .15 && j.id[target]) jar.drag?.(tx, ty);
     else if (target >= 0) { jar.letGo?.(); target = -1; }
     if (age >= .6 - 1e-9) age = 0;
   };

@@ -53,6 +53,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   let uses = 0, merges = 0, safe = 0, lastGain = 0;
   let visit = 0, hand: Guest = 0, gold = 0;
   let edge = -1, slow = 0, silence = 0;
+  let held = -1, dropped = -1, aim = 0, direct = false;
   let secret = 0, cx = 0, cy = 0;
   let heard: (event: GameEvent) => void;
 
@@ -62,6 +63,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
       star: { juice: state.juice, floats: state.floats, uses, merges, safe, gain: lastGain },
       guests: { visit, hand, gold },
+      shot: { dropped, aim, direct },
       slow: Math.max(0, slow), pace: state.pace,
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
@@ -81,15 +83,15 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     // Two kinds through drop six give the opening lesson a chance even with a wandering hand.
     if (state.drops < 5) return p < .52 ? 1 : 2;
     const late = Math.min(1, Math.max(0, (state.drops - 78) / 56));
-    if (p < .24 - .14 * late) return 0;
-    if (p < .46 - .25 * late) return 1;
-    if (p < .66 - .31 * late) return 2;
-    return p < .84 - .22 * late ? 3 : 4;
+    if (p < .20 - .10 * late) return 0;
+    if (p < .40 - .19 * late) return 1;
+    if (p < .60 - .25 * late) return 2;
+    return p < .80 - .18 * late ? 3 : 4;
   }
 
   function ready() {
     state.phase = "ready";
-    jar.hold(state.holds, x, hand);
+    held = jar.hold(state.holds, x, hand);
     events.push({ kind: "ready", holds: state.holds, next: state.next });
   }
 
@@ -99,7 +101,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const date = now();
     seed = mode === "today" ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 : Math.random() * 4294967296;
     x = wait = chain = largest = falling = quiet = level = settle = secret = 0;
-    out = edge = -1;
+    out = edge = dropped = -1;
+    direct = false;
     state.pace = 1;
     hand = gold = slow = silence = lastGain = 0;
     visit = made.some(n => n > 0) ? 15 + (Math.floor(seed) % 6) : 0;
@@ -116,6 +119,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   function resume(run: NonNullable<Save["run"]>) {
     jar.load(run.jar);
     ({ seed, x, wait, chain, largest } = run);
+    if (run.shot) ({ dropped, aim, direct } = run.shot);
     slow = run.slow ?? 0;
     if (slow) state.pace = run.pace ?? .3;
     if (run.guests) ({ visit, hand, gold } = run.guests);
@@ -163,16 +167,24 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       save();
     }
     if (event.kind === "melt" || event.kind === "land") quiet = 0;
+    if (event.kind === "melt" && (event.a === dropped || event.b === dropped)) {
+      const other = event.a === dropped ? event.b : event.a;
+      const j = jar.jellies;
+      direct = Math.abs(j.x[other] - aim) <= .7 * RADIUS[j.kind[other]];
+      dropped = -1;
+    }
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
     let gain = 3 ** of * ++chain;
+    if (direct) gain *= 3;
+    if (state.hasStar) gain *= 2;
     if (state.floats) {
       merges++;
       gain = Math.max(lastGain + 10, 10 + 2 ** of);
       if (!pairs(jar)) gain += 1500;
       goals.reach("air", merges, heard);
     } else if (!state.hasStar && out < 0) {
-      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / (120 + uses * 70));
+      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / (120 + uses * 45));
       heard({ kind: "juice", level: state.juice });
       if (state.juice === 1) {
         state.hasStar = true;
@@ -220,6 +232,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     state.juice = state.danger = merges = chain = 0;
     state.pace = 1;
     slow = lastGain = safe = 0;
+    direct = false;
+    dropped = -1;
     if (edge >= 0) {
       events.push({ kind: "word", text: "Saved!", x: j.x[edge], y: j.y[edge], size: 3 });
       goals.reach("rescue", 1, queue);
@@ -338,9 +352,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       chain = 0;
       wait = .45;
       settle = 1.5;
+      direct = false;
+      dropped = held;
+      aim = jar.jellies.x[held];
       jar.drop();
-      const edge = .5 - RADIUS[state.holds];
-      events.push({ kind: "drop", of: state.holds, x: Math.max(-edge, Math.min(edge, x)) });
+      events.push({ kind: "drop", of: state.holds, x: aim });
       save();
     },
     step(dt, hear) {
