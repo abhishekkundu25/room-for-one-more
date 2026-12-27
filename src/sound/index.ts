@@ -17,11 +17,11 @@ export function makeSound(): Sound {
   }
   const band = voices(ctx);
   let awake = false, muted = false, music = true, over = false;
-  let nextBeat = 0, tick = 0, phrase = 0, space = 0;
+  let nextBeat = .26, tick = 0, phrase = 0, space = 0;
   let plop = 0, pull = 0, squeeze = 0, pressed = false, secret = false;
   let force = 0, kind = 0, x = 0;
   let start = 0, ring = 0, glint = 0;
-  let falling = -1, hit = false;
+  let falling = -1, hit = false, holdUntil = 0;
   const notes: { kind: number; x: number; degree: number; chain: number }[] = [];
 
   function wake() {
@@ -74,7 +74,7 @@ export function makeSound(): Sound {
         band.restart(at);
         over = pressed = secret = hit = false;
         falling = -1;
-        glint = ring = pull = plop = squeeze = 0;
+        holdUntil = glint = ring = pull = plop = squeeze = 0;
         tick = 0;
         nextBeat = at + .26;
       }
@@ -163,7 +163,8 @@ export function makeSound(): Sound {
         pressed = true;
       }
       if (pressure < .51) pressed = false;
-      band.rim(at, rim);
+      if (rim) holdUntil = at + .24;
+      band.rim(at, at < holdUntil);
       accompany(at, game.jar.top / JAR.rim);
     },
   };

@@ -1,0 +1,125 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { chain, studio } from "./sound.mjs";
+
+let s;
+before(async () => { s = await studio(); });
+after(async () => { await s?.close(); });
+
+// Summing native voices in a different order can change the last PCM bit.
+function sameAudio(a, b) {
+  assert.equal(a.length, b.length);
+  let max = 0;
+  for (let i = 0; i < a.length; i += 2) max = Math.max(max, Math.abs(a.readInt16LE(i) - b.readInt16LE(i)));
+  assert.ok(max <= 1, `maximum sample difference ${max}`);
+}
+
+function rms(data, from, to) {
+  let sum = 0, count = 0;
+  for (let i = Math.round(from * 48000); i < Math.round(to * 48000); i++) {
+    sum += (data.readInt16LE(4 * i) / 32768) ** 2;
+    count++;
+  }
+  return Math.sqrt(sum / count);
+}
+
+// Search the rendered sound for the strongest pitch in a 100 ms Hann window.
+function pitch(data, from) {
+  const start = Math.round(from * 48000);
+  const window = Array.from({ length: 480 }, (_, i) =>
+    data.readInt16LE(4 * (start + 10 * i)) * (1 - Math.cos(2 * Math.PI * i / 480)));
+  let peak = 0, hz = 0;
+  for (let f = 120; f <= 1200; f += 2) {
+    const c = 2 * Math.cos(2 * Math.PI * f / 4800);
+    let x = 0, y = 0;
+    for (const v of window) [x, y] = [v + c * x - y, x];
+    const power = x * x + y * y - c * x * y;
+    if (power > peak) { peak = power; hz = f; }
+  }
+  return hz;
+}
+
+test("a single touch starts the guarded audio clock", async () => {
+  assert.ok((await s.wake()).first >= 0);
+});
+
+test("ten merges sing ten rising pentatonic notes, even across changes of size", async () => {
+  const take = chain(10);
+  const { data } = await s.render(take);
+  const notes = take.events.map(e => pitch(data, e.at + .085));
+  const expected = [294, 330, 370, 440, 494, 587, 659, 740, 880, 988];
+  assert.ok(notes.every((v, i) => Math.abs(v / expected[i] - 1) < .018), notes.join(", "));
+});
+
+test("a simultaneous chain separates into attacks and leaves headroom", async () => {
+  const { data, peak, delta } = await s.render(chain(10, 0));
+  assert.ok(peak < .8 && delta < .09);
+  assert.ok(pitch(data, .26) < pitch(data, .99));
+  assert.ok(rms(data, .96, 1.04) > .05);
+});
+
+test("a crowd landing at once makes only its strongest plop", async () => {
+  const land = { at: .1, kind: "land", slot: 0, of: 4, force: .86, x: .1 };
+  const take = { seconds: .8, music: false, events: [land] };
+  const solo = await s.render(take);
+  const crowd = Array.from({ length: 60 }, (_, slot) => ({ ...land, of: slot % 11, slot, force: .43 }));
+  const all = await s.render({ ...take, events: [...crowd, land] });
+  assert.ok(solo.rms > .005);
+  sameAudio(solo.data, all.data);
+});
+
+test("all eleven sizes have distinct strikes, with longer tails for heavier bodies", async () => {
+  const events = Array.from({ length: 11 }, (_, of) => ({ at: of * .7, kind: "land", of, slot: 0, x: 0, force: 1 }));
+  const { data } = await s.render({ seconds: 8, music: false, events });
+  const tails = events.map(e => rms(data, e.at + .15, e.at + .24));
+  assert.ok(tails.every((v, i) => !i || v > tails[i - 1]), tails.join(", "));
+});
+
+test("more music fills the jar, its switch leaves effects and mute silences both", async () => {
+  const take = { seconds: 6, events: [] };
+  const thin = await s.render(take), full = await s.render({ ...take, fill: 1 });
+  assert.ok(thin.rms > .001 && full.rms > thin.rms * 1.1);
+  const { data } = await s.render({ seconds: 3.2, fill: 1, events: [
+    { at: .6, kind: "music", on: false }, { at: 1.4, kind: "score", chain: 1, of: 3, x: 0 },
+    { at: 1.7, kind: "music", on: true }, { at: 1.8, kind: "mute", on: true },
+    { at: 2.3, kind: "drop", of: 2, x: 0 },
+  ] });
+  assert.equal(rms(data, 1.1, 1.4), 0);
+  assert.ok(rms(data, 1.42, 1.59) > .03);
+  assert.equal(rms(data, 2.1, 3.1), 0);
+});
+
+test("the rim breath yields to one splat, then silence until a restart", async () => {
+  const { data } = await s.render({ seconds: 3.2, music: false, events: [
+    { at: .1, kind: "pile", fill: 1, x: .49, y: 1.28 },
+    { at: 1, kind: "out", slot: 0, side: 1 },
+    { at: 1.35, kind: "pile", fill: 1, x: .6, y: .04 },
+    { at: 1.8, kind: "over", slot: 0, isBest: false },
+    { at: 2.8, kind: "ready" }, { at: 2.9, kind: "drop", x: 0, of: 0 },
+  ] });
+  assert.ok(rms(data, .6, .95) > .004);
+  assert.ok(rms(data, 1.36, 1.44) > .02);
+  assert.equal(rms(data, 2.3, 2.8), 0);
+  assert.ok(rms(data, 2.9, 3) > .003);
+});
+
+test("the squeeze, melt, discovery and record each speak in their own window", async () => {
+  const { data } = await s.render({ seconds: 5, music: false, events: [
+    { at: .1, kind: "pile", fill: .7, press: .88 },
+    { at: 1, kind: "melt", x: 0 },
+    { at: 1.6, kind: "found", of: 4, slot: 0 },
+    { at: 3, kind: "over", slot: 0, isBest: true },
+  ] });
+  const pressure = rms(data, .14, .24);
+  assert.ok(pressure > .001 && pressure < rms(data, 1.04, 1.18));
+  assert.ok(rms(data, 1.78, 2.18) > .01);
+  assert.ok(rms(data, 3.7, 4.1) > .02);
+});
+
+test("progress updates leave one uninterrupted secret cue", async () => {
+  const events = Array.from({ length: 61 }, (_, i) => ({ at: i / 60, kind: "secret", progress: i / 60, x: 0 }));
+  const a = await s.render({ seconds: 3, music: false, events });
+  const b = await s.render({ seconds: 3, music: false, events: events.slice(0, 1) });
+  assert.ok(a.rms > .01 && a.peak < .8 && a.delta < .09);
+  sameAudio(a.data, b.data);
+});
