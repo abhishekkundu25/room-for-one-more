@@ -61,7 +61,7 @@ export type JarEvent =
   /** Two alike have touched for long enough and begin to melt. */
   | { readonly kind: "melt"; readonly a: number; readonly b: number; readonly x: number; readonly y: number }
   /** They are one. `of` is what they were, `slot` holds the new one, or -1 when the rules had nothing larger for them. */
-  | { readonly kind: "merge"; readonly of: Kind; readonly slot: number; readonly x: number; readonly y: number }
+  | { readonly kind: "merge"; readonly of: Kind; readonly slot: number; readonly x: number; readonly y: number; /** 2 if one of the two was gold, else 1 if one was wild. */ readonly guest?: Guest }
   /** It went over the rim and is on its way down outside. */
   | { readonly kind: "out"; readonly slot: number; readonly side: -1 | 1 };
 
@@ -69,7 +69,7 @@ export type JarEvent =
 export interface Jar {
   readonly jellies: Jellies;
   /** Puts a jelly in the hand above the jar. It hangs there softly and is not in anybody's way. */
-  hold(kind: Kind, x: number): number;
+  hold(kind: Kind, x: number, guest?: Guest): number;
   /** Where the hand wants to be. It is kept so that the jelly is between the walls. */
   aim(x: number): void;
   /** Lets go. */
@@ -97,6 +97,8 @@ export interface Jar {
   grab?(x: number, y: number, finger?: 0 | 1): number;
   /** Pulls it along on a soft band. */
   drag?(x: number, y: number, finger?: 0 | 1): void;
+  /** Makes a guest an ordinary jelly of its kind. The rules say when. */
+  tame?(slot: number): void;
   /** Lets go. It keeps the speed that it has, so it can be thrown. */
   letGo?(finger?: 0 | 1): void;
 }
