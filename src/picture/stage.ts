@@ -63,7 +63,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     impact: {value: new Vector3(0,1,0)}, wave: {value: new Vector3(0,0,1)}, radiance: {value: new Vector3()},
     reach: {value: new Vector2()}, bands: {value: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)]},
     clouds: {value: clouds.texture},
-    meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
+    spark: {value: new Vector2()}, meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},

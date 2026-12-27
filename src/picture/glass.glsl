@@ -1,5 +1,6 @@
 in vec2 world;
 uniform vec3 meter;
+uniform vec2 spark;
 const vec3 honey=vec3(1.,.72,.46);
 const vec3 sky=vec3(.69,.82,1.);
 float sq(float x){return x*x;}
@@ -117,6 +118,16 @@ void main(){
     light+=vec3(1.,.93,.8)*(.36*fill*line(rim-.003,.002)+tip*.7);
     light+=nectar*(.27+.42*meter.y)*spot(vec2(u,rim)/.034);
     light+=honey*meter.z*line(rim,.024)*(1.-smoothstep(.49,.53,x));
+  }
+  if(meter.y>0.){
+    float t=1.-meter.y;
+    float head=meter.x-.5;
+    float target=rimY-.033*sqrt(max(0.,1.-sq(head/.534)));
+    vec2 glint=mix(spark,vec2(head,target),smoothstep(0.,1.,t));
+    glint.x+=.064*sin(t*3.14159)*sign(head-spark.x);
+    vec2 q=p-glint;
+    float fade=smoothstep(.02,.18,t)*(1.-smoothstep(.87,1.,t));
+    light+=fade*(vec3(1.,.85,.57)*spot(q/.009)+honey*.38*spot(q/.024));
   }
   float base=p.y-low;
   float behind=smoothstep(.115,.54,glow.a);

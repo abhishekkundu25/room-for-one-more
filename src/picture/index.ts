@@ -1,4 +1,5 @@
 import { RADIUS, type Picture } from '../contract'
+import { splashes } from '../juice'
 import { landing } from '../faces/landing'
 import { LOOKS } from './kinds/looks'
 import { Frame } from './frame'
@@ -9,9 +10,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
   const bodies = new Bodies()
   const stage = makeStage(canvas, bodies)
-  const { aim, time, lean, eclipse, air, meter, impact, wave, radiance } = stage.uniforms
+  const { aim, time, lean, eclipse, air, meter, spark, impact, wave, radiance } = stage.uniforms
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let duration = 0,
+  let poured = false,
+    duration = 0,
     speed = 0,
     density = 1,
     late = 0,
@@ -34,21 +36,25 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     },
     hear(event) {
       if (event.kind === 'float') {
-        if (event.on) duration = event.seconds
-        else impact.value.y = 0
+        duration = event.on ? event.seconds : 0
+        if (!event.on) impact.value.y = 0
       }
       if (event.kind === 'juice' && event.level > 0) meter.value.y = 1
-      if (event.kind === 'land') {
-        speed = Math.max(-1.3, speed - event.force ** 2)
-        if (event.force > .6) stage.beads.splash(event.x, event.y, Math.round(2 + 7.5 * (event.force - .6)), time.value)
+      if (event.kind === 'land') speed = Math.max(-1.3, speed - event.force ** 2)
+      if (event.kind === 'merge') {
+        spark.value.set(event.x, event.y)
+        poured = splashes(event, duration > 0)
+        if (poured) stage.beads.splash(event.x, event.y, 2 + Math.floor(event.of / 3), time.value)
+      }
+      if (event.kind === 'score' && !poured && splashes(event, duration > 0)) {
+        stage.beads.splash(event.x, event.y, 2, time.value)
       }
       if (event.kind === 'merge' && event.slot >= 0) {
         bodies.born[event.slot] = 1
-        if (event.of >= 6) {
+        if (poured && event.of >= 7) {
           wave.value.set(event.x, event.y, 0)
           radiance.value.fromArray(LOOKS[event.of + 1].tint)
         }
-        stage.beads.splash(event.x, event.y, 2 + Math.floor(event.of / 3), time.value)
       }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
     },
@@ -68,7 +74,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       const fill = floating ? left / Math.max(left, duration) : level
       const instant = still.matches || floating || start || !level || level < meter.value.x
       meter.value.x += (fill - meter.value.x) * (instant ? 1 : 1 - Math.exp(-dt * 11))
-      meter.value.y = still.matches || start || floating ? 0 : Math.max(0, meter.value.y - dt * 2.4)
+      meter.value.y = still.matches || start || floating ? 0 : Math.max(0, meter.value.y - dt * 2.1)
       meter.value.z = floating && left < 1.5 ? (still.matches ? .6 : .5 + .5 * Math.cos(left * 4 * Math.PI)) : 0
       // Pull the sky in, let the weight return, then answer at the foot of the jar.
       const calm = still.matches || start
@@ -100,7 +106,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         speed = (speed - 410 * step * lean.value.y) * Math.exp(-step * 15)
         lean.value.y += speed * step
       }
-      if (start) eclipse.value.z = 0
+      if (start) {
+        eclipse.value.z = duration = 0
+        poured = false
+      }
       if (start || still.matches) stage.beads.clear()
       stage.paint(frame, juice)
     },
