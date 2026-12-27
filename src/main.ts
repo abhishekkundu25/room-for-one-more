@@ -146,9 +146,14 @@ function changeMode(mode: Mode) {
   el("change").onclick = () => start(mode);
   el("keep").focus();
 }
-el("settings").onclick = () => {
+// The game stands still under a panel, and the page may not come back from it.
+function stop() {
   controls.cancel();
   game.save?.();
+  sound.rest?.(true);
+}
+el("settings").onclick = () => {
+  stop();
   const today = game.state.mode === "today";
   el("options").hidden = false;
   el("switch").hidden = true;
@@ -164,8 +169,7 @@ el("new").onclick = () => start(game.state.mode);
 el("again").onclick = () => start(game.state.mode, POUR_TIME);
 let album: ReturnType<typeof makeAlbum> | undefined;
 el("collection").onclick = () => {
-  controls.cancel();
-  game.save?.();
+  stop();
   album ??= makeAlbum(shelf, game.state, picture, () => picture.draw(0, game, faces, juice), resume);
   album.open();
 };
@@ -325,8 +329,12 @@ for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel",
 function resume() {
   if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
 }
-drawer.addEventListener("close", resume);
-shelf.addEventListener("close", resume);
+for (const panel of [drawer, shelf]) {
+  panel.addEventListener("close", () => {
+    sound.rest?.(false);
+    resume();
+  });
+}
 
 function draw(time: number) {
   frame = 0;

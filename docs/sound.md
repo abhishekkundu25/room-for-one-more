@@ -10,6 +10,8 @@ The backing has a 390 ms pulse. The bass moves through eight phrases while the r
 
 At load, pass the jar’s drop simulation to `makeSound(juice)`. Advance the drops before calling `sound.step`. Opening the audio device can stall the caller. The first gesture only needs to resume it. The audio thread makes the tones, with a single second of seeded noise for air. Pass events straight to `hear` before `step`, including events after a jelly goes out. The splat follows that jelly to the floor and the record waits for the last chain to settle. Hidden tabs suspend the clock.
 
+Muting, a panel (`rest`) and the end of a game suspend the clock too, five seconds later, when the last tail has rung. While muted, `hear` makes no voices and only follows where the game is, so that unmuting opens the right bus. Any touch or key wakes it. `node scripts/sound-rest.mjs <build>` checks this in both browsers.
+
 ## Silent checks
 
 Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 27 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.

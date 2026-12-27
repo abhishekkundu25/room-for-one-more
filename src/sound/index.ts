@@ -1,4 +1,4 @@
-import { JAR, KINDS, RADIUS, type Juice, type Sound } from "../contract";
+import { JAR, KINDS, RADIUS, type GameEvent, type Juice, type Sound } from "../contract";
 import { splashes } from "../juice";
 import { flight } from "./float";
 import { motion } from "./motion";
@@ -29,11 +29,35 @@ export function makeSound(juice?: Juice): Sound {
   let force = 0, kind = 0, x = 0;
   let start = 0, ring = 0, glint = 0;
   let falling = -1, hit = false;
+  let resting = false, nap = 0;
   const notes: { kind: number; x: number; degree?: number; chain: number }[] = [];
 
   function wake() {
     awake = true;
-    if (!document.hidden && ctx.state !== "running") void ctx.resume().catch(() => {});
+    if (document.hidden || muted || resting) return;
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
+    if (over) doze();
+  }
+  // A running clock keeps the audio hardware awake, even in silence. Stop it once the last tail has rung.
+  function doze() {
+    clearTimeout(nap);
+    nap = window.setTimeout(() => {
+      if (muted || resting || over) void ctx.suspend().catch(() => {});
+    }, 5000);
+  }
+  // While nobody listens, remember only where the game is.
+  function follow(e: GameEvent) {
+    if (e.kind === "float") {
+      floating = e.on;
+      count = e.merges;
+    }
+    if (e.kind === "score" && floating) count++;
+    if (e.kind === "out" && falling < 0) falling = e.slot;
+    if (e.kind === "over") over = true;
+    if ((over && e.kind === "drop") || e.kind === "ready") {
+      over = secret = hit = false;
+      falling = -1;
+    }
   }
   if (ctx.state === "running") void ctx.suspend().catch(() => {});
   document.addEventListener("visibilitychange", () => {
@@ -89,8 +113,26 @@ export function makeSound(juice?: Juice): Sound {
   return {
     wake,
     mute(on) {
+      const change = muted !== on, at = ctx.currentTime;
       muted = on;
       band.mute(on, awake);
+      if (!awake || !change) return;
+      if (on) {
+        band.rim(at, false);
+        notes.length = force = 0;
+        doze();
+        return;
+      }
+      band.place(at, floating, over);
+      feel = motion(band);
+      if (floating) sky.join(at);
+      nextBeat = at + .26;
+      wake();
+    },
+    rest(on) {
+      resting = on;
+      if (on) doze();
+      else if (awake) wake();
     },
     music(on) {
       music = on;
@@ -101,6 +143,7 @@ export function makeSound(juice?: Juice): Sound {
         if (e.kind === "float") count = e.merges;
         return;
       }
+      if (muted) return follow(e);
       const at = ctx.currentTime + .004;
       if (over || (falling >= 0 && e.kind === "ready")) {
         if (e.kind !== "ready" && e.kind !== "drop") return;
@@ -189,11 +232,12 @@ export function makeSound(juice?: Juice): Sound {
           notes.length = 0;
           splat(at, j.x[e.slot]);
           band.end(at, e.isBest);
+          doze();
           break;
       }
     },
     step(_dt, game) {
-      if (!awake || document.hidden) return;
+      if (!awake || muted || document.hidden) return;
       const at = ctx.currentTime + .004;
       const j = game.jar.jellies;
       if (over) return feel.step(at, j, true);

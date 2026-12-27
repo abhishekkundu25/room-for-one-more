@@ -134,14 +134,18 @@ async function scene(build, name) {
   // The first touch starts the sound, as in a real game.
   await page.keyboard.press("Shift");
   await wait(name === "calm" ? 2500 : 700);
-  if (name === "panel") await page.locator("#settings").click();
+  if (name === "panel") {
+    await page.locator("#settings").click();
+    // The last sounds ring for five seconds.
+    await wait(5500);
+  }
   if (name === "end") {
     // Nearly full already. Keep dropping at the wall until one falls out.
     for (let i = 0; i < 40 && !await page.locator("#end").isVisible(); i++) {
       await page.mouse.click(middleX + (i % 2 ? -reach : reach), height * .55);
       await wait(700);
     }
-    await wait(3500);
+    await wait(6000);
   }
   if (name === "float") await page.keyboard.press("f");
   await wait(300);

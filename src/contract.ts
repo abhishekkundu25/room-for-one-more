@@ -285,5 +285,7 @@ export interface Sound {
   hear(event: GameEvent, jellies: Jellies): void;
   step(dt: number, game: Game): void;
   mute(on: boolean): void;
+  /** The game stands still under a panel. */
+  rest?(on: boolean): void;
   music(on: boolean): void;
 }

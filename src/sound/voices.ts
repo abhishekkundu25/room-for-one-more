@@ -135,6 +135,12 @@ export function voices(ctx: AudioContext) {
       if (awake) master.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, .009);
       else master.gain.value = on ? 0 : 1;
     },
+    /** Opens the right doors after a silence, without a sound of its own. */
+    place(at: number, floating: boolean, over: boolean) {
+      play.gain.cancelScheduledValues(at).setTargetAtTime(floating || over ? 0 : 1, at, .009);
+      sky.gain.cancelScheduledValues(at).setTargetAtTime(floating && !over ? 1 : 0, at, .009);
+      ending.gain.cancelScheduledValues(at).setTargetAtTime(over ? 1 : 0, at, .009);
+    },
     music(on: boolean, awake: boolean) {
       for (const bus of [music, skyMusic]) {
         if (awake) bus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .035);

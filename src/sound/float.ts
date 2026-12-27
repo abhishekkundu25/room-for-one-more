@@ -9,6 +9,11 @@ export function flight(band: ReturnType<typeof voices>) {
 
   function start(at: number) {
     band.float(at, true);
+    join(at);
+  }
+
+  // Take up a float that has already begun.
+  function join(at: number) {
     next = at + .39;
     beat = pulse = 0;
     held.fill(-1);
@@ -40,5 +45,5 @@ export function flight(band: ReturnType<typeof voices>) {
     }
   }
 
-  return { start, step };
+  return { start, join, step };
 }
