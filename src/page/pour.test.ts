@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { makeFaces } from "../faces";
+import { makeJar } from "../jar";
+import { makeGame } from "../rules";
+import { pour } from "./pour";
+
+it("sends the outgoing pile through the glass while the next drop plays independently", () => {
+  const game = makeGame(makeJar, { get: () => null, set() {} }, () => new Date(0));
+  const live = game.jar.jellies;
+  game.drop();
+  game.step(1, () => {});
+  const old = live.y[0];
+  const leaving = pour(game, makeFaces())!;
+  game.start("today");
+  expect(leaving.step(.05)).toBe(true);
+  const pile = leaving.scene.jar.jellies;
+  expect(pile.y[0]).toBeLessThan(old);
+  expect(pile.y[1]).toBe(live.y[0]);
+  game.aim(.23);
+  game.drop();
+  game.step(.1, () => {});
+  expect(leaving.step(.1)).toBe(true);
+  expect(pile.place[1]).toBe(1);
+  expect(pile.x[1]).toBe(live.x[0]);
+  expect(pile.y[1]).toBe(live.y[0]);
+  expect(pile.y[0]).toBeLessThan(0);
+  expect(live.end).toBe(1);
+  expect(leaving.step(.2)).toBe(false);
+  expect(game.state.drops).toBe(1);
+});

@@ -11,6 +11,7 @@
   font: 500 16px/1.35 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
+body { --preview: min(var(--diameter), max(60px, 100vw - 290px), clamp(60px, 50vh - 75vw, 110px)) }
 html, body {
   margin: 0;
   height: 100%;
@@ -58,7 +59,7 @@ header {
   font-variant-numeric: tabular-nums;
 }
 #points { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; white-space: nowrap; max-width: calc(100% - 100px) }
-header:has(#star:not([hidden])) #points { max-width: calc(100% - 164px) }
+header:has(#star:not([hidden])) #points { max-width: calc(100% - 120px - var(--preview)) }
 #score, #total { font-size: clamp(38px, 6vmin, 58px); line-height: 1; font-weight: 600; letter-spacing: -.04em; color: var(--ink) }
 #next { display: flex; align-items: center; gap: 6px }
 .mini {
@@ -118,11 +119,13 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
 #kinds { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px 0; text-align: center; font-size: 14px }
 #kinds .mini { display: block; width: min(8vh, 64px); margin: auto }
 @media (orientation: landscape) {
+  body { --preview: min(var(--diameter), clamp(48px, 50vw - 30vh - 125px, 30vh - 120px)) }
   header, nav { margin-inline: auto; max-width: max(760px, 120vh) }
-  #points { width: min(50vw - 30vh - var(--left), 30vh) }
+  #points { max-width: min(50vw - 30vh - var(--left), 30vh) }
   #score { font-size: min(clamp(38px, 6vmin, 58px), (50vw - 30vh - var(--left)) / 3.8) }
 }
 @media (max-height: 480px) and (orientation: landscape) {
+  body { --preview: min(var(--diameter), 68px) }
   #points, #next { flex-direction: column; gap: 4px }
   dialog { max-height: 74dvh }
 }
@@ -273,7 +276,7 @@ body:has(#end:not([hidden])) header { visibility: hidden }
   #name {
     left: 0;
     right: 0;
-    top: calc((var(--top) + 44px + var(--ceiling)) / 2);
+    top: calc((var(--top) + var(--preview) + var(--ceiling)) / 2);
     translate: 0 -50%;
     font-size: min(9.6vw, 52px, max(22px, var(--ceiling) - var(--top) - 58px));
   }
@@ -291,6 +294,11 @@ body:has(#end:not([hidden])) header { visibility: hidden }
 }
 
 #next { position: relative }
+#next i { width: var(--preview) }
+@media (orientation: landscape) and (min-height: 481px) {
+  header { align-items: flex-start }
+  #next { min-height: 60px }
+}
 #star {
   position: absolute;
   right: calc(100% + 8px);
@@ -333,7 +341,7 @@ header:has(#star:not([hidden])) #score {
 }
 @media (orientation: landscape) {
   #lesson {
-    inset: calc(var(--top) + 90px) max(var(--right), 50vw - max(380px, 60vh)) auto auto;
+    inset: calc(var(--top) + max(90px, var(--preview) + 12px)) max(var(--right), 50vw - max(380px, 60vh)) auto auto;
     margin: 0;
     text-align: right;
     width: min(240px, 50vw - 31vh - var(--right) - 12px);

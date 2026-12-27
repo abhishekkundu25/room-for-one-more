@@ -11,6 +11,7 @@ import { lettering } from "./page/name";
 import { hand } from "./page/hand";
 import { clearAwards, complete, discover, gain, praise } from "./page/awards";
 import { photo } from "./page/photo";
+import { pour } from "./page/pour";
 import { points } from "./page/points";
 import { mini } from "./page/mini";
 
@@ -153,6 +154,12 @@ for (const id of ["save", "share"]) {
   };
 }
 
+const next = document.querySelector<HTMLElement>("#next i")!;
+function preview(kind: number) {
+  mini(next, kind);
+  next.style.scale = String(RADIUS[kind] / RADIUS[4]);
+}
+let leaving: ReturnType<typeof pour>;
 let placeTitle = false;
 function show() {
   offerStar(!!game.state.hasStar);
@@ -166,13 +173,15 @@ function show() {
   el("best").parentElement!.hidden = !game.state.best;
   el("score").textContent = points(game.state.total);
   el("best").textContent = points(game.state.best);
-  mini(document.querySelector("#next i")!, game.state.next);
+  preview(game.state.next);
 }
 function start(mode: Mode) {
   drawer.close();
   controls.reset();
   clearAwards();
   juice.clear();
+  leaving = game.state.phase === "over" && !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? pour(game, faces) : undefined;
   game.start(mode);
   show();
   canvas.focus();
@@ -207,7 +216,7 @@ function hear(event: GameEvent) {
     if (!event.on) controls.cancel();
   }
   if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
-  if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
+  if (event.kind === "ready") preview(event.next);
   if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
     if (ticks) navigator.vibrate(8 + 2 * event.of);
@@ -251,7 +260,8 @@ function draw(time: number) {
     faces.step(dt, game.jar.jellies, game.state.danger);
     juice.step(dt * (game.state.pace ?? 1), game.jar.jellies, !!game.state.floats);
     sound.step(dt, game);
-    picture.draw(dt, game, faces, juice, controls.hover);
+    if (leaving && !leaving.step(dt)) leaving = undefined;
+    picture.draw(dt, leaving?.scene ?? game, leaving?.eyes ?? faces, juice, controls.hover);
     if (placeTitle) {
       // Only after the draw has the camera come back from the previous spill.
       const ceiling = picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y;
@@ -264,6 +274,8 @@ function draw(time: number) {
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
+  const diameter = picture.onScreen(RADIUS[4], 0).x - picture.onScreen(-RADIUS[4], 0).x;
+  document.body.style.setProperty("--diameter", diameter + "px");
   placeTitle = game.state.drops === 0;
   if (paused()) picture.draw(0, game, faces, juice);
   if (game.state.phase === "over") placeResult();
