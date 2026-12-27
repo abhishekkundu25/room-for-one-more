@@ -87,7 +87,7 @@ for (const id of ["save", "share"]) {
     try {
       // Copy in the same turn as the draw. WebGL may discard the pixels immediately after.
       picture.draw(0, game, faces);
-      await photo(canvas, game.state.total, id === "share");
+      await photo(canvas, game, picture, id === "share");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) el(id).textContent = "Try again";
     }
@@ -95,7 +95,7 @@ for (const id of ["save", "share"]) {
 }
 
 function show() {
-  el("end").hidden = game.state.phase !== "over";
+  el("end").hidden = true;
   el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
   el("score").textContent = String(game.state.total);
   el("best").textContent = String(game.state.best);
@@ -124,6 +124,7 @@ function hear(event: GameEvent) {
     }
   }
   if (event.kind === "over") {
+    controls.cancel();
     clearAwards();
     el("end").hidden = false;
     el("goal").hidden = true;
@@ -149,6 +150,7 @@ function draw(time: number) {
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
+  if (paused()) picture.draw(0, game, faces);
 }
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
@@ -156,6 +158,10 @@ document.addEventListener("visibilitychange", () => {
   controls.cancel();
   last = 0;
   sound.mute(document.hidden || muted);
+  for (const animation of document.getAnimations()) {
+    if (document.hidden) animation.pause();
+    else animation.play();
+  }
   if (!document.hidden) frame = requestAnimationFrame(draw);
 });
 resize();

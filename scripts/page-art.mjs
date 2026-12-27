@@ -12,6 +12,7 @@ const bundle = await build({
     load(id) {
       if (id.endsWith("/art.js")) return `
         export { makePicture } from "./src/picture";
+        export { LOOKS } from "./src/picture/kinds/looks";
         export { makeJar } from "./src/jar";
         export { makeFaces } from "./src/faces";
         export { KINDS, RING, RADIUS } from "./src/contract";`;
@@ -23,7 +24,7 @@ try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle[0].output[0].code });
   const files = await page.evaluate(() => {
-    const { makePicture, makeJar, makeFaces, KINDS, RING, RADIUS } = art;
+    const { makePicture, makeJar, makeFaces, LOOKS, KINDS, RING, RADIUS } = art;
     const scene = document.createElement("canvas"), picture = makePicture(scene);
     const jar = makeJar(1), faces = makeFaces(), j = jar.jellies;
     const files = {};
@@ -32,7 +33,7 @@ try {
       const r = RADIUS[kind];
       const slot = jar.hold(kind, x);
       jar.drop();
-      faces.now[slot].open = 1;
+      faces.now[slot].open = LOOKS[kind].lift;
       j.place[slot] = 2;
       j.x[slot] = x;
       j.y[slot] = y;

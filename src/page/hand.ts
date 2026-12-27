@@ -1,10 +1,21 @@
-import type { Game, Picture } from "../contract";
+import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, restart: () => void, mute: () => void, paused: () => boolean) {
-  let pointer = -1, x = 0, direction = 0;
+  let pointer = -1, x = 0, direction = 0, last = 0;
+  const j = game.jar.jellies;
+  for (let i = 0; i < j.end; i++) {
+    if (j.id[i] && j.place[i] === 0) x = j.x[i];
+  }
   function aim(at: number) {
-    x = Math.max(-.5, Math.min(.5, at));
+    const limit = .5 - RADIUS[game.state.holds];
+    x = Math.max(-limit, Math.min(limit, at));
     game.aim(x);
+  }
+  function move(e: PointerEvent) {
+    const at = picture.jarX(e.clientX);
+    // A drag back in from the edge has to move the jelly immediately.
+    aim(e.pointerType === "touch" ? x + at - last : at);
+    last = at;
   }
   function cancel() {
     pointer = -1;
@@ -16,18 +27,19 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, re
     if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
-    aim(picture.jarX(e.clientX));
+    last = picture.jarX(e.clientX);
+    aim(last);
   };
   canvas.onpointermove = e => {
-    if (pointer === e.pointerId || (pointer === -1 && e.pointerType === "mouse")) aim(picture.jarX(e.clientX));
+    if (pointer === e.pointerId || (pointer === -1 && e.pointerType === "mouse")) move(e);
   };
   canvas.onpointerup = e => {
     if (pointer !== e.pointerId) return;
     pointer = -1;
-    aim(picture.jarX(e.clientX));
+    move(e);
     game.drop();
   };
-  canvas.onlostpointercapture = cancel;
+  canvas.onlostpointercapture = () => { pointer = -1; };
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
