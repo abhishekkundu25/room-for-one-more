@@ -5,10 +5,10 @@ import { LOOKS } from './kinds/looks'
 const steps = RING * 4
 const styles = ['none', 'seeds', 'bubbles', 'flakes', 'swirl', 'core', 'layers']
 
-export function dome() {
+export function dome(bands = 12) {
   const vertices = [], indices = []
-  for (let band = 0; band <= 12; band++) {
-    const angle = band * Math.PI / 24
+  for (let band = 0; band <= bands; band++) {
+    const angle = band * Math.PI / (2 * bands)
     for (let i = 0; i < steps; i++) {
       vertices.push(i / 4, Math.sin(angle), Math.cos(angle))
       const a = band * steps + i, b = band * steps + (i + 1) % steps

@@ -1,3 +1,4 @@
+in vec2 contour;
 in vec3 normal;
 in vec3 local;
 in vec2 world;
@@ -63,21 +64,33 @@ void main() {
   }
   float path=mix(local.z,joint.z,fuse)*(1.15+.34*n.y);
   vec3 trans=pow(max(syrup,vec3(.002)),vec3(.45+path));
-  float through=spot((lightUVs-vec2(.07,-.52))*vec2(1.23,2.15));
+  // One lamp behind the jar. A deep pile filters it on the way down.
+  vec2 source=vec2(-.17,.68)-center;
+  float lamp=spot(source*vec2(2.95,2.45));
+  float side=smoothstep(.26,.52,abs(world.x));
+  float above=texture(lightMap,lightUV(center+body.z*vec2(-.42,1.36))).a;
+  float cover=smoothstep(.12,.62,above)*smoothstep(.06,.27,rimY-center.y);
+  float floorLight=exp(-max(0.,world.y)*13.);
+  float light=1.-.37*cover+.17*lamp+.19*side+.18*floorLight;
+  vec2 focus=vec2(-.46*source.x,-.44-.26*source.y);
+  float through=spot((lightUVs-focus)*vec2(1.38,2.15));
   float edge=pow(max(0.,1.-z),4.);
   float cloud=mix(dye.w,nextShape.y,fuse);
   vec3 c=trans*(.46-.18*n.y+.46*through)+syrup*(.15+.17*cloud);
   c+=through*through*sqrt(syrup)*.29;
   c+=vec3(.36,.27,.25)*cloud*(.6+.4*n.y);
-  c+=bounce*(.09+edge*.34);
-  // At grazing incidence a narrow, inverted image of the other side wraps round the skin.
-  vec2 bend=world+body.z*n.xy*(1.28-1.44*z);
-  vec4 borrowed=texture(neighbours,lightUV(bend));
-  float rail=abs(bend.x)-.504;
-  float glass=exp(-rail*rail*5100.)*(1.-smoothstep(rimY,rimY+.02,bend.y));
-  vec3 reflection=borrowed.rgb*(.5+.44*sqrt(syrup))+vec3(.9,.82,.69)*glass;
-  float thin=(1.-smoothstep(.32,.68,z))*(1.-cloud);
-  c=mix(c,reflection+.48*c,thin*.63);
+  c+=bounce*(.06+edge*.18);
+  // Read across the real contact face, then spread the transmitted colour under the skin.
+  vec2 rim=body.xy+contour;
+  vec2 across=lightUV(rim+.21*body.z*n.xy);
+  vec2 tangent=vec2(-n.y,n.x)*body.z*.10;
+  vec4 wet=.5*texture(neighbours,across);
+  wet+=.25*(texture(neighbours,across+tangent)+texture(neighbours,across-tangent));
+  float rail=abs(rim.x)-.504;
+  float glass=exp(-rail*rail*780.)*(1.-smoothstep(rimY,rimY+.02,rim.y));
+  float thin=(1.-smoothstep(.18,.76,z))*(1.-cloud);
+  vec3 reflection=wet.rgb*(.46+.34*sqrt(syrup))+vec3(.88,.78,.65)*glass;
+  c+=reflection*thin*.43;
   float s=sin(mould.w), co=cos(mould.w);
   vec3 inner=n;
   inner.xy=mat2(co,-s,s,co)*n.xy;
@@ -105,13 +118,15 @@ void main() {
   spec+=vec3(.98,.87,.69)*(.54*spot((n.xy-vec2(.79,.32))*vec2(19.,4.5))+
       .68*spot((n.xy-vec2(.42,-.83))*vec2(8.,30.)));
   c*=1.-.38*smoothstep(.34,.73,lightUVs.y);
-  c+=.23*sqrt(syrup)*spot((lightUVs-vec2(.03,-.71))*vec2(1.6,6.));
+  c+=.16*sqrt(syrup)*spot((lightUVs-focus+vec2(0.,.18))*vec2(1.6,6.));
+  c*=light;
+  c+=syrup*(side*.12+floorLight*.19);
   c+=spec*(1.-.51*c);
   c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.19,.54,z))*.82);
   c+=edge*(vec3(.39,.35,.37)+.66*syrup)*(.25+.72*abs(n.y));
-  c+=reflection*thin*.18;
-  vec4 contact=texture(neighbours,lightUV(world+.078*body.z*n.xy));
-  c*=1.-.73*(1.-fuse)*smoothstep(.39,.86,contact.a)*(1.-smoothstep(.03,.245,z));
+  c+=reflection*thin*.32;
+
+  c*=1.-.73*(1.-fuse)*smoothstep(.32,.8,wet.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck*(1.-fuse));
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;

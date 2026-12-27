@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferGeometry, Camera, GLSL3, InstancedBufferGeometry, Mesh,
+  AdditiveBlending, BufferGeometry, Camera, GLSL3, Mesh,
   PlaneGeometry, RawShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { JAR } from '../contract'
@@ -57,32 +57,15 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   }
 
   const plane = new PlaneGeometry(2, 2)
-  const quads = new InstancedBufferGeometry()
-  quads.setIndex(plane.index)
-  quads.setAttribute('position', plane.attributes.position)
-  const halos = mesh(quads, `
-    out vec2 uv;
-    flat out vec3 tint;
-    void main(){
-      vec4 body=readBody(0);
-      vec4 join=readBody(6);
-      float fuse=smoothstep(.53,.98,join.z);
-      vec2 p=body.xy+.5*join.xy*fuse+position.xy*body.z*3.*mix(1.,1./readBody(9).x,fuse);
-      gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
-      uv=position.xy*3.;
-      vec4 next=readBody(7);
-      float melt=join.z;
-      tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
-      tint*=1.+.6*next.w+.22*melt*melt-.46*fuse;
-    }`, `
+  const halos = mesh(dome(1), '#define LIGHT\n' + bodyVertex, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
     flat in vec3 tint;
     void main(){
       float d=dot(uv,uv);
-      outColor=vec4(tint*.72*exp(-d*.68),1.);
-      float shade=.76-.3*uv.y;
-      silhouettes=vec4(tint*shade,1.)*(1.-smoothstep(.885,1.11,d));
+      outColor=vec4(tint*.57,.36)*exp(-d*.63);
+      float edge=1.-smoothstep(.62,1.52,d);
+      silhouettes=vec4(tint,1.)*edge;
     }`)
   halos.material.transparent = true
   halos.material.blending = AdditiveBlending
@@ -104,7 +87,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
-      jelly.geometry.instanceCount = quads.instanceCount = bodies.count
+      jelly.geometry.instanceCount = halos.geometry.instanceCount = bodies.count
       gpu.setRenderTarget(lights)
       gpu.clear()
       gpu.render(halos, camera)
@@ -116,7 +99,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     },
     dispose() {
       for (const obj of [back, jelly, front, halos]) obj.material.dispose()
-      for (const buffer of [jelly.geometry, quads, plane, bodies.texture, lights]) buffer.dispose()
+      for (const buffer of [jelly.geometry, halos.geometry, plane, bodies.texture, lights]) buffer.dispose()
       gpu.dispose()
     },
   }

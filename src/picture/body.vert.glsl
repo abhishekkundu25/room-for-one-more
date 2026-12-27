@@ -1,17 +1,26 @@
+#ifdef LIGHT
+out vec2 uv;
+flat out vec3 tint;
+#else
+flat out vec3 body;
+out vec2 contour;
 out vec3 normal;
 out vec3 local;
 out vec2 world;
 flat out vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape;
-flat out vec3 body;
+#endif
+vec3 origin;
 
 vec2 point(int i) {
   int j = (i+24)%24;
   vec4 pair = readBody(10+j/2);
-  return (j%2==0 ? pair.xy : pair.zw) - body.xy;
+  return (j%2==0 ? pair.xy : pair.zw) - origin.xy;
 }
 
 void main() {
   vec4 info = readBody(0);
+  origin=info.xyz;
+#ifndef LIGHT
   body=info.xyz;
   dye=readBody(1);
   bits=readBody(2);
@@ -22,6 +31,7 @@ void main() {
   nextDye=readBody(7);
   nextBits=readBody(8);
   nextShape=readBody(9);
+#endif
 
   // Uniform cubic B-spline. Restore the radius it removes from a regular 24-gon.
   int i=int(position.x);
@@ -29,6 +39,17 @@ void main() {
   float t=fract(position.x), r=position.y, z=position.z;
   vec2 u=.5*(c-a), v=.5*(a-2.*b+c), w=(3.*(b-c)+d-a)/6.;
   vec2 ray=1.01149*((a+4.*b+c)/6.+t*(u+t*(v+t*w)));
+#ifdef LIGHT
+  vec4 next=readBody(7);
+  float melt=readBody(6).z;
+  tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
+  tint*=1.+.51*next.w-.13*melt*melt;
+  vec2 p=origin.xy+ray*r*3.;
+  if(readBody(6).w==3.) p.y-=.052*(1.-smoothstep(.28,1.,origin.y));
+  gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
+  uv=r*3.*vec2(cos(position.x*.261799388),sin(position.x*.261799388));
+#else
+  contour=ray;
   vec2 tangent=u+t*(2.*v+3.*t*w);
   vec2 radialNormal=normalize(ray+vec2(1e-8));
   vec2 n=mix(radialNormal,normalize(vec2(tangent.y,-tangent.x)+vec2(1e-8)),.3+.52*r*r);
@@ -53,4 +74,5 @@ void main() {
   }
   if(join.w==3.) world.y-=.052*(1.-smoothstep(.28,1.,body.y));
   gl_Position=project(world,local.z*body.z);
+#endif
 }
