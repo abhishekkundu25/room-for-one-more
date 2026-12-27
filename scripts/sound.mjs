@@ -8,7 +8,7 @@ const rate = 48000;
 
 export async function studio() {
   await build({
-    configFile: false, logLevel: "error",
+    configFile: false, publicDir: false, logLevel: "error",
     build: { outDir: dir + "/build", lib: { entry: "scripts/sound-game.mjs", name: "jar", formats: ["iife"], fileName: () => "sound.js" } },
   });
   const browser = await (process.argv.includes("--webkit") ? webkit : chromium).launch();
@@ -63,8 +63,9 @@ export async function studio() {
   };
 }
 
-async function record({ rate, seconds, events, music = true, fill = 0 }) {
-  const live = events ? null : window.jar.round();
+async function record({ rate, seconds, events, music = true, fill = 0, single }) {
+  const specimen = single !== undefined ? window.jar.specimen(single) : null;
+  const live = events || specimen ? null : window.jar.round();
   function play(game, frame, hear) {
     if (frame % 54 === 0 && game.state.phase === "ready") {
       game.aim(.43 * Math.cos(frame * .31));
@@ -117,7 +118,7 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
       longest = Math.max(longest, event.chain);
     }
     const start = performance.now();
-    sound.hear(event, live.jar.jellies);
+    sound.hear(event, (live || specimen).jar.jellies);
     cost += performance.now() - start;
   }
   const ms = [];
@@ -125,6 +126,7 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
     now = frame / 60;
     cost = 0;
     if (live) play(live, frame, hear);
+    if (specimen) specimen.step(frame, hear);
     const t = performance.now();
     while (events && cursor < events.length && events[cursor].at <= now + 1e-6) {
       const e = events[cursor++];
@@ -153,7 +155,7 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
         sound.hear(e, j);
       }
     }
-    sound.step(1 / 60, live || game);
+    sound.step(1 / 60, live || specimen || game);
     ms.push(performance.now() - t + cost);
   }
   const audio = await ctx.startRendering();
@@ -219,6 +221,7 @@ if (import.meta.main) {
   try {
     console.log("Silent device, ms", await s.wake());
     save("chain", await s.render(chain(10)));
+    save("bounce", await s.render({ single: 0, seconds: 5.5, music: false }));
     const game = await s.render({});
     save("game", game);
     save("phone", { data: phone(game.data) });

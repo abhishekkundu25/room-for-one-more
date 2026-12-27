@@ -90,18 +90,19 @@ export function voices(ctx: AudioContext) {
     tone(out, at, f * 3, gain * .19, .006, .085);
   }
 
+  // Adjacent harmonics carry the missing bass on a small speaker.
+  function harmonics(out: AudioNode, at: number, f: number, level: number, size: number) {
+    const n = Math.ceil(330 / f);
+    tone(out, at, n * f, level, .009, .023 + .076 * size, n * f * 1.21);
+    tone(out, at, (n + 1) * f, level * .67, .014, .022 + .064 * size, (n + 1) * f * 1.21);
+  }
+
   function body(out: AudioNode, at: number, kind: number, gain: number) {
     const size = kind / (KINDS - 1);
     const f = hz(KINDS - 1 - kind) / 2;
     tone(out, at, f, gain, .004 + size * .005, .032 + .052 * size, f * 1.84);
     tone(out, at + .007, f * 2, gain * .34, .004, .03 + .025 * size, f * 2.65);
-    // Adjacent harmonics carry the missing bass on a small speaker.
-    if (size >= .3) {
-      const n = Math.ceil(330 / f);
-      const level = gain * (.12 + .34 * size);
-      tone(out, at, n * f, level, .009, .023 + .076 * size, n * f * 1.21);
-      tone(out, at, (n + 1) * f, level * .67, .014, .022 + .064 * size, (n + 1) * f * 1.21);
-    }
+    if (size >= .3) harmonics(out, at, f, gain * (.12 + .34 * size), size);
     bubble(out, at + .022 + .017 * size, 350 + 1.4 * f, gain * .31);
   }
 
@@ -149,8 +150,8 @@ export function voices(ctx: AudioContext) {
       body(out, at, kind, .052);
       bubble(out, at + .036, 482 - 19 * kind, .022);
     },
-    shiver(at: number, x: number, strength: number) {
-      const out = pan(x * 1.6);
+    shiver(at: number, x: number, strength: number, over: boolean) {
+      const out = pan(Math.max(-1, Math.min(1, x * 1.6)), over ? ending : play);
       const gain = Math.sqrt(strength);
       mist(out, at, 680, .042 * gain, .011, .028);
       tone(out, at, 314, .01 * gain, .013, .025, 475);
@@ -160,6 +161,7 @@ export function voices(ctx: AudioContext) {
       const f = hz(4 - kind), gain = release ? .043 : .085;
       tone(out, at, f, gain, .01, .071, f * (release ? .64 : 1.64));
       tone(out, at, f * 2, gain * .43, .014, .053, f * (release ? 1.32 : 2.85));
+      if (kind >= 3) harmonics(out, at, f, gain * .36, .58);
       bubble(out, at + .026, 420 - 19 * kind, gain * .28);
     },
     melt(at: number, x: number) {

@@ -4,7 +4,7 @@ import type { voices } from "./voices";
 export function motion(band: ReturnType<typeof voices>) {
   const wave = new Float32Array(MOST);
   let nextWave = 0, nextSqueeze = 0, pressed = false, holdUntil = 0;
-  let finger = 0, nextTouch = 0, touchKind = 0, touchX = 0;
+  let finger = 0, depth = 0, nextTouch = 0, touchKind = 0, touchX = 0;
   let landing = 0, weight = 0, tip = 0, base = 0, direction = 0;
   let gap = 0;
 
@@ -38,10 +38,16 @@ export function motion(band: ReturnType<typeof voices>) {
     let inGap = false, moving = false;
     for (let i = 0; i < j.end; i++) {
       const id = j.id[i];
-      if (!id || j.place[i] !== 2) {
+      if (!id || (j.place[i] !== 2 && !(over && j.place[i] === 3))) {
         wave[i] = 0;
         continue;
       }
+      const shock = j.shiver?.[i] ?? 0;
+      if (shock > ripple && shock - wave[i] > .075) {
+        ripple = shock;
+        front = i;
+      }
+      wave[i] = shock;
       if (over) {
         const touch = j.poke?.[i] ?? 0;
         if (touch > poke) {
@@ -50,19 +56,14 @@ export function motion(band: ReturnType<typeof voices>) {
         }
         continue;
       }
-      const shock = j.shiver?.[i] ?? 0;
-      if (shock > ripple && wave[i] < .035 && shock >= .035) {
-        ripple = shock;
-        front = i;
-      }
-      wave[i] = shock;
       const r = RADIUS[j.kind[i]];
       if (j.y[i] > JAR.rim - .18 * r && Math.abs(j.x[i]) > .5 - r) holdUntil = at + .24;
       if (j.press[i] > pressure) {
         pressure = j.press[i];
         side = j.x[i];
       }
-      if (j.melt[i] || (id !== landing && id !== gap && (j.vy[i] > -.14 || j.press[i] < .14))) continue;
+      const descending = j.vy[i] < -.14 && j.press[i] > .14;
+      if (j.melt[i] || (id !== landing && id !== gap && !descending)) continue;
 
       let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
       for (let p = 2 * i * RING; p < 2 * (i + 1) * RING; p += 2) {
@@ -76,7 +77,7 @@ export function motion(band: ReturnType<typeof voices>) {
         moving = true;
         swing(at, j.kind[i], j.x[i], width - height);
       }
-      if (!gap && width < .89 && height > 1.05 && j.vy[i] < -.14 && j.press[i] > .14) {
+      if (!gap && descending && width < .89 && height > 1.05) {
         gap = id;
         if (at >= nextSqueeze) band.squeeze(at, j.x[i]);
         nextSqueeze = at + .35;
@@ -89,24 +90,26 @@ export function motion(band: ReturnType<typeof voices>) {
     if (!inGap) gap = 0;
     if (!moving) landing = 0;
 
+    // Follow the advancing edge of a wave without counting every contact as an impact.
+    if (ripple && at >= nextWave && (!over || finger || poke)) {
+      band.shiver(at, j.x[front], ripple, over);
+      nextWave = at + .027;
+    }
     if (over) {
-      if (poke > .06 && j.id[slot] !== finger && at >= nextTouch) {
+      if (poke > .06 && (finger || poke >= depth) && j.id[slot] !== finger && at >= nextTouch) {
         finger = j.id[slot];
         touchKind = j.kind[slot];
         touchX = j.x[slot];
         band.poke(at, touchKind, touchX, false);
         nextTouch = at + .08;
-      } else if (finger && poke < .025) {
+      } else if (finger && (poke < .025 || (j.id[slot] === finger && poke < depth * .8))) {
         band.poke(at, touchKind, touchX, true);
         finger = 0;
       }
+      depth = poke;
       return;
     }
-    finger = 0;
-    if (ripple && at >= nextWave) {
-      band.shiver(at, j.x[front], ripple);
-      nextWave = at + .048;
-    }
+    finger = depth = 0;
     if (!pressed && pressure > .68 && at >= nextSqueeze) {
       band.squeeze(at, side);
       nextSqueeze = at + 1.4;

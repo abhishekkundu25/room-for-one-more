@@ -29,7 +29,7 @@ function pitch(data, from) {
   const window = Array.from({ length: 480 }, (_, i) =>
     data.readInt16LE(4 * (start + 10 * i)) * (1 - Math.cos(2 * Math.PI * i / 480)));
   let peak = 0, hz = 0;
-  for (let f = 120; f <= 1200; f += 2) {
+  for (let f = 46; f <= 1200; f += 2) {
     const c = 2 * Math.cos(2 * Math.PI * f / 4800);
     let x = 0, y = 0;
     for (const v of window) [x, y] = [v + c * x - y, x];
@@ -203,4 +203,16 @@ test("a whole pile shivering together stays as quiet as a single shiver", async 
   assert.ok(one.peak > .006 && one.peak < .1);
   sameAudio(all.data, one.data);
   assert.equal(rms(all.data, .4, 1), 0);
+});
+
+test("a real drop rings, settles, then responds to a press and release", async () => {
+  for (const single of [0, 8]) {
+    const { data } = await s.render({ single, seconds: 5.5, music: false });
+    assert.ok(rms(data, .9, 1.15) > .001);
+    assert.equal(rms(data, 2.8, 3), 0);
+    assert.ok(rms(data, 4, 4.15) > .035);
+    assert.ok(rms(phone(data), 4, 4.15) > .018);
+    assert.ok(rms(data, 4.5, 4.55) > .025);
+    assert.equal(rms(data, 5.3, 5.5), 0);
+  }
 });
