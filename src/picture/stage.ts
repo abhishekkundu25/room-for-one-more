@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { JAR } from '../contract'
 import { Bodies, dome } from './body'
+import { makeBeads, flight, water } from './beads'
 import type { Frame } from './frame'
 import { INSIDE } from './kinds/inside'
 import bodyVertex from './body.vert.glsl?raw'
@@ -71,6 +72,9 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   halos.material.transparent = true
   halos.material.blending = AdditiveBlending
   halos.material.premultipliedAlpha = true
+  const beads = makeBeads(plane)
+  const wet = mesh(beads.geometry, flight, water)
+  wet.material.transparent = wet.material.premultipliedAlpha = true
   const back = mesh(plane, screen, glass)
   const front = mesh(plane, screen, '#define FRONT\n' + glass)
   front.material.transparent = front.material.premultipliedAlpha = true
@@ -79,7 +83,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   jelly.material.depthTest = jelly.material.depthWrite = true
 
   return {
-    uniforms,
+    uniforms, beads,
     resize(width: number, height: number, density: number) {
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
@@ -97,10 +101,11 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.render(back, camera)
       gpu.render(jelly, camera)
       gpu.render(front, camera)
+      if (beads.active(uniforms.time.value)) gpu.render(wet, camera)
     },
     dispose() {
-      for (const obj of [back, jelly, front, halos]) obj.material.dispose()
-      for (const buffer of [jelly.geometry, halos.geometry, plane, bodies.texture, lights]) buffer.dispose()
+      for (const obj of [back, jelly, front, halos, wet]) obj.material.dispose()
+      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights]) buffer.dispose()
       gpu.dispose()
     },
   }

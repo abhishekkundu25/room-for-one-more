@@ -31,8 +31,14 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       return frame.onScreen(x, y)
     },
     hear(event) {
-      if (event.kind === 'land') speed = Math.max(-1.3, speed - event.force ** 2)
-      if (event.kind === 'merge' && event.slot >= 0) bodies.born[event.slot] = 1
+      if (event.kind === 'land') {
+        speed = Math.max(-1.3, speed - event.force ** 2)
+        if (event.force > .6) stage.beads.splash(event.x, event.y, Math.round(2 + 7.5 * (event.force - .6)), time.value)
+      }
+      if (event.kind === 'merge' && event.slot >= 0) {
+        bodies.born[event.slot] = 1
+        stage.beads.splash(event.x, event.y, 2 + Math.floor(event.of / 3), time.value)
+      }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
     },
     draw(dt, game, faces) {
@@ -56,7 +62,9 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         speed = (speed - 410 * step * lean.value.y) * Math.exp(-step * 15)
         lean.value.y += speed * step
       }
-      if (!game.state.drops && game.state.phase === 'ready') eclipse.value.z = 0
+      const start = !game.state.drops && game.state.phase === 'ready'
+      if (start) eclipse.value.z = 0
+      if (start || still.matches) stage.beads.clear()
       stage.paint(frame)
     },
     dispose: stage.dispose,
