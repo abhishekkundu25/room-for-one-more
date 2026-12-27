@@ -1,5 +1,6 @@
 import "./page/page.css";
 import { JAR, RADIUS, type GameEvent, type Keep, type Mode } from "./contract";
+import { makeJuice } from "./juice";
 import { makeJar } from "./jar";
 import { makeGame } from "./rules";
 import { makeFaces } from "./faces";
@@ -29,9 +30,18 @@ hint.textContent = "Press the jelly to squeeze it.";
 el("end").querySelector(".photo")!.append(hint);
 
 const game = makeGame(makeJar, keep, () => new Date());
+const juice = makeJuice(0);
 const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
+
+const star = el("star");
+star.onpointerdown = e => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  controls.float();
+};
+star.onclick = controls.float;
 
 let muted = keep.get("mute") === "1", music = keep.get("music") !== "0";
 function audio() {
@@ -112,7 +122,7 @@ for (const id of ["save", "share"]) {
   el(id).onclick = async () => {
     try {
       // Copy in the same turn as the draw. WebGL may discard the pixels immediately after.
-      picture.draw(0, game, faces);
+      picture.draw(0, game, faces, juice);
       await photo(canvas, game, picture, id === "share");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) el(id).textContent = "Try again";
@@ -122,6 +132,7 @@ for (const id of ["save", "share"]) {
 
 let placeTitle = false;
 function show() {
+  star.hidden = !game.state.hasStar;
   title.hidden = game.state.drops > 0;
   placeTitle = !title.hidden;
   title.classList.remove("melt");
@@ -137,6 +148,7 @@ function start(mode: Mode) {
   drawer.close();
   controls.reset();
   clearAwards();
+  juice.clear();
   game.start(mode);
   show();
   canvas.focus();
@@ -155,6 +167,10 @@ function hear(event: GameEvent) {
   picture.hear(event);
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
+  juice.hear(event, game.jar.jellies);
+  if (event.kind === "star") star.hidden = false;
+  if (event.kind === "out" || event.kind === "float") star.hidden = true;
+  if (event.kind === "float" && !event.on) controls.cancel();
   if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
   if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
   if (event.kind === "found") discover(event.of);
@@ -191,8 +207,9 @@ function draw(time: number) {
     controls.step(dt);
     game.step(dt, hear);
     faces.step(dt, game.jar.jellies, game.state.danger);
+    juice.step(dt, game.jar.jellies, !!game.state.floats);
     sound.step(dt, game);
-    picture.draw(dt, game, faces);
+    picture.draw(dt, game, faces, juice);
     if (placeTitle) {
       // Only after the draw has the camera come back from the previous spill.
       const ceiling = picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y;
@@ -206,7 +223,7 @@ function draw(time: number) {
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
   placeTitle = game.state.drops === 0;
-  if (paused()) picture.draw(0, game, faces);
+  if (paused()) picture.draw(0, game, faces, juice);
   if (game.state.phase === "over") placeResult();
 }
 window.addEventListener("resize", resize);

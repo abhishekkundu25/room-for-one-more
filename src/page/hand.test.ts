@@ -56,3 +56,29 @@ it("leaves a tap in the skin for at least a frame but clears it on interruption"
   canvas.onpointercancel!(finger);
   expect(poke).toHaveBeenLastCalledWith(0, 0, 0);
 });
+
+it("keeps two throws separate and never drops when a float ends during a drag", () => {
+  const { canvas, game, controls, finger } = setup(false);
+  canvas.focus = vi.fn();
+  Object.assign(game.state, { hasStar: true });
+  game.jar.grab = vi.fn(() => 0);
+  game.jar.drag = vi.fn();
+  game.jar.letGo = vi.fn();
+  const other = { ...finger, pointerId: 2, isPrimary: false, clientX: 250 };
+  canvas.onpointerdown!(finger);
+  controls.float();
+  canvas.onpointerup!(finger);
+  canvas.onpointerdown!(finger);
+  canvas.onpointerdown!(other);
+  expect(game.jar.grab).toHaveBeenCalledWith(.25, .5, 0);
+  expect(game.jar.grab).toHaveBeenCalledWith(-.25, .5, 1);
+  canvas.onpointercancel!(finger);
+  expect(game.jar.letGo).toHaveBeenCalledWith(0);
+  canvas.onpointermove!({ ...other, clientY: 300 });
+  expect(game.jar.drag).toHaveBeenCalledWith(-.25, 1, 1);
+  controls.cancel();
+  expect(game.jar.letGo).toHaveBeenCalledWith(1);
+  game.step(10, () => {});
+  canvas.onpointerup!(other);
+  expect(game.state.drops).toBe(0);
+});

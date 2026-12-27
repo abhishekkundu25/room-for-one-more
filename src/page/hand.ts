@@ -2,6 +2,7 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
+  const fingers = [-1, -1];
   let pressing = false, held = 0;
   const j = game.jar.jellies;
   for (let i = 0; i < j.end; i++) {
@@ -18,25 +19,53 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     aim(e.pointerType === "touch" ? x + at - last : at);
     last = at;
   }
-  function press(e: PointerEvent) {
+  function height(e: PointerEvent) {
     const floor = picture.onScreen(0, 0).y;
     const scale = floor - picture.onScreen(0, 1).y;
-    game.jar.poke?.(picture.jarX(e.clientX), (floor - e.clientY) / scale, 1);
+    return (floor - e.clientY) / scale;
+  }
+  function press(e: PointerEvent) {
+    game.jar.poke?.(picture.jarX(e.clientX), height(e), 1);
     pressing = true;
   }
   function release() {
     if (pressing) game.jar.poke?.(0, 0, 0);
     pressing = false;
   }
+  function free(f: 0 | 1) {
+    if (fingers[f] !== -1) game.jar.letGo?.(f);
+    fingers[f] = -1;
+  }
   function cancel() {
+    free(0);
+    free(1);
     release();
     pointer = -1;
     direction = 0;
   }
+  function float() {
+    if (!game.state.hasStar || paused()) return;
+    game.float?.();
+    if (game.state.floats) {
+      cancel();
+      canvas.focus();
+    }
+  }
   canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onpointerdown = e => {
-    if (e.button !== 0 || !e.isPrimary || pointer !== -1) return;
+    if (e.button !== 0) return;
+    if (game.state.floats) {
+      const f = fingers[0] === -1 ? 0 : 1;
+      if (fingers[f] !== -1) return;
+      const slot = game.jar.grab?.(picture.jarX(e.clientX), height(e), f);
+      if (slot !== undefined && slot >= 0) {
+        fingers[f] = e.pointerId;
+        canvas.setPointerCapture(e.pointerId);
+      }
+      return;
+    }
+    if (!e.isPrimary || pointer !== -1) return;
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
     if (game.state.phase === "over") {
@@ -48,6 +77,11 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     aim(last);
   };
   canvas.onpointermove = e => {
+    if (game.state.floats) {
+      const f = fingers.indexOf(e.pointerId);
+      if (f === 0 || f === 1) game.jar.drag?.(picture.jarX(e.clientX), height(e), f);
+      return;
+    }
     if (game.state.phase === "over") {
       if (pointer === e.pointerId) press(e);
       return;
@@ -55,6 +89,8 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (pointer === e.pointerId || (pointer === -1 && e.pointerType === "mouse")) move(e);
   };
   canvas.onpointerup = e => {
+    const f = fingers.indexOf(e.pointerId);
+    if (f === 0 || f === 1) free(f);
     if (pointer !== e.pointerId) return;
     pointer = -1;
     if (game.state.phase === "over") {
@@ -65,6 +101,8 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     game.drop();
   };
   canvas.onpointercancel = canvas.onlostpointercapture = e => {
+    const f = fingers.indexOf(e.pointerId);
+    if (f === 0 || f === 1) free(f);
     if (e.pointerId === pointer) cancel();
   };
   window.addEventListener("blur", cancel);
@@ -74,6 +112,11 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (paused()) return;
     if (e.code === "KeyR" && !e.repeat) restart();
     if (game.state.phase === "over") return;
+    if (e.code === "KeyF" || e.code === "ArrowUp") {
+      e.preventDefault();
+      if (!e.repeat) float();
+    }
+    if (game.state.floats) return;
     if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       e.preventDefault();
       canvas.focus();
@@ -89,7 +132,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (e.code === "ArrowLeft" || e.code === "ArrowRight") direction = 0;
   });
   return {
-    cancel,
+    cancel, float,
     reset() { cancel(); x = 0; },
     step(dt: number) {
       if (direction) aim(x + direction * dt * .8);
