@@ -1,4 +1,4 @@
-import { JAR, MOST, RADIUS, RING, type Band, type JarEvent, type MakeJar, type JarSave } from "../contract.ts";
+import { JAR, MOST, RADIUS, RING, type Band, type Guest, type JarEvent, type MakeJar, type JarSave } from "../contract.ts";
 
 const HZ = 120,
   rim = JAR.rim,
@@ -22,6 +22,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   const floats = () => new Float32Array(MOST);
   const id = new Int32Array(MOST),
     kind = new Int8Array(MOST),
+    guest = new Uint8Array(MOST),
     place = new Uint8Array(MOST);
   const x = floats(),
     y = floats(),
@@ -141,7 +142,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   }
   const landEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "land" as const, slot, x: 0, y: 0, force: 0 }));
   const meltEvent = Array.from({ length: MOST }, (_, a) => ({ kind: "melt" as const, a, b: 0, x: 0, y: 0 }));
-  const mergeEvent = Array.from({ length: MOST }, () => ({ kind: "merge" as const, of: 0, slot: 0, x: 0, y: 0 }));
+  const mergeEvent = Array.from({ length: MOST }, () => ({
+    kind: "merge" as const,
+    guest: 0 as Guest,
+    of: 0,
+    slot: 0,
+    x: 0,
+    y: 0,
+  }));
   const outEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "out" as const, slot, side: 1 as 1 | -1 }));
 
   function remove(i: number) {
@@ -151,6 +159,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
     if (bands[0].slot === i) bands[0].slot = -1;
     if (bands[1].slot === i) bands[1].slot = -1;
+    guest[i] = 0;
     id[i] = 0;
     if (mate[i] >= 0) {
       melt[mate[i]] = 0;
@@ -425,7 +434,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         nx = d ? dx / d : 0,
         ny = d ? dy / d : 1;
       let depth = support(i, nx, ny) + support(j, nx, ny) - d;
-      if (place[i] !== 3 && place[j] !== 3 && kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0) {
+      const match =
+        guest[i] === 1 ? kind[j] < RADIUS.length - 1 : guest[j] === 1 ? kind[i] < RADIUS.length - 1 : kind[i] === kind[j];
+      if (place[i] !== 3 && place[j] !== 3 && match && mate[i] < 0 && mate[j] < 0) {
         if (floating && depth > -0.42 * sum) {
           const tug = 0.016;
           vx[i] += nx * tug;
@@ -586,11 +597,13 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   }
 
   function merge(i: number, j: number, heard: Hear) {
-    const cx = (x[i] + x[j]) / 2,
-      cy = (y[i] + y[j]) / 2,
-      of = kind[i];
-    const dx = (vx[i] + vx[j]) / 2,
-      dy = (vy[i] + vy[j]) / 2,
+    const special = Math.max(guest[i], guest[j]) as Guest;
+    const w = kind[i] === kind[j] ? 0.5 : radius[i] ** 2 / (radius[i] ** 2 + radius[j] ** 2);
+    const cx = x[i] * w + x[j] * (1 - w),
+      cy = y[i] * w + y[j] * (1 - w),
+      of = guest[i] === 1 ? kind[j] : kind[i];
+    const dx = vx[i] * w + vx[j] * (1 - w),
+      dy = vy[i] * w + vy[j] * (1 - w),
       omega = (spin[i] + spin[j]) / 2;
     const ex = (x[j] - x[i]) / 2,
       ey = (y[j] - y[i]) / 2,
@@ -621,6 +634,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       b[slot] = q * 2 * ex * ey;
     }
     const e = mergeEvent[i];
+    e.guest = special;
     e.slot = slot;
     e.of = of;
     e.x = cx;
@@ -782,6 +796,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     launch,
     bendX,
     bendY,
+    guest,
   ];
   function save() {
     const jellies = [];
@@ -838,7 +853,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         i >= MOST ||
         id[i] ||
         !RADIUS[body.kind] ||
-        (body.motion.length !== 24 && body.motion.length !== columns.length) ||
+        (body.motion.length !== 24 && body.motion.length !== 30 && body.motion.length !== columns.length) ||
         !body.motion.every(Number.isFinite)
       )
         throw Error("Invalid jelly");
@@ -865,6 +880,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       },
       id,
       bands,
+      guest,
       kind,
       x,
       y,
@@ -918,8 +934,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     letGo(f = 0) {
       bands[f].slot = -1;
     },
-    hold(of, at) {
+    tame(slot) {
+      guest[slot] = 0;
+    },
+    hold(of, at, special = 0) {
       if (held >= 0 && kind[held] === of) {
+        guest[held] = special;
         aim(at);
         return held;
       }
@@ -927,7 +947,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       // Continuing after a spill keeps the pile and clears the table.
       for (let i = 0; i < end; i++) if (id[i] && place[i] === 3 && y[i] < radius[i] * 1.25) remove(i);
       held = birth(of, clamp(at, 0.5 - RADIUS[of]), rim + 0.17, 0);
-      if (held >= 0) a[held] = -0.065;
+      if (held >= 0) {
+        a[held] = -0.065;
+        guest[held] = special;
+      }
       aim(at);
       return held;
     },
