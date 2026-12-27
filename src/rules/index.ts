@@ -143,7 +143,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
 
   function word(text: string, x: number, y: number, size: number) {
     heard({ kind: "word", text, x, y, size });
-    silence = 1.5;
+    silence = 7;
   }
 
   function listen(event: JarEvent) {
@@ -179,11 +179,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       goals.reach("chain", chain, heard);
       if (of >= 7 || chain === 4) slowDown();
     }
-    if (!silence) {
+    if (!silence && !state.floats) {
       if (event.guest === 2) word("Gold ×10", x, y, 2);
-      else if (event.guest === 1) word("Wild!", x, y, 1);
+      else if (event.guest === 1 && of >= 5) word("Wild +1", x, y, 1);
       else if (of >= 7 && of < 10) word(of === 9 ? "Giant!" : "Huge!", x, y, 3);
-      else if (!state.floats && chain >= 3) word(chain + " in a row!", x, y, 2);
+      else if (chain >= 4) word(chain + " in a row!", x, y, 2);
     }
     state.total += gain;
     heard({ kind: "score", gain, total: state.total, chain, x, y, of });
@@ -215,7 +215,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (edge >= 0) {
       events.push({ kind: "word", text: "Saved!", x: j.x[edge], y: j.y[edge], size: 3 });
       goals.reach("rescue", 1, queue);
-      silence = 1.5;
+      silence = 7;
       edge = -1;
     }
     goals.reach("crowd", count, queue);
@@ -230,6 +230,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       jar.step(dt, heard);
       return;
     }
+    goals.step(dt);
     const before = state.total;
     const elapsed = dt * state.pace;
     if (secret > 0) {
@@ -314,6 +315,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       if (state.floats || state.phase !== "ready") return;
       state.phase = "falling";
       state.drops++;
+      goals.drop();
       goals.reach("drops", state.drops, queue);
       if (gold && state.drops > gold) {
         const j = jar.jellies;

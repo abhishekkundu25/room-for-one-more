@@ -7,7 +7,7 @@ const steps = [
   ["float", 1, "Tap a star to float"],
   ["air", 2, "Make two merges in one float"],
   ["chain", 3, "Make three merges with one drop"],
-  ["drops", 60, "Keep 60 drops in play"],
+  ["drops", 60, "Drop 60 jellies in one game"],
   ["kind", 7, "Make the eighth kind"],
   ["wild", 1, "Melt a wild jelly"],
   ["gold", 1, "Melt a gold jelly before it fades"],
@@ -19,7 +19,7 @@ const steps = [
   ["rescue", 1, "Save a jelly on the rim with a star"],
   ["air", 5, "Make five merges in one float"],
   ["chain", 5, "Make five merges with one drop"],
-  ["drops", 140, "Keep 140 drops in play"],
+  ["drops", 140, "Drop 140 jellies in one game"],
   ["kind", 9, "Make the tenth kind"],
   ["float", 3, "Use three stars in one game"],
   ["air", 8, "Make eight merges in one float"],
@@ -28,27 +28,29 @@ const steps = [
 ] as const;
 
 export function feats(done = 0) {
+  let active = -1;
   function next() {
-    let count = 0, text = "";
-    for (let i = 0; i < steps.length; i++) {
-      if (done & (1 << i)) count++;
-      else if (!text) text = steps[i][2];
-    }
-    return text ? { text, done: count, of: steps.length } : null;
+    active = steps.findIndex((_, i) => !(done & (1 << i)));
+    if (active < 0) return null;
+    const count = steps.filter((_, i) => done & (1 << i)).length;
+    return { text: steps[active][2], done: count, of: steps.length };
   }
   let current = next();
+  let awarded = false, pause = 0;
   return {
     get bits() { return done; },
     get current() { return current; },
+    step(dt: number) { if (pause > 0) pause -= dt; },
+    drop() { if (pause <= 0) awarded = false; },
     reach(action: typeof steps[number][0], value: number, tell: (e: GameEvent) => void) {
-      const shown = current?.text;
-      for (let i = 0; i < steps.length; i++) {
-        const [what, goal, text] = steps[i];
-        if (done & (1 << i) || what !== action || value < goal) continue;
-        done |= 1 << i;
-        current = next();
-        if (text === shown) tell({ kind: "feat", id: what + goal, text });
-      }
+      if (awarded || active < 0) return;
+      const [what, goal, text] = steps[active];
+      if (what !== action || value < goal) return;
+      done |= 1 << active;
+      awarded = true;
+      pause = 2.5;
+      current = next();
+      tell({ kind: "feat", id: what + goal, text });
     },
   };
 }

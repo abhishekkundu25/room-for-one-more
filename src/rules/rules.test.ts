@@ -331,6 +331,19 @@ describe("the star", () => {
     expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Clear sky" }));
   });
 
+  it("leaves the next feat for another drop and keeps ordinary triples quiet", () => {
+    const { game, events, step } = scene();
+    game.drop();
+    step(.5, merge(1), merge(2), merge(4));
+    expect(game.state.feat?.done).toBe(1);
+    expect(events.some(e => e.kind === "word")).toBe(false);
+    step(3);
+    game.drop();
+    step(.5, merge(4));
+    expect(game.state.feat?.done).toBe(2);
+    expect(events.filter(e => e.kind === "feat")).toHaveLength(2);
+  });
+
   it("slows briefly on four links or a big merge and announces the next feat once", () => {
     const keep = memory(), a = scene(keep);
     const first = a.game.state.feat!;
