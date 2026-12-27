@@ -27,37 +27,67 @@ void main() {
   vec3 n=normalize(normal);
   float z=max(n.z,0.);
   vec2 q=(world-body.xy)/body.z;
-  vec4 bounce=texture(lightMap,lightUV(world+.3*body.z*n.xy));
+  if(join.w==3.) q.y+=.052*(1.-smoothstep(.28,1.,body.y))/body.z;
+  vec3 bounce=texture(lightMap,lightUV(world+.38*body.z*n.xy)).rgb;
+  float melt=join.z;
+  vec3 syrup=dye.rgb;
+  float neck=0.;
+  if(melt>0.){
+    vec2 axis=normalize(join.xy+vec2(1e-7));
+    float along=dot(q-.5*join.xy/body.z,axis);
+    float ripple=.08*sin(9.*q.y+5.*q.x+7.*melt);
+    float spread=smoothstep(-.28,.21,along+1.85*melt-.43+ripple);
+    syrup=mix(syrup,nextDye.rgb,spread);
+    neck=smoothstep(-.92*melt,.12,along)*smoothstep(0.,.54,melt);
+    n=normalize(mix(n,vec3(q-axis*dot(axis,q),local.z+.1),neck));
+    z=max(n.z,0.);
+  }
   float path=local.z*(1.15+.34*n.y);
-  vec3 trans=pow(max(dye.rgb,vec3(.002)),vec3(.45+path));
+  vec3 trans=pow(max(syrup,vec3(.002)),vec3(.45+path));
   float through=spot((q-vec2(.07,-.52))*vec2(1.23,2.15));
   float edge=pow(max(0.,1.-z),4.);
-  vec3 c=trans*(.46-.18*n.y+.46*through)+dye.rgb*(.15+.17*dye.w);
-  c+=through*through*sqrt(dye.rgb)*.29;
+  vec3 c=trans*(.46-.18*n.y+.46*through)+syrup*(.15+.17*dye.w);
+  c+=through*through*sqrt(syrup)*.29;
   c+=vec3(.36,.27,.25)*dye.w*(.6+.4*n.y);
-  c+=bounce.rgb*(.09+edge*.47);
+  c+=bounce*(.09+edge*.34);
+  // At grazing incidence a narrow, inverted image of the other side wraps round the skin.
+  vec2 bend=world+body.z*n.xy*(1.28-1.44*z);
+  vec4 borrowed=texture(neighbours,lightUV(bend));
+  float rail=abs(bend.x)-.504;
+  float glass=exp(-rail*rail*5100.)*(1.-smoothstep(rimY,rimY+.02,bend.y));
+  vec3 reflection=borrowed.rgb*(.5+.44*sqrt(syrup))+vec3(.9,.82,.69)*glass;
+  float thin=(1.-smoothstep(.32,.68,z))*(1.-dye.w);
+  c=mix(c,reflection+.48*c,thin*.63);
   float s=sin(mould.w), co=cos(mould.w);
   vec3 inner=n;
   inner.xy=mat2(co,-s,s,co)*n.xy;
   c=insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,time);
-  c=eye(c,q,n);
+  c=mix(eye(c,q,n),c,smoothstep(.45,.94,melt));
 
   // A large softbox, its two panes, a strip on the right and a warm kicker below.
-  vec2 windowUV=mat2(.90,-.435,.435,.90)*(n.xy-vec2(-.415,.57));
-  float blur=.016+pixel/body.z*.55;
-  vec2 box=abs(windowUV)-vec2(.203,.098);
+  vec2 lightDir=vec2(-.38,.56)-.13*body.xy+vec2(.0,.065)+lean*1.7;
+  vec2 delta=n.xy-lightDir;
+  vec2 windowUV=mat2(.90,-.435,.435,.90)*delta;
+  windowUV.y-=.86*windowUV.x*windowUV.x;
+  windowUV.x*=1.-.75*windowUV.y;
+  float blur=.018+mould.y*.41+pixel/body.z*.55;
+  vec2 box=abs(windowUV)-vec2(.187,.091);
   float pane=1.-smoothstep(-blur,blur,max(box.x,box.y));
   pane*=.23+.77*smoothstep(.004,.01+blur,abs(windowUV.x+.05));
   vec3 spec=vec3(.84,.89,1.)*(.57*pane+.13*spot(windowUV*vec2(3.,5.)));
-  spec+=.73*spot((n.xy-vec2(-.21,.74))*37.);
+  spec+=.73*spot((n.xy-(lightDir+vec2(.22,.135)))*37.);
   spec+=vec3(.98,.87,.69)*(.54*spot((n.xy-vec2(.79,.32))*vec2(19.,4.5))+
       .68*spot((n.xy-vec2(.42,-.83))*vec2(8.,30.)));
   c*=1.-.38*smoothstep(.34,.73,q.y);
-  c+=.23*sqrt(dye.rgb)*spot((q-vec2(.03,-.71))*vec2(1.6,6.));
+  c+=.23*sqrt(syrup)*spot((q-vec2(.03,-.71))*vec2(1.6,6.));
   c+=spec*(1.-.51*c);
-  c=mix(c,.34*dye.rgb+.18*bounce.rgb,(1.-smoothstep(.19,.54,z))*.82);
-  c+=edge*(vec3(.39,.35,.37)+.66*dye.rgb)*(.25+.72*abs(n.y));
-  c*=1.-.85*smoothstep(.38,.65,bounce.a)*(1.-smoothstep(.12,.47,z));
+  c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.19,.54,z))*.82);
+  c+=edge*(vec3(.39,.35,.37)+.66*syrup)*(.25+.72*abs(n.y));
+  c+=reflection*thin*.18;
+  vec4 contact=texture(neighbours,lightUV(world+.078*body.z*n.xy));
+  c*=1.-.73*smoothstep(.39,.86,contact.a)*(1.-smoothstep(.03,.245,z));
+  c=mix(c,syrup*(.88-.3*n.y)+.16,neck);
+  c+=vec3(1.,.78,.5)*(.33*melt*melt+.46*nextDye.w);
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   outColor=vec4(c,aa);
 }

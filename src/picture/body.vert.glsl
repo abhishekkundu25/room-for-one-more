@@ -21,13 +21,15 @@ void main() {
   join=readBody(6);
   nextDye=readBody(7);
 
-  // Catmull-Rom keeps the outline and the moving reflection tangent across a seam.
+  // Uniform cubic B-spline. Restore the radius it removes from a regular 24-gon.
   int i=int(position.x);
   vec2 a=point(i-1), b=point(i), c=point(i+1), d=point(i+2);
   float t=fract(position.x), r=position.y, z=position.z;
-  vec2 u=.5*(c-a), v=.5*(2.*a-5.*b+4.*c-d), w=.5*(3.*(b-c)+d-a);
-  vec2 ray=b+t*(u+t*(v+t*w)), tangent=u+t*(2.*v+3.*t*w);
-  vec2 n=normalize(vec2(tangent.y,-tangent.x)+vec2(1e-8));
+  vec2 u=.5*(c-a), v=.5*(a-2.*b+c), w=(3.*(b-c)+d-a)/6.;
+  vec2 ray=1.01149*((a+4.*b+c)/6.+t*(u+t*(v+t*w)));
+  vec2 tangent=u+t*(2.*v+3.*t*w);
+  vec2 radialNormal=normalize(ray+vec2(1e-8));
+  vec2 n=mix(radialNormal,normalize(vec2(tangent.y,-tangent.x)+vec2(1e-8)),.3+.52*r*r);
   float theta=position.x*.261799388;
   vec2 radial=vec2(cos(theta),sin(theta));
   float phase=theta*mould.x;
@@ -36,7 +38,15 @@ void main() {
   float ridge=r*r*wave;
   local=vec3(r*radial,z*thickness*(1.+ridge));
   normal=vec3(n*r*thickness, z*clamp(dot(ray,n)/body.z,.45,1.65));
-  normal.xy+=r*r*vec2(-n.y,n.x)*sin(phase)*mould.x*mould.y*.53;
-  world=body.xy+ray*r*(1.+.25*ridge)+local.z*body.z*lean;
+  normal.xy+=r*r*vec2(-n.y,n.x)*sin(phase)*mould.x*mould.y*.12;
+  world=body.xy+ray*r*(1.+.125*ridge)+local.z*body.z*lean;
+  if(join.z>0.){
+    vec2 axis=normalize(join.xy+vec2(1e-7));
+    float toward=dot(ray,axis)/body.z;
+    float neck=smoothstep(.02,.86,toward)*smoothstep(0.,.58,join.z);
+    world+=axis*neck*r*body.z*.31;
+    normal.xy-=axis*dot(normal.xy,axis)*neck;
+  }
+  if(join.w==3.) world.y-=.052*(1.-smoothstep(.28,1.,body.y));
   gl_Position=project(world,local.z*body.z);
 }

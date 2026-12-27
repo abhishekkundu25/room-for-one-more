@@ -29,15 +29,18 @@ const stride = 8 + RING / 2
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
+  readonly born = new Float32Array(MOST)
   hand = -1
   count = 0
 
-  update(j: Jellies, faces: Faces) {
+  update(j: Jellies, faces: Faces, dt: number) {
     this.hand = -1
     this.count = 0
     const a = this.data
     for (let i = 0; i < j.end; i++) {
+      this.born[i] = Math.max(0, this.born[i] - dt * 3.8)
       if (!j.id[i]) continue
+      if (j.place[i] !== 2) this.born[i] = 0
       if (!j.place[i]) this.hand = i
       const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
       let p = this.count++ * stride * 4
@@ -70,7 +73,7 @@ export class Bodies {
       a[p++] = j.place[i]
       a.set(LOOKS[Math.min(k + 1, LOOKS.length - 1)].tint, p)
       p += 3
-      a[p++] = j.age[i]
+      a[p++] = this.born[i] ** 2
       for (let n = i * RING * 2; n < (i + 1) * RING * 2; n++) a[p++] = j.ring[n]
     }
     this.texture.needsUpdate = true

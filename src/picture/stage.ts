@@ -2,6 +2,7 @@ import {
   AdditiveBlending, BufferGeometry, Camera, GLSL3, InstancedBufferGeometry, Mesh,
   PlaneGeometry, RawShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
+import { JAR } from '../contract'
 import { Bodies, dome } from './body'
 import type { Frame } from './frame'
 import { INSIDE } from './kinds/inside'
@@ -15,8 +16,9 @@ precision highp int;
 precision highp sampler2D;
 uniform vec4 frame;
 uniform vec2 lean;
-uniform float time, pixel;
-uniform sampler2D lightMap;
+uniform float time, pixel, rimY;
+uniform vec3 aim, eclipse;
+uniform sampler2D lightMap, neighbours;
 vec2 lightUV(vec2 p){return (p-vec2(0.,.75))*.5+.5;}
 `
 const vertex = shared + `
@@ -25,7 +27,7 @@ uniform sampler2D rows;
 vec4 readBody(int i){return texelFetch(rows,ivec2(i,gl_InstanceID),0);}
 vec4 project(vec2 world,float z){return vec4((world-frame.xy)*frame.zw,-z,1.);}
 `
-const fragment = shared + 'out vec4 outColor;\n'
+const fragment = shared + 'layout(location=0) out vec4 outColor;\n'
 const screen = `
 out vec2 world;
 void main(){
@@ -38,11 +40,11 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   gpu.autoClear = false
   gpu.setClearAlpha(0)
   const camera = new Camera()
-  const lights = new WebGLRenderTarget(256, 256, {depthBuffer: false})
+  const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
   const uniforms = {
-    rows: {value: bodies.texture}, lightMap: {value: lights.texture},
+    rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},
-    time: {value: 0}, pixel: {value: 0},
+    time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
   }
   function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {
     const material = new RawShaderMaterial({
@@ -66,13 +68,16 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       vec2 p=body.xy+position.xy*body.z*3.;
       gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);
       uv=position.xy*3.;
-      tint=readBody(1).rgb;
+      tint=readBody(1).rgb+vec3(1.6,1.1,.8)*readBody(7).w;
     }`, `
+    layout(location=1) out vec4 silhouettes;
     in vec2 uv;
     flat in vec3 tint;
     void main(){
       float d=dot(uv,uv);
-      outColor=vec4(tint*.72*exp(-d*.68),.62*exp(-d*.64));
+      outColor=vec4(tint*.72*exp(-d*.68),1.);
+      float shade=.76-.3*uv.y;
+      silhouettes=vec4(tint*shade,1.)*(1.-smoothstep(.885,1.11,d));
     }`)
   halos.material.transparent = true
   halos.material.blending = AdditiveBlending

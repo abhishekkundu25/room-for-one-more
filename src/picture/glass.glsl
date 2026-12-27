@@ -1,5 +1,4 @@
 in vec2 world;
-uniform vec3 aim;
 const vec3 honey=vec3(1.,.72,.46);
 const vec3 sky=vec3(.69,.82,1.);
 float sq(float x){return x*x;}
@@ -46,14 +45,14 @@ void main(){
   float foot=low+.025;
   float turn=max(0.,.003-p.y);
   float wall=length(vec2(max(0.,x-.468),turn))-.052;
-  float band=smoothstep(low,low+.019,p.y)*(1.-smoothstep(1.237,1.258,p.y));
+  float band=smoothstep(low,low+.019,p.y)*(1.-smoothstep(rimY-.013,rimY+.008,p.y));
   float shell=1.-smoothstep(-pixel,pixel,x-.48-.04*smoothstep(-.056,-.014,p.y));
-  float lip=(p.y-1.25);
+  float lip=(p.y-rimY);
   vec3 light=vec3(0.);
 #ifdef FRONT
   vec3 c=vec3(0.);
   float shade=0.;
-  float rim=lip+.033*bow;
+  float rim=lip+(.033-lean.y*.31)*bow;
   float base=p.y-low;
   float strip=x+side*lean.x*bow;
   float reflection=.013*gleam((strip-.385)/.07)+.064*gleam((strip-.445)/.021);
@@ -67,9 +66,26 @@ void main(){
   light+=warm*(.32*line(wall+.002,.002)+.21*line(wall+.013,.0016))*band;
   shade+=.39*line(base-.022,.007)*shell;
   shade+=.22*line(wall+.022,.005)*band;
+  vec2 mark=(p-aim.xy)/vec2(aim.z+.001,.011+aim.z*.04);
+  light+=vec3(1.,.85,.63)*(spot(mark)*.51+spot(mark*.36)*.116)*step(.001,aim.z);
+  if(eclipse.z>0. && eclipse.z<1.){
+    float t=eclipse.z, power=smoothstep(0.,.16,t)*(1.-smoothstep(.79,1.,t));
+    vec2 q=(p-eclipse.xy)/max(.001,.106*power);
+    float d=length(q);
+    vec2 dir=q/max(.001,d);
+    float angle=9.*log(.3+d)+t*16.;
+    vec2 swirl=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*dir;
+    vec3 arc=mix(vec3(.41,.61,1.),vec3(1.,.44,.12),.5+.5*swirl.x);
+    float ring=length(vec2(q.x,q.y*2.+q.x*.42));
+    shade=max(shade,power*(.46+.54*(1.-smoothstep(.97,1.,d))));
+    light*=1.-power;
+    light+=power*(arc*(gleam((d-1.15)*5.)+.41*gleam((d-1.35)*1.4))
+      +vec3(1.,.89,.75)*line(d-1.,.037)
+      +arc*(.67*gleam((ring-2.2)*4.)+.12*gleam((ring-2.2)*1.2))*(.7+.3*swirl.y));
+  }
 #else
   vec3 c=room(p,glow);
-  float rim=lip-.033*bow;
+  float rim=lip-(.033-lean.y*.31)*bow;
   float shade=0.;
   float vessel=band*shell;
   c+=vessel*(.018*sky+glow.rgb*.18);
@@ -81,7 +97,6 @@ void main(){
   light+=shell*(.19*warm+.53*glow.rgb)*line(p.y+.005,.004);
   light+=shell*(.13*warm+.66*glow.rgb)*line(p.y-.013*bow,.008);
   light+=shell*(.31*warm+glow.rgb)*line(p.y-foot,.016);
-  light+=vec3(1.,.85,.63)*spot((p-aim.xy)/vec2(aim.z+.001,.011))*step(.001,aim.z)*.58;
 #endif
   float across=1.-smoothstep(.528,.535,x);
   float flare=.29+.61*gleam((x-.419)/.067)+.38*gleam((p.x+.22)/.095);
