@@ -14,6 +14,15 @@ const ignore = () => {};
 const merge = (of: number): JarEvent => ({ kind: "merge", of, slot: of < 10 ? 0 : -1, x: 0, y: .5 });
 const out: JarEvent = { kind: "out", slot: 2, side: -1 };
 
+function body(kind: number, x: number, y: number) {
+  const ring = [];
+  for (let p = 0; p < RING; p++) {
+    const angle = 2 * Math.PI * p / RING;
+    ring.push(x + RADIUS[kind] * Math.cos(angle), y + RADIUS[kind] * Math.sin(angle));
+  }
+  return { kind, ring };
+}
+
 function scene(keep = memory()) {
   const events: GameEvent[] = [], input: JarEvent[] = [];
   const pulls: number[] = [];
@@ -228,14 +237,6 @@ describe("a run", () => {
 
   it("finishes the secret in the soft jar even after a reload", () => {
     const keep = memory();
-    function body(kind: number, x: number, y: number) {
-      const ring = [];
-      for (let p = 0; p < RING; p++) {
-        const angle = 2 * Math.PI * p / RING;
-        ring.push(x + RADIUS[kind] * Math.cos(angle), y + RADIUS[kind] * Math.sin(angle));
-      }
-      return { kind, ring };
-    }
     const game = makeGame(makeJar, keep, today);
     game.drop();
     game.jar.load({ version: 1, jellies: [
@@ -294,6 +295,34 @@ describe("the star", () => {
     late.step(.1, out);
     late.game.float?.();
     expect(late.game.state.floats).toBe(0);
+  });
+
+  it("pulls a jelly off the lip in the soft jar and resumes the same drift and safe return", () => {
+    const keep = memory(), date = () => new Date(2026, 0, 1);
+    const game = makeGame(makeJar, keep, date);
+    game.start("today");
+    for (let i = 0; i < 60 && !game.state.hasStar; i++) {
+      game.drop();
+      game.step(1.2, ignore);
+    }
+    expect(game.state.hasStar).toBe(true);
+    game.drop();
+    game.jar.load({ version: 1, jellies: [
+      body(0, .485, JAR.rim + .02), body(0, -.4, .2), body(1, .18, .75),
+    ] });
+    game.step(.01, ignore);
+    game.float?.();
+    const events: GameEvent[] = [];
+    game.step(.44, e => events.push(e));
+    expect(events).toContainEqual(expect.objectContaining({ kind: "word", text: "Saved!" }));
+    const copy = makeGame(makeJar, keep, date);
+    expect(copy.state.floats).toBeCloseTo(5.56);
+    for (const g of [game, copy]) {
+      g.step(7.55, e => events.push(e));
+      expect(g.state).toMatchObject({ phase: "ready", danger: 0, floats: 0 });
+    }
+    expect(events.some(e => e.kind === "out")).toBe(false);
+    expect(copy.jar.save()).toEqual(game.jar.save());
   });
 
   it("counts up even when the next merge is smaller, across a reload", () => {
