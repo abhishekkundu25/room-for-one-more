@@ -161,7 +161,7 @@
     <div class="photo"><button id="save">Save picture</button><button id="share" hidden>Share</button></div>
   </section>
   <nav>
-    <button id="collection" aria-label="Shelf" title="Shelf">
+    <button id="collection" aria-label="Family album" title="Family album">
       <svg viewBox="0 0 24 24"><circle cx="6" cy="13" r="3"/><circle cx="16" cy="11" r="5"/><path d="M2 20h20"/></svg>
     </button>
     <button id="settings" aria-label="Settings" title="Settings">
@@ -186,8 +186,16 @@
   </dialog>
   <dialog id="shelf" aria-labelledby="shelf-title">
     <form method="dialog"><button aria-label="Close">×</button></form>
-    <h1 id="shelf-title">Shelf</h1>
+    <h1 id="shelf-title">Family album</h1>
     <div id="kinds"></div>
+    <div id="portrait" hidden>
+      <button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Album</button>
+      <button id="poke" aria-describedby="about"></button>
+      <div>
+        <h2 id="who"></h2>
+        <p id="about"></p>
+      </div>
+    </div>
   </dialog>
   <script type="module">import("/src/main.ts").catch(error => { failed(); console.error(error); });</script>
 </body>

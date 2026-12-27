@@ -63,3 +63,11 @@ npx vite preview --outDir .builds/22/site --port 5920 --strictPort
 ```
 
 The test holds back the main download until the hint appears. Chromium runs with sixfold CPU throttling. WebKit has no equivalent setting, so the test occupies its main thread for 50 ms out of every 60 ms during startup. Both checks save strips in `.builds/22/` and exercise reduced motion and retries after failed script requests and an unavailable WebGL context.
+
+## Family album
+
+The shelf button opens the album. A sleeping shadow stays unnamed until the player drops or makes that kind. Guests join when first held, including those met in earlier games. The album reads the same two bits as the guest lessons. Both guests borrow the second kind’s size and Gold keeps its blue centre.
+
+Selecting a portrait pauses the game and reuses the canvas for one jelly. Its own jar handles fingertip pressure. The face follows its own clock. Press, drag or use Space on the focused portrait. Album returns focus to the selected jelly. Escape, the close button or a tap outside returns to the game.
+
+Run `node scripts/page-album.mjs` against the same preview as the loading check. It opens the album while a match is falling and checks the score after play resumes. A second run with every discovery in the save checks all thirteen portraits and four phone layouts. Use `node scripts/page-art.mjs --strip` to update only the small pictures.

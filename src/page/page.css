@@ -131,8 +131,46 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
 #switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center }
 #switch p { grid-column: span 2; margin: 4px 0 16px; text-wrap: balance }
 #change { min-width: 0 }
-#kinds { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px 0; text-align: center; font-size: 14px }
-#kinds .mini { display: block; width: min(8vh, 64px); margin: auto }
+#kinds {
+  display: flex; flex-wrap: wrap; justify-content: center; row-gap: min(1.8vh, 16px);
+  color: var(--soft); font-size: clamp(12px, 3.7vw, 14px);
+}
+#kinds > * { flex: 0 0 33.333%; display: flex; flex-direction: column; align-items: center; gap: 2px }
+#kinds .mini { width: min(8.5vh, 66px); border-radius: 50% }
+#kinds .unknown {
+  position: relative; filter: none;
+  background: radial-gradient(ellipse at 50% 100%, #281d18, #100b09 77%);
+  box-shadow: inset 0 -1px 3px #efd6b422, 0 1px 1px #f6cca214;
+  transform-origin: center bottom;
+}
+#kinds .unknown::before, #kinds .unknown::after {
+  content: ""; position: absolute; top: 47%; left: 30%;
+  width: 12%; height: 9%; border-bottom: 1.5px solid #d8b09170; border-radius: 50%;
+}
+#kinds .unknown::after { left: 58% }
+@media (prefers-reduced-motion: no-preference) {
+  #kinds .unknown { animation: doze 3.7s ease-in-out infinite }
+  @keyframes doze { 50% { transform: scale(1.05,.91); opacity: .72 } }
+}
+body:has(#shelf.showing[open]) > :not(#jar, #shelf) { visibility: hidden }
+#shelf.showing, #shelf.showing::backdrop { background: transparent; border-color: transparent }
+#shelf.showing { padding: min(12dvh, 78px) 10px 18px; max-height: none; text-align: center }
+#back { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; padding-right: 10px }
+#poke {
+  display: block; width: min(59vw, 38dvh, 17rem); aspect-ratio: 1; margin: auto;
+  border-radius: 50%; touch-action: none; background: transparent; outline-offset: 12px;
+}
+#who { margin: 34px 0 6px; font-size: 1.75rem; letter-spacing: -.035em }
+#about { text-wrap: balance; margin: auto; max-width: 16em; color: var(--soft) }
+@media (max-height: 640px) and (orientation: landscape) {
+  #shelf { width: min(78vw, 540px); padding-block: 17px }
+  #kinds > * { flex-basis: 20% }
+  #kinds .mini { width: min(12vh, 58px) }
+  #shelf.showing { padding-top: 58px }
+  #portrait { display: grid; grid-template-columns: 1fr 1fr; align-items: center }
+  #who { margin-top: 0 }
+  #poke { width: min(32vw, 54dvh, 232px) }
+}
 @media (orientation: landscape) {
   body { --preview: min(var(--diameter), clamp(48px, 50vw - 30vh - 125px, 30vh - 120px)) }
   header, nav { margin-inline: auto; max-width: max(760px, 120vh) }

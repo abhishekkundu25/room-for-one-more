@@ -16,6 +16,7 @@ import { pour, POUR_TIME } from "./page/pour";
 import { points } from "./page/points";
 import { focusRing } from "./page/focus";
 import { light, prepare, reveal } from "./page/wake";
+import { makeAlbum } from "./page/album";
 import { mini } from "./page/mini";
 
 light();
@@ -157,16 +158,11 @@ el("today").onclick = () => changeMode("today");
 el("free").onclick = () => changeMode("free");
 el("new").onclick = () => start(game.state.mode);
 el("again").onclick = () => start(game.state.mode, POUR_TIME);
+let album: ReturnType<typeof makeAlbum> | undefined;
 el("collection").onclick = () => {
   controls.cancel();
-  el("kinds").replaceChildren(...LOOKS.map(({ name }, i) => {
-    const box = document.createElement("div"), icon = document.createElement("i");
-    const known = game.state.made[i] > 0;
-    mini(icon, i, known);
-    box.append(icon, known ? name : "·");
-    return box;
-  }));
-  shelf.showModal();
+  album ??= makeAlbum(shelf, game.state, picture, () => picture.draw(0, game, faces, juice));
+  album.open();
 };
 for (const panel of [drawer, shelf]) {
   panel.onclick = e => {
@@ -331,7 +327,7 @@ function draw(time: number) {
       title.classList.toggle("stacked", ceiling - el("next").getBoundingClientRect().bottom > 108);
       placeTitle = false;
     }
-  }
+  } else if (shelf.open) album?.step(dt);
   frame = requestAnimationFrame(draw);
 }
 function resize() {
@@ -339,6 +335,7 @@ function resize() {
   sizePreview();
   placeTitle = game.state.drops === 0;
   if (paused()) picture.draw(0, game, faces, juice);
+  if (shelf.open) album?.fit();
   if (game.state.phase === "over") placeResult();
 }
 window.addEventListener("resize", resize);

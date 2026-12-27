@@ -12,7 +12,7 @@ const bundle = await build({
     load(id) {
       if (id.endsWith("/art.js")) return `
         export { makePicture } from "./src/picture";
-        export { LOOKS } from "./src/picture/kinds/looks";
+        export { LOOKS, WILD, GOLD } from "./src/picture/kinds/looks";
         export { makeJar } from "./src/jar";
         export { makeFaces } from "./src/faces";
         export { KINDS, RING, RADIUS } from "./src/contract";`;
@@ -24,16 +24,16 @@ try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle[0].output[0].code });
   const files = await page.evaluate(() => {
-    const { makePicture, makeJar, makeFaces, LOOKS, KINDS, RING, RADIUS } = art;
+    const { makePicture, makeJar, makeFaces, LOOKS, WILD, GOLD, KINDS, RING, RADIUS } = art;
     const scene = document.createElement("canvas"), picture = makePicture(scene);
     const jar = makeJar(1), faces = makeFaces(), j = jar.jellies;
     const files = {};
     const game = { jar, state: { phase: "ready", danger: 0 } };
-    function put(kind, x, y) {
+    function put(kind, x, y, guest = 0) {
       const r = RADIUS[kind];
-      const slot = jar.hold(kind, x);
+      const slot = jar.hold(kind, x, guest);
       jar.drop();
-      faces.now[slot].open = LOOKS[kind].lift;
+      faces.now[slot].open = (guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[kind]).lift;
       j.place[slot] = 2;
       j.x[slot] = x;
       j.y[slot] = y;
@@ -52,11 +52,13 @@ try {
     }
     picture.resize(1800, 1800, 1);
     const size = 224;
-    const strip = context(size * KINDS, size);
-    for (let i = 0; i < KINDS; i++) {
+    const strip = context(size * (KINDS + 2), size);
+    for (let i = 0; i < KINDS + 2; i++) {
+      const guest = Math.max(0, i - KINDS + 1);
+      const kind = guest ? 1 : i;
       jar.clear();
-      put(i, 0, .72);
-      const r = RADIUS[i];
+      put(kind, 0, .72, guest);
+      const r = RADIUS[kind];
       picture.draw(0, game, faces);
       const a = picture.onScreen(-r, .72 + r), b = picture.onScreen(r, .72 - r);
       strip.save();
@@ -101,7 +103,10 @@ try {
     files["preview.jpg"] = cover.canvas.toDataURL("image/jpeg", .93);
     return files;
   });
-  for (const [name, url] of Object.entries(files)) writeFileSync("public/" + name, Buffer.from(url.split(",")[1], "base64"));
+  for (const [name, url] of Object.entries(files)) {
+    if (process.argv.includes("--strip") && name !== "jellies.webp") continue;
+    writeFileSync("public/" + name, Buffer.from(url.split(",")[1], "base64"));
+  }
 } finally {
   await browser.close();
 }
