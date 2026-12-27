@@ -29,7 +29,7 @@ Look at a full jar with 20 or more and take away what repeats or looks stuck on:
 - [ ] The swings after a landing are heard, softly, in time with the real wobble; the squeeze through a gap and its plop; the poke, low and rubbery, lower for large ones; the shiver through a pile. Never more than a hint when much moves at once.
 
 ## 10 Faces (`src/faces/`)
-- [ ] Eyes swing after the body with a tiny delay. In the hand they look down to where it will fall, and squeeze shut just before they land. The poked one squints, then looks at the finger. Those in a wave blink one after the other. Still quiet when nothing happens.
+- [x] Eyes swing after the body with a tiny delay. In the hand they look down to where it will fall, and squeeze shut just before they land. The poked one squints, then looks at the finger. Those in a wave blink one after the other. Still quiet when nothing happens.
 
 ## 11 Page (`src/page/`, `src/main.ts`)
 - [x] After the end one can poke and squeeze the pile with a finger or the mouse, for as long as one likes. "Again" stays where it is. One short hint in words the first time only.
