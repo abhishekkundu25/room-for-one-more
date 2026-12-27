@@ -1,7 +1,9 @@
+import { arrows } from "./keys";
 import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
+  const keys = arrows(game.jar);
   const fingers = [-1, -1];
   let mouse: PointerEvent | null = null, hover = -1;
   let cursor = "";
@@ -39,10 +41,10 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (pressing) game.jar.poke?.(0, 0, 0);
     pressing = false;
   }
-  function point() {
+  function point(selected = -1) {
     const held = mouse && fingers.includes(mouse.pointerId);
-    hover = mouse && !held ? game.jar.target?.(picture.jarX(mouse.clientX), height(mouse)) ?? -1 : -1;
-    const next = held ? "grabbing" : hover >= 0 ? "grab" : "";
+    hover = mouse && !held ? game.jar.target?.(picture.jarX(mouse.clientX), height(mouse)) ?? -1 : selected;
+    const next = held ? "grabbing" : mouse && hover >= 0 ? "grab" : "";
     if (next !== cursor) canvas.style.cursor = cursor = next;
   }
   function free(f: 0 | 1) {
@@ -51,6 +53,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   }
   function cancel() {
     mouse = null;
+    keys.clear();
     point();
     free(0);
     free(1);
@@ -61,34 +64,14 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   function float() {
     if (!game.state.hasStar || paused()) return;
     game.float?.();
-    if (game.state.floats) {
-      const here = mouse;
-      cancel();
-      mouse = here;
-    }
-  }
-  // Space flicks one of the closest pair. Other jellies can still get in the way.
-  function toss() {
-    if (fingers[0] !== -1 || fingers[1] !== -1) return;
-    let from = -1, to = -1, best = Infinity;
-    for (let a = 0; a < j.end; a++) {
-      if (!j.id[a] || !j.place[a] || j.mate[a] >= 0) continue;
-      for (let b = a + 1; b < j.end; b++) {
-        if (!j.id[b] || !j.place[b] || j.mate[b] >= 0) continue;
-        if (j.kind[a] !== j.kind[b] && j.guest?.[a] !== 1 && j.guest?.[b] !== 1) continue;
-        const d = (j.x[a] - j.x[b]) ** 2 + (j.y[a] - j.y[b]) ** 2;
-        if (d < best) { best = d; from = a; to = b; }
-      }
-    }
-    if (from < 0 || (game.jar.grab?.(j.x[from], j.y[from], 0) ?? -1) < 0) return;
-    game.jar.drag?.(j.x[to], j.y[to], 0);
-    game.jar.letGo?.(0);
+    if (game.state.floats) cancel();
   }
   canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onpointerdown = e => {
     if (e.button !== 0) return;
     if (game.state.floats) {
+      keys.clear();
       if (e.pointerType === "mouse") mouse = e;
       const f = fingers[0] === -1 ? 0 : 1;
       if (fingers[f] !== -1) return;
@@ -114,6 +97,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   canvas.onpointermove = e => {
     if (e.pointerType === "mouse") mouse = e;
     if (game.state.floats) {
+      keys.clear();
       const f = fingers.indexOf(e.pointerId);
       if (f === 0 || f === 1) game.jar.drag?.(picture.jarX(e.clientX), height(e), f);
       return;
@@ -151,18 +135,27 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (paused()) return;
     if (e.code === "KeyR" && !e.repeat) restart();
     if (game.state.phase === "over") return;
+    const space = e.code === "Space" && !(e.target instanceof HTMLButtonElement);
+    if (game.state.floats) {
+      if (!space && !e.code.startsWith("Arrow")) return;
+      e.preventDefault();
+      if (e.repeat || fingers[0] !== -1 || fingers[1] !== -1) return;
+      mouse = null;
+      if (space) keys.toss();
+      else keys.move(e.code);
+      return;
+    }
     if (e.code === "KeyF" || e.code === "ArrowUp") {
       e.preventDefault();
-      if (!e.repeat) float();
-    }
-    if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
-      e.preventDefault();
       if (!e.repeat) {
-        if (game.state.floats) toss();
-        else game.drop();
+        float();
+        if (game.state.floats) keys.select();
       }
     }
-    if (game.state.floats) return;
+    if (space) {
+      e.preventDefault();
+      if (!e.repeat) game.drop();
+    }
     if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       e.preventDefault();
       canvas.focus();
@@ -178,7 +171,8 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     get hover() { return hover; },
     reset() { cancel(); x = 0; },
     step(dt: number) {
-      if (game.state.floats) point();
+      const selected = keys.step(dt);
+      if (game.state.floats) point(selected);
       if (direction) aim(x + direction * dt * .8);
       // A tap can start and end between two frames. Give it a moment to dent the skin.
       if (pressing && pointer < 0 && held >= .06) release();
