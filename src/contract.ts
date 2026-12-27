@@ -146,8 +146,8 @@ export type GameEvent =
   | JarEvent
   | { readonly kind: "ready"; readonly holds: Kind; readonly next: Kind; readonly lesson?: string }
   | { readonly kind: "drop"; readonly of: Kind; readonly x: number }
-  /** `chain` is 1 for the first merge after a drop, and goes up with each one that follows from it. `times` is the multiplier on this merge. */
-  | { readonly kind: "score"; readonly gain: number; readonly times?: number; readonly total: number; readonly chain: number; readonly x: number; readonly y: number; readonly of: Kind }
+  /** `chain` is 1 for the first merge after a drop, and goes up with each one that follows from it. `base × times` excludes chain and Clear sky bonuses. */
+  | { readonly kind: "score"; readonly gain: number; readonly base?: number; readonly times?: number; readonly total: number; readonly chain: number; readonly x: number; readonly y: number; readonly of: Kind }
   /** The first of its kind ever made by this player. */
   | { readonly kind: "found"; readonly of: Kind; readonly slot: number }
   /** It gets close: 0 is calm, 1 is right before it is over. Told when it changes by a tenth. */
