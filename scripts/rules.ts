@@ -15,9 +15,17 @@ function play(jar: MakeJar, player: Player, day: number, interval: number) {
   let first = 0, tick = 0, last = -1000, warned = 0, lead = 0, spill = -1;
   let invalid = false, half = false, lastMerge = -1000, sinceMerge = 0, highest = 0, largest = 0;
   let above = 0, longest = 0, hot = 0, high = 0, highLead = 0;
+  // A merge conserves material in units of kind zero. The last pair needs 2,048 units.
+  let tens = 0, firstTen = 0, material = 0, near = false;
   function hear(e: GameEvent) {
+    if (e.kind === "drop") material += 2 ** e.of;
+    if (e.kind === "melt" && j.kind[e.a] === 10) near = true;
     if (e.kind === "merge") {
       largest = Math.max(largest, e.of + 1);
+      if (e.of === 9) {
+        tens++;
+        if (!firstTen) firstTen = state.drops;
+      }
       lastMerge = tick;
       if (!first) first = state.drops;
     }
@@ -42,6 +50,15 @@ function play(jar: MakeJar, player: Player, day: number, interval: number) {
     }
     tick += 3;
     game.step(.05, hear);
+    if (tens >= 2 && !near) {
+      for (let a = 0; a < j.end; a++) {
+        if (!j.id[a] || j.kind[a] !== 10 || j.place[a] !== 2) continue;
+        for (let b = a + 1; b < j.end; b++) {
+          if (!j.id[b] || j.kind[b] !== 10 || j.place[b] !== 2) continue;
+          if (Math.hypot(j.x[a] - j.x[b], j.y[a] - j.y[b]) <= 2.2 * RADIUS[10]) near = true;
+        }
+      }
+    }
     high = state.danger >= .5 ? high + 3 : 0;
     if (spill < 0 && high) hot += 3;
     warned = state.danger >= .1 ? warned + 3 : 0;
@@ -51,13 +68,14 @@ function play(jar: MakeJar, player: Player, day: number, interval: number) {
   }
   return {
     day, drops: state.drops, score: state.total, seconds: tick / 60, first, lead, invalid, half,
+    tens, firstTen, material, near,
     sinceMerge, hot: 100 * hot / tick, highLead, unfinished: state.phase !== "over", highest, longest, largest,
   };
 }
 
 const [which = "soft", count = "100", only = "", start = "1", pace] = process.argv.slice(2);
 if (which !== "stiff" && which !== "soft") throw Error("Use soft or stiff");
-mkdirSync(".builds/02", { recursive: true });
+mkdirSync(".builds/02/phase2", { recursive: true });
 for (const player of players) {
   if (player === "planner" && !only) continue;
   if (only && !only.split(",").includes(player)) continue;
@@ -65,13 +83,14 @@ for (const player of players) {
   const begin = performance.now();
   const rows = Array.from({ length: Number(count) }, (_, i) =>
     play(which === "stiff" ? makeStiffJar : makeJar, player, Number(start) + i, interval));
-  writeFileSync(`.builds/02/${which}-${player}-${interval}-${start}.json`, JSON.stringify(rows));
+  writeFileSync(`.builds/02/phase2/${which}-${player}-${interval}-${start}.json`, JSON.stringify(rows));
   const mean = (field: "drops" | "score" | "seconds" | "hot" | "lead") => (rows.reduce((sum, r) => sum + r[field], 0) / rows.length).toFixed(1);
   const n = (test: (r: typeof rows[number]) => boolean) => rows.filter(test).length;
   console.log(which, player, count, mean("drops"), mean("score"), mean("seconds"),
     "early", n(r => r.first > 0 && r.first <= 6), "warned", n(r => r.lead >= 2),
     "hot", mean("hot"), "highLead", n(r => r.highLead >= 2), "lead", mean("lead"), "invalid", n(r => r.invalid), "half", n(r => r.half), "unfinished", n(r => r.unfinished),
     "9", n(r => r.largest >= 9), "10", n(r => r.largest >= 10),
-    "secret", n(r => r.largest > 10), "peak", Math.max(...rows.map(r => r.highest)).toFixed(2), "above", Math.max(...rows.map(r => r.longest)),
+    "enough", n(r => r.material >= 2048), "two", n(r => r.tens >= 2), "near", n(r => r.near), "secret", n(r => r.largest > 10),
+    "peak", Math.max(...rows.map(r => r.highest)).toFixed(2), "above", Math.max(...rows.map(r => r.longest)),
     ((performance.now() - begin) / 1000).toFixed(1) + "s");
 }
