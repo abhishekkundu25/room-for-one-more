@@ -49,8 +49,19 @@ export class Bodies {
       if (j.place[i] === 3) this.spilled = true
       const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
       let p = this.count++ * stride * 4
-      a[p++] = j.x[i]
-      a[p++] = j.y[i]
+      if (j.place[i] === 0) {
+        // The ring trails the hand. Only the landing light follows the true aim.
+        let x = 0, y = 0
+        for (let n = i * RING * 2; n < (i + 1) * RING * 2; n += 2) {
+          x += j.ring[n]
+          y += j.ring[n + 1]
+        }
+        a[p++] = x / RING
+        a[p++] = y / RING
+      } else {
+        a[p++] = j.x[i]
+        a[p++] = j.y[i]
+      }
       a[p++] = RADIUS[k]
       a[p++] = j.press[i]
       a.set(look.tint, p)
