@@ -1,13 +1,12 @@
 # Phase 4: somebody lives in there
 
-The owner: "I want each jelly to have some personality and expressions." Until now all share the same eyes with small differences of temper. From now on one knows each of them, as one knows the members of a family, and smiles when a certain one comes.
+The owner: "I want each jelly to have some personality and expressions." And a little later: "no voices and body please". Until now all share the same eyes with small differences of temper. From now on one knows each of them, as one knows the members of a family, and smiles when a certain one comes.
 
 **What stays:** the dark, quiet picture; eyes as two dark drops; danger is read from the faces before all else (everybody stares at the one on the rim); near pairs look at each other; the pile sleeps when nothing happens. A strong expression is a gift: at any moment two or three of them do something, never all, and nothing covers what a player has to see.
 
 ## New means
 - **A mouth, only when there is a feeling.** Tiny, dark, soft like the eyes, inside the skin. It comes, says one thing and goes: a small o, a smile, a pout, a yawn, a grin, clenched when squashed. At rest there is none.
 - **Lids that speak:** half shut, one raised, squeezed, slanted for grumpy and for worried.
-- **The body plays along,** for the eye only and never for the jar: a tiny lean, a stretch, a shiver, puffing up, a giggle that shakes the skin. The outline moves by a few hundredths at most and never lies about where a jelly is.
 - **A warmth in the light** for some feelings (a blush, a proud glow).
 
 ## Who they are
@@ -31,8 +30,7 @@ Small friendships, seen rarely: Sunny cheers Sprout up, Velvet and Minty compete
 
 ## Tickets
 **19 Characters (06, `src/faces/`, `src/picture/kinds/`)** a small set of expressions that blend into one another, one file of plain data for each character (how it blinks, looks, waits, what it does at each moment, how often), a director that decides who may act: two or three at once, a small act every 5 to 10 seconds in the calm, none of the same kind twice in a row, silence before danger. Each of them must be recognised by how it behaves alone, in grey and without colour.
-**20 Mouth, lids and body (03, `src/picture/`)** drawing them bent with the skin, readable at 390 px, fixed cost, the outline still true.
-**21 Voices (05, `src/sound/`)** each has a tiny voice, two or three sounds without words (a hm, a giggle, a yawn, a sigh), heard rarely and softly, at most one at a time and at most about every 8 seconds in the calm; can be turned off with the sound.
+**20 Mouth and lids (03, `src/picture/`)** drawing them bent with the skin, readable at 390 px, fixed cost. The outline belongs to the jar alone.
 **22 The family album (04, `src/page/`)** the shelf becomes the place to meet them: tap one that was found, it comes larger, looks at you, does what it does, answers a poke, with its name and one short line that says who it is. Those not found yet are only a sleeping shadow that breathes.
 
 ## Pass or stop

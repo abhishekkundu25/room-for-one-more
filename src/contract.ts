@@ -285,8 +285,6 @@ export interface Sound {
   wake(): void;
   hear(event: GameEvent, jellies: Jellies): void;
   step(dt: number, game: Game): void;
-  /** Give a featured expression a wordless voice at its place in the jar. */
-  say?(kind: Kind, guest: Guest, act: Act, x: number): void;
   mute(on: boolean): void;
   music(on: boolean): void;
 }
