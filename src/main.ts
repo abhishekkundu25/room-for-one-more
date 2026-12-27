@@ -33,7 +33,7 @@ task.id = "task";
 
 const game = makeGame(makeJar, keep, () => new Date());
 const juice = makeJuice(0);
-const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
+const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound(juice);
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
 
