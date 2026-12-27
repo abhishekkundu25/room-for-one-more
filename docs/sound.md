@@ -12,9 +12,32 @@ Make one sound instance at load. Opening the audio device can stall the caller. 
 
 ## Silent checks
 
-Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The seventeen checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
+Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 24 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
 
-Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/09`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. The isolated chain is scripted. The bounce take uses the real jar for the drop, press and release, with a simulated end at three seconds. Changes to the jar or rules can change the game.
+Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/17`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. It spends each star immediately. Use `--calm` to leave the star alone, or `--peak` to render only the scripted float. The isolated chain is scripted. The bounce take uses the real jar for the drop, press and release, with a simulated end at three seconds. Changes to the jar or rules can change the game.
+
+## When gravity goes
+
+As the meter fills, the drip after each splash climbs in six steps. The star plays three glass notes. Spending it fades the entire ordinary mix, including any low notes already ringing. A sigh opens from the centre to both sides. Two voices start together, then separate into a fourth. Each hand has its own throw, panned along the direction of release.
+
+The float has its own count, carried across saves. Each merge takes the next step from E4 up to D6 and beyond, with the lower octave taking over gradually. A second strike answers across the glass. The accompaniment dips for the main strike. Switching music off leaves the melody and countdown. Five accelerating swells follow the last 1.5 seconds on the game clock. Clearing the last pair can shorten that clock. The room falls quiet just before the bang, but the final merge can still ring over the returning bass.
+
+In the scripted 14-second take, gravity goes at 3 seconds and returns at 11. The ten merges change side, size and chain. In Chromium and WebKit, all ten expected notes led their 100 ms windows with music on, both directly and through the phone filter. Chromium measured −13.8 LUFS and −3.7 dBTP, with at most 42 sources and a largest adjacent sample change below 0.100.
+
+One Chromium game with the new rules and jar had 66 drops, 40 merges and a 7.5-second float with three merges. It measured −15.3 LUFS and −3.8 dBTP. The phone filter gave −19.9 LUFS and −4.0 dBTP. Energy through two 4 kHz high-pass filters was 35.8 dB below the full mix. The maximum sample step was below 0.129. Scheduling for 4,380 frames took 0.1 ms at p99 and 0.7 ms worst, with at most 57 sources including tails.
+
+| Time in that game (s) | Stereo RMS (dBFS) | Power below 200 Hz relative to all frequencies (dB) | Side to mid (dB) |
+| --- | ---: | ---: | ---: |
+| Before, 24–26.86 | −15.5 | −8.2 | −14.5 |
+| Lift, 26.93–27.28 | −13.3 | −31.4 | −8.1 |
+| Floating, 27.30–32.86 | −18.8 | −45.7 | −3.6 |
+| Countdown, 32.88–34.24 | −17.2 | −43.5 | −3.6 |
+| Hush, 34.30–34.37 | −42.5 | −58.8 | −3.0 |
+| Impact, 34.37–34.87 | −10.6 | −2.5 | −17.9 |
+
+Each spectrum uses a Hann window over the stated interval. Side to mid compares the difference between the channels with their sum.
+
+A separate paired Chromium check left the star alone for the same 74 drops and 51 merges, with jar `4f64945` and rules as in `bd45769`. The previous sound at `8761ecd` measured −14.9 LUFS and −3.8 dBTP. The new sound at `db3f4a6` measured −14.7 LUFS and −3.7 dBTP. Each measurement is one offline render. Nobody has listened to these takes.
 
 ## Following a squeeze
 

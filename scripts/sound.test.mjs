@@ -301,3 +301,23 @@ test("juice climbs, the star answers, guests differ and slow motion sounds once"
   assert.equal(rms(data, 6.5, 7.2), 0);
   assert.ok(rms(data, 7.45, 7.9) > .03);
 });
+
+test("a saved run continues its tune and a new one begins at the first note", async () => {
+  const note = { at: 3, kind: "score", of: 2, chain: 1, x: 0 };
+  const { data } = await s.render({ seconds: 7.5, music: false, events: [
+    { ...lift, merges: 5 }, note, { at: 3.5, kind: "clock", left: 0 },
+    { ...lift, at: 4 }, { ...note, at: 7 },
+  ] });
+  assert.ok(Math.abs(pitch(data, 3.085) - 659) < 10);
+  assert.ok(Math.abs(pitch(data, 7.085) - 330) < 5);
+});
+
+test("clearing the last pair skips expired beats and lands on the new clock", async () => {
+  const { data } = await s.render({ seconds: 4.4, music: false, events: [
+    lift, { at: 3, kind: "clock", left: .65 }, { ...back, at: 3.65 },
+  ] });
+  assert.equal(rms(data, 3, 3.015), 0);
+  assert.ok(rms(data, 3.1, 3.5) > .04);
+  assert.ok(rms(data, 3.65, 3.8) > 5 * rms(data, 3.59, 3.65));
+  assert.ok(pitch(data, 3.74) < 110);
+});

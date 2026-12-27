@@ -19,7 +19,7 @@ export function flight(band: ReturnType<typeof voices>) {
     if (left <= pulses[pulse]) {
       while (left <= pulses[pulse + 1]) pulse++;
       if (pulse === pulses.length - 1) band.hush(at);
-      else band.warning(at, pulse, pulses[pulse] - pulses[pulse + 1]);
+      else if (left - pulses[pulse + 1] > .04) band.warning(at, pulse, pulses[pulse] - pulses[pulse + 1]);
       pulse++;
     }
     if (left > pulses[0] && at >= next) {

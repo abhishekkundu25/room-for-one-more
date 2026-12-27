@@ -136,6 +136,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
       const e = events[cursor++];
       if (e.kind === "music") sound.music(e.on);
       else if (e.kind === "mute") sound.mute(e.on);
+      else if (e.kind === "clock") until = now + e.left;
       else if (e.kind === "pace") game.state.pace = e.value;
       else if (e.kind === "band") j.bands[e.finger ?? 0].slot = e.slot;
       else if (e.kind === "shape") {
