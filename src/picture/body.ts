@@ -1,6 +1,6 @@
 import { DataTexture, Float32BufferAttribute, FloatType, InstancedBufferGeometry, RGBAFormat } from 'three'
 import { MOST, RADIUS, RING, type Faces, type Jellies } from '../contract'
-import { LOOKS } from './kinds/looks'
+import { GOLD, LOOKS, WILD } from './kinds/looks'
 
 const steps = RING * 4
 const styles = ['none', 'seeds', 'bubbles', 'flakes', 'swirl', 'core', 'layers']
@@ -47,7 +47,8 @@ export class Bodies {
       if (j.place[i] !== 2) this.born[i] = 0
       if (!j.place[i]) this.hand = i
       if (j.place[i] === 3) this.spilled = true
-      const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
+      const k = j.kind[i], guest = j.guest?.[i], face = faces.now[i]
+      const look = guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[k]
       const row = this.count++ * stride * 4
       let p = row
       if (j.place[i] === 0) {
@@ -68,9 +69,9 @@ export class Bodies {
       a.set(look.tint, p)
       p += 3
       a[p++] = look.cloud
-      a.set(look.insideTint, p)
+      a.set(guest === 2 ? LOOKS[k].tint : look.insideTint, p)
       p += 3
-      a[p++] = styles.indexOf(look.inside)
+      a[p++] = guest ? 6 + guest : styles.indexOf(look.inside)
       a[p++] = look.ridges
       a[p++] = look.deep
       a[p++] = j.id[i] * .618034 % 1
@@ -88,7 +89,8 @@ export class Bodies {
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
       a[p++] = j.melt[i]
       a[p++] = j.place[i]
-      const next = Math.min(k + 1, LOOKS.length - 1)
+      const base = guest === 1 && mate >= 0 ? j.kind[mate] : k
+      const next = Math.min(base + 1, LOOKS.length - 1)
       a.set(LOOKS[next].tint, p)
       p += 3
       a[p++] = this.born[i] ** 2
