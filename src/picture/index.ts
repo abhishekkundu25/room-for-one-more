@@ -1,5 +1,6 @@
 import { RADIUS, type Picture } from '../contract'
 import { landing } from '../faces/landing'
+import { LOOKS } from './kinds/looks'
 import { Frame } from './frame'
 import { Bodies } from './body'
 import { makeStage } from './stage'
@@ -8,7 +9,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
   const bodies = new Bodies()
   const stage = makeStage(canvas, bodies)
-  const { aim, time, lean, eclipse, air, meter } = stage.uniforms
+  const { aim, time, lean, eclipse, air, meter, impact, wave, radiance } = stage.uniforms
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let duration = 0,
     speed = 0,
@@ -32,7 +33,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       return frame.onScreen(x, y)
     },
     hear(event) {
-      if (event.kind === 'float' && event.on) duration = event.seconds
+      if (event.kind === 'float') {
+        if (event.on) duration = event.seconds
+        else impact.value.y = 0
+      }
       if (event.kind === 'juice' && event.level > 0) meter.value.y = 1
       if (event.kind === 'land') {
         speed = Math.max(-1.3, speed - event.force ** 2)
@@ -40,6 +44,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       }
       if (event.kind === 'merge' && event.slot >= 0) {
         bodies.born[event.slot] = 1
+        if (event.of >= 6) {
+          wave.value.set(event.x, event.y, 0)
+          radiance.value.fromArray(LOOKS[event.of + 1].tint)
+        }
         stage.beads.splash(event.x, event.y, 2 + Math.floor(event.of / 3), time.value)
       }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
@@ -62,6 +70,14 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       meter.value.x += (fill - meter.value.x) * (instant ? 1 : 1 - Math.exp(-dt * 11))
       meter.value.y = still.matches || start || floating ? 0 : Math.max(0, meter.value.y - dt * 2.4)
       meter.value.z = floating && left < 1.5 ? (still.matches ? .6 : .5 + .5 * Math.cos(left * 4 * Math.PI)) : 0
+      // Pull the sky in, let the weight return, then answer at the foot of the jar.
+      const calm = still.matches || start
+      const age = impact.value.y
+      if (!calm && age < .19 && age + dt >= .19) speed = -1.8
+      impact.value.y = calm ? 1 : Math.min(1, age + dt)
+      impact.value.x = calm ? 0 : floating ? Math.max(0, 1 - left / .19) : Math.max(0, 1 - impact.value.y * 5)
+      impact.value.z = Math.exp(-(((impact.value.y - .23) / .122) ** 2))
+      wave.value.z = calm ? 1 : Math.min(1, wave.value.z + dt * Math.max(.62, game.state.pace ?? 1))
       frame.follow(j, dt, still.matches, air.value)
       bodies.update(j, faces, dt, floating ? hover : -1)
       for (let i = 0; i < 2; i++) {

@@ -149,6 +149,12 @@ void main() {
     float halo=exp(-46.*(z-.22)*(z-.22));
     c+=vec3(.78,.93,1.)*(.38*halo+.27*edge)*(join.w-3.);
   }
+  if(wave.z<1.){
+    float front=length(world-wave.xy)-.08-1.32*wave.z;
+    float hit=exp(-front*front*86.)*(1.-wave.z);
+    c+=hit*(sqrt(syrup)*.34+(.64*edge+.31*skim)*radiance);
+  }
+  c+=impact.z*(.18+.48*edge)*sqrt(syrup)*exp(-world.y*1.5);
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;
   c/=1.+.14*max(0.,max(c.r,max(c.g,c.b))-1.);

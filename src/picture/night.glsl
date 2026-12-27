@@ -1,5 +1,5 @@
 vec2 space(vec2 p) {
-  return (p-vec2(0.,.7))*(still?1.:1.+.26*(1.-air));
+  return (p-vec2(0.,.7))*(still?1.:1.+.26*(1.-air)+.31*impact.x);
 }
 
 #ifdef CLOUDS
@@ -58,6 +58,6 @@ vec3 night(vec2 world) {
   vec3 sky=texture(clouds,.5+.5*(world-frame.xy)*frame.zw).rgb;
   sky+=stars(q*13.1,13.1)*.78;
   sky+=stars((p+time*vec2(.033,-.026))*6.4,6.4)*1.24;
-  return sky;
+  return sky*(1.-.62*impact.x);
 }
 #endif

@@ -22,7 +22,7 @@ uniform vec4 frame;
 uniform vec2 lean;
 uniform float time, pixel, rimY, air;
 uniform bool still;
-uniform vec3 aim, eclipse;
+uniform vec3 aim, eclipse, impact, wave, radiance;
 uniform sampler2D lightMap, neighbours;
 vec2 lightUV(vec2 p){return (p-vec2(0.,.75))*.5+.5;}
 `
@@ -60,6 +60,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   mist.wrapS = mist.wrapT = RepeatWrapping
   mist.needsUpdate = true
   const uniforms = {
+    impact: {value: new Vector3(0,1,0)}, wave: {value: new Vector3(0,0,1)}, radiance: {value: new Vector3()},
     reach: {value: new Vector2()}, bands: {value: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)]},
     clouds: {value: clouds.texture},
     meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},

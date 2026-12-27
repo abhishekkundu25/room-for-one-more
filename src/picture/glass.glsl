@@ -137,6 +137,22 @@ void main(){
   float cue=mix(spot(mark)*.51+spot(mark*.36)*.116,spot(mark*vec2(1.13,.32))*.133,landed);
   light+=vec3(1.,.85,.63)*cue*step(.001,aim.z);
   if(air>0.) light+=ribbon(p,bands[0],reach.x)+ribbon(p,bands[1],reach.y);
+  if(wave.z<1.){
+    float v=length(p-wave.xy)-.08-1.32*wave.z;
+    float strength=smoothstep(0.,.14,wave.z)*(1.-smoothstep(.34,.91,wave.z));
+    light+=strength*(sqrt(radiance)+.21)*(.17*line(v,.033)+.31*line(v,.004)+.08*line(v+.04,.13));
+  }
+  if(impact.y<.9){
+    float lift=max(0.,impact.y-.16);
+    float fall=lift*(1.65-1.3*lift);
+    vec2 grid=vec2(p.x/(1.+.34*lift),p.y-fall)*vec2(31.,17.);
+    vec2 h=vec2(grain(floor(grid)),grain(floor(grid).yx+7.));
+    vec2 q=fract(grid)-.17-.66*h;
+    float dust=spot(q*vec2(15.,22.))+.18*spot(q*6.);
+    float plume=spot(vec2(p.x*1.7,(p.y-fall)*5.));
+    light+=vec3(1.,.78,.52)*dust*plume*h.x*smoothstep(0.,.08,lift)*(1.-smoothstep(.23,.7,lift));
+    light+=impact.z*vec3(1.,.74,.52)*gleam((p.y+.012)/.095)*gleam(p.x*1.94)*.34;
+  }
   if(eclipse.z>0. && eclipse.z<1.){
     float t=eclipse.z, power=smoothstep(0.,.16,t)*(1.-smoothstep(.79,1.,t));
     vec2 q=(p-eclipse.xy)/max(.001,.106*power);
@@ -154,6 +170,14 @@ void main(){
   }
 #else
   vec3 c=room(p,glow);
+  if(wave.z<1.){
+    vec2 delta=p-wave.xy;
+    float peak=smoothstep(0.,.085,wave.z)*(1.-smoothstep(.11,.64,wave.z));
+    c+=(sqrt(radiance)+.19)*peak*(.38*spot(delta*1.73)+.55*spot(delta*3.7));
+  }
+  if(impact.y<.9){
+    c+=vec3(1.,.69,.48)*impact.z*(.29*spot(p*vec2(1.49,1.42))+.43*spot(p*vec2(1.54,5.)));
+  }
   float rim=lip-(.033-lean.y*.31)*bow;
   float shade=0.;
   float vessel=band*shell;
