@@ -48,3 +48,9 @@ Juice takes 60 steps/s in its own 600 slots. Nearby drops share velocity and pul
 - The same 80 games aimed at a mate ended near an unmatched jelly of the same kind 15 times before and once after. The check counts ring points within 0.02 width in the last 1.5 seconds. The remaining pair had a visible gap at the glass.
 - All 24 jar and juice tests passed. The three rough runs passed both ways, 45,000 ordinary drops and 45,000 with 1,357 floats. The slowest pile slept after 7.75 s. A sustained chain test kept adding melts past 2.5 s and the jelly tipped out on tick 310.
 - The float replay matched in both browsers at all three rates. Chromium jar p99 was 0.2 ms and 1.0–1.1 ms at 4× slowdown. Of 60 heap samples, 59 showed no growth over control. One at 4× showed 14,232 bytes.
+
+### Larger radii at 70a85a9
+
+With radii from 0.066 to 0.327 a fresh merge can reach both walls during its swell. Both now constrain the ring. After 42 ticks below 0.07 unrest, a jelly compressed by at least 10% against both the floor and a side loses 15% of its vertical speed each tick instead of 8%. This stopped a persistent vibration in the corner. The saved pile slept after 2.49 s.
+
+All 26 tests passed. The rough runs passed for 45,000 ordinary drops and 45,000 with 1,414 floats. The longest waits for sleep were 7.60 s and 7.25 s respectively. Both replays matched in Chromium and WebKit at 20, 60 and 144 Hz. The air fixture now uses kinds 1–4 so all 20 piles can settle intact. Their 10.87% empty space is a fresh baseline.
