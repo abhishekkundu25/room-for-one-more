@@ -62,12 +62,48 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     pull = 0,
     reach = 0;
   const strand = floats();
+  const poke = floats(),
+    shiver = floats(),
+    delay = new Uint8Array(MOST),
+    launch = new Uint8Array(MOST);
+  const finger = { x: 0, y: 0, strength: 0, slot: -1 };
+  const bendX = floats(),
+    bendY = floats();
+  function pulse(i: number, force: number) {
+    if (force < 0.1 || shiver[i] >= force) return;
+    shiver[i] = force;
+    delay[i] = 5;
+  }
+
+  function transmit(i: number, j: number, nx: number, ny: number) {
+    const energy = 0.65 * shiver[i];
+    if (delay[i] !== 1 || energy < 0.1 || shiver[j] >= energy) return;
+    pulse(j, energy);
+    const kick = give * 0.125 * frequency(radius[j]) * energy;
+    da[j] -= kick * (nx * nx - ny * ny);
+    db[j] -= kick * 2 * nx * ny;
+  }
+  function ripple() {
+    for (let k = 0; k < count; k++) {
+      const i = left[k],
+        j = right[k];
+      if (j < 0) continue;
+      if (delay[i] === 1) transmit(i, j, normalX[k], normalY[k]);
+      if (delay[j] === 1) transmit(j, i, normalX[k], normalY[k]);
+    }
+    for (let i = 0; i < end; i++)
+      if (id[i]) {
+        if (delay[i]) delay[i]--;
+        else shiver[i] = shiver[i] < 0.001 ? 0 : shiver[i] * 0.915;
+      }
+  }
   const landEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "land" as const, slot, x: 0, y: 0, force: 0 }));
   const meltEvent = Array.from({ length: MOST }, (_, a) => ({ kind: "melt" as const, a, b: 0, x: 0, y: 0 }));
   const mergeEvent = Array.from({ length: MOST }, () => ({ kind: "merge" as const, of: 0, slot: 0, x: 0, y: 0 }));
   const outEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "out" as const, slot, side: 1 as 1 | -1 }));
 
   function remove(i: number) {
+    if (finger.slot === i) finger.slot = -1;
     id[i] = 0;
     if (mate[i] >= 0) {
       melt[mate[i]] = 0;
@@ -91,6 +127,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     place[i] = state;
     age[i] = vx[i] = vy[i] = press[i] = melt[i] = turn[i] = 0;
     spin[i] = ry[i] = a[i] = b[i] = da[i] = db[i] = swell[i] = joinedArea[i] = neck[i] = strand[i] = 0;
+    shiver[i] = poke[i] = delay[i] = launch[i] = bendX[i] = bendY[i] = 0;
     last[i] = -1;
     rx[i] = 1;
     return i;
@@ -99,7 +136,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function aim(at: number) {
     if (held < 0) return;
     const r = radius[held];
-    x[held] = clamp(at, 0.5 - r);
+    // The aim stays under the finger. Only the hanging skin trails the hand.
+    const target = clamp(at, 0.5 - r);
+    if (target !== x[held]) {
+      b[held] = clamp(b[held] + (x[held] - target) / r, 0.48);
+      x[held] = target;
+    }
     let height = rim + Math.max(0.17, r);
     for (let j = 0; j < end; j++)
       if (id[j] && place[j] && place[j] !== 3) {
@@ -109,23 +151,43 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     y[held] = height;
     for (let k = 0, p = held * span; k < RING; k++, p += 2) {
-      ring[p] = x[held] + r * ux[k];
-      ring[p + 1] = height + r * uy[k];
+      const lag = b[held],
+        stretch = 1 + 0.38 * Math.abs(lag) + a[held];
+      ring[p] = x[held] + r * (stretch * ux[k] + lag * (0.57 - 0.42 * uy[k]));
+      ring[p + 1] = height + (r * uy[k]) / stretch;
     }
   }
+  function sway() {
+    if (held < 0) return;
+    const i = held;
+    db[i] = (db[i] - 0.053 * b[i]) * 0.84;
+    b[i] = clamp(b[i] + db[i], 0.48);
+    da[i] = (da[i] - 0.105 * a[i]) * 0.9;
+    a[i] += da[i];
+    aim(x[i]);
+  }
+
   function clear() {
     while (end) remove(end - 1);
     held = -1;
+    finger.x = finger.y = finger.strength = 0;
+    finger.slot = -1;
     serial = ticks = level.unrest = level.top = pull = still = px = py = reach = 0;
   }
   function impact(i: number, nx: number, ny: number, speed: number, heard: Hear) {
     if (place[i] !== 1 && (speed < 1.1 || age[i] - last[i] < 0.18)) return;
-    if (place[i] === 1) place[i] = 2;
+    if (place[i] === 1) {
+      place[i] = 2;
+      let h = Math.imul(seed ^ id[i], 0x9e3779b1);
+      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+      vx[i] += (0.028 * h) / 2147483648;
+    }
     last[i] = age[i];
     const event = landEvent[i];
     event.x = x[i];
     event.y = y[i];
     event.force = Math.min(1, speed / 4);
+    pulse(i, event.force);
     heard(event);
     const kick = give * Math.min(speed, 4) * 0.119 * frequency(radius[i]);
     da[i] -= kick * (nx * nx - ny * ny);
@@ -151,6 +213,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     db[i] = (db[i] - f * f * b[i]) * (1 - 0.192 * f);
     a[i] = clamp(a[i] + da[i], 0.4);
     b[i] = clamp(b[i] + db[i], 0.4);
+    if (place[i] === 1) {
+      a[i] += (launch[i] ? 0.15 : -0.075) * 0.28 - a[i] * 0.28;
+      da[i] = 0;
+      b[i] *= 0.74;
+    }
     const angle = clamp(spin[i] / HZ, 0.1);
     turn[i] += angle;
     const inv = 1 / Math.sqrt(1 + angle * angle);
@@ -159,7 +226,22 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     ry[i] = (ry[i] + angle * old) * inv;
     spin[i] *= 0.94;
     vx[i] *= 0.996;
-    vy[i] -= 7 / HZ;
+    if (launch[i]) launch[i]--;
+    else vy[i] -= 7 / HZ;
+    if (finger.slot === i || poke[i]) {
+      const strength = finger.slot === i ? finger.strength : 0;
+      poke[i] += (strength - poke[i]) * 0.36;
+      if (poke[i] < 0.001) poke[i] = 0;
+      if (strength) {
+        const dx = finger.x - x[i],
+          dy = finger.y - y[i];
+        const d = Math.sqrt(dx * dx + dy * dy);
+        bendX[i] = d < 0.15 * r ? 0 : dx / d;
+        bendY[i] = d < 0.15 * r ? 1 : dy / d;
+        vx[i] -= bendX[i] * strength * 0.028;
+        vy[i] -= bendY[i] * strength * 0.028;
+      }
+    }
     if (y[i] < 1.25 * r && age[i] - last[i] > 0.025 && age[i] - last[i] < 0.075 && da[i] < 0) vy[i] += give * 0.19;
     if (pull && kind[i] < 5 && place[i] === 2 && mate[i] < 0) {
       const dx = px - x[i],
@@ -338,6 +420,10 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       raysX[p] = rx[i] * ux[k] - ry[i] * uy[k];
       raysY[p] = ry[i] * ux[k] + rx[i] * uy[k];
       limit[p] = Math.min(r * 1.5, RADIUS[kind[i]] * 1.75);
+      if (poke[i]) {
+        const dot = Math.max(0, raysX[p] * bendX[i] + raysY[p] * bendY[i]);
+        limit[p] = Math.min(limit[p], r * (1.3 - 0.93 * poke[i] * dot * dot));
+      }
     }
     if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
     const side = x[i] < 0 ? -1 : 1,
@@ -441,6 +527,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       vx[slot] = dx;
       vy[slot] = dy;
       neck[slot] = 1;
+      pulse(slot, 0.92);
       let area = 0;
       const start = slot * RING;
       for (let k = 0; k < RING; k++) {
@@ -473,6 +560,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     for (let i = 0; i < end; i++) if (id[i] && place[i] && !strand[i]) gather(i, heard);
     solve();
+    ripple();
     for (let i = 0; i < end; i++)
       if (id[i] && place[i]) {
         const r = radius[i];
@@ -543,8 +631,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           ),
         );
       }
-    if (held >= 0) aim(x[held]);
-    if (level.unrest < 0.047 && !pull) {
+    sway();
+    if (level.unrest < 0.047 && !pull && !finger.strength) {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
         level.unrest = 0;
@@ -577,6 +665,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     neck,
     joinedArea,
     strand,
+    poke,
+    shiver,
+    delay,
+    launch,
+    bendX,
+    bendY,
   ];
   function save() {
     const jellies = [];
@@ -594,11 +688,25 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         for (let j = i + 1; j < end; j++) if (touch[i * MOST + j]) contacts.push([i * MOST + j, touch[i * MOST + j]]);
       }
     const hand = held < 0 ? null : { slot: held, kind: kind[held], motion: columns.map((field) => field[held]) };
-    const clock = { serial, ticks, top: level.top, unrest: level.unrest, still, px, py, pull, reach, hand, contacts };
+    const clock = {
+      finger: { ...finger },
+      serial,
+      ticks,
+      top: level.top,
+      unrest: level.unrest,
+      still,
+      px,
+      py,
+      pull,
+      reach,
+      hand,
+      contacts,
+    };
     return { version: 1 as const, jellies, clock };
   }
   function resume(from: ReturnType<typeof save>) {
     const c = from.clock;
+    if (c.finger) Object.assign(finger, c.finger);
     if (
       ![c.serial, c.ticks, c.top, c.unrest, c.still, c.px, c.py, c.pull, c.reach].every(Number.isFinite) ||
       Math.abs(c.ticks) > 1
@@ -613,13 +721,13 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         i >= MOST ||
         id[i] ||
         !RADIUS[body.kind] ||
-        body.motion.length !== columns.length ||
+        (body.motion.length !== 24 && body.motion.length !== columns.length) ||
         !body.motion.every(Number.isFinite)
       )
         throw Error("Invalid jelly");
       end = Math.max(end, i + 1);
       kind[i] = body.kind;
-      columns.forEach((field, k) => (field[i] = body.motion[k]));
+      columns.forEach((field, k) => (field[i] = body.motion[k] ?? 0));
     }
     for (const body of from.jellies) {
       restore(body);
@@ -646,6 +754,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       vy,
       turn,
       press,
+      poke,
+      shiver,
+      get fingerX() {
+        return finger.x;
+      },
+      get fingerY() {
+        return finger.y;
+      },
       age,
       ring,
       place,
@@ -666,7 +782,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (held >= 0) remove(held);
       // Continuing after a spill keeps the pile and clears the table.
       for (let i = 0; i < end; i++) if (id[i] && place[i] === 3 && y[i] < radius[i] * 1.25) remove(i);
-      held = birth(of, at, rim + 0.17, 0);
+      held = birth(of, clamp(at, 0.5 - RADIUS[of]), rim + 0.17, 0);
+      if (held >= 0) a[held] = -0.065;
       aim(at);
       return held;
     },
@@ -674,9 +791,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     drop() {
       if (held < 0) return;
       place[held] = 1;
-      let h = Math.imul(seed ^ id[held], 0x9e3779b1);
-      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-      vx[held] = (0.028 * h) / 2147483648;
+      launch[held] = 5;
+      b[held] *= 0.26;
+      da[held] = db[held] = 0;
       held = -1;
       level.unrest = 1;
       still = 0;
@@ -686,8 +803,38 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       while (ticks >= 1 - 1e-9) {
         ticks--;
         if (still < 42) tick(heard);
-        else for (let i = 0; i < end; i++) if (id[i]) age[i] += 1 / HZ;
+        else {
+          for (let i = 0; i < end; i++) if (id[i]) age[i] += 1 / HZ;
+          sway();
+        }
       }
+    },
+    poke(cx, cy, strength) {
+      const old = finger.slot;
+      let nearest = -1,
+        best = 1.45;
+      if (strength > 0)
+        for (let i = 0; i < end; i++)
+          if (id[i] && place[i] >= 2) {
+            const d = ((cx - x[i]) ** 2 + (cy - y[i]) ** 2) / (radius[i] * radius[i]);
+            if (d < best) {
+              best = d;
+              nearest = i;
+            }
+          }
+      if (old >= 0 && old !== nearest) {
+        const kick = 0.22 * frequency(radius[old]) * poke[old];
+        da[old] += kick * (bendX[old] ** 2 - bendY[old] ** 2);
+        db[old] += kick * 2 * bendX[old] * bendY[old];
+      }
+      finger.slot = nearest;
+      finger.strength = nearest < 0 ? 0 : Math.min(1, strength);
+      if (nearest >= 0) {
+        finger.x = cx;
+        finger.y = cy;
+        if (nearest !== old) pulse(nearest, finger.strength);
+      }
+      still = 0;
     },
     pull(cx, cy, strength, radius) {
       px = cx;

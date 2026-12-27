@@ -47,7 +47,7 @@ it("sags under weight, rings more slowly when heavy, and sleeps without creeping
       jar.step(1 / 120, quiet);
       const [l, r, b, t] = bounds(jar);
       const ratio = (r - l) / (t - b);
-      if (slope > 0 && ratio < prev && prev > 1.08) peaks.push(tick);
+      if (jar.jellies.place[0] === 2 && slope > 0 && ratio < prev && prev > 1.08) peaks.push(tick);
       slope = ratio - prev;
       prev = ratio;
     }
