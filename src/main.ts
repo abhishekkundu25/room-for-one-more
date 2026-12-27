@@ -35,7 +35,13 @@ const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
 
-const star = el("star");
+const star = el("star"), lesson = el("lesson");
+let learning = keep.get("floated") !== "1";
+function offerStar(ready: boolean) {
+  star.hidden = !ready;
+  lesson.hidden = !ready || !learning;
+  if (!lesson.hidden) lesson.textContent = "Tap the star: everything floats";
+}
 star.onpointerdown = e => {
   if (e.button !== 0) return;
   e.preventDefault();
@@ -132,7 +138,8 @@ for (const id of ["save", "share"]) {
 
 let placeTitle = false;
 function show() {
-  star.hidden = !game.state.hasStar;
+  offerStar(!!game.state.hasStar);
+  el("next").classList.toggle("away", !!game.state.floats);
   title.hidden = game.state.drops > 0;
   placeTitle = !title.hidden;
   title.classList.remove("melt");
@@ -168,9 +175,18 @@ function hear(event: GameEvent) {
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
   juice.hear(event, game.jar.jellies);
-  if (event.kind === "star") star.hidden = false;
-  if (event.kind === "out" || event.kind === "float") star.hidden = true;
-  if (event.kind === "float" && !event.on) controls.cancel();
+  if (event.kind === "star") offerStar(true);
+  if (event.kind === "out" || event.kind === "float") offerStar(false);
+  if (event.kind === "float") {
+    el("next").classList.toggle("away", event.on);
+    if (event.on && learning) {
+      lesson.textContent = "Throw two alike together";
+      lesson.hidden = false;
+      keep.set("floated", "1");
+      learning = false;
+    }
+    if (!event.on) controls.cancel();
+  }
   if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
   if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
   if (event.kind === "found") discover(event.of);
@@ -207,7 +223,7 @@ function draw(time: number) {
     controls.step(dt);
     game.step(dt, hear);
     faces.step(dt, game.jar.jellies, game.state.danger);
-    juice.step(dt, game.jar.jellies, !!game.state.floats);
+    juice.step(dt * (game.state.pace ?? 1), game.jar.jellies, !!game.state.floats);
     sound.step(dt, game);
     picture.draw(dt, game, faces, juice);
     if (placeTitle) {

@@ -5,6 +5,11 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   const fingers = [-1, -1];
   let pressing = false, held = 0;
   const j = game.jar.jellies;
+  // A saved throw can still have fingers on the glass.
+  if (game.state.floats) {
+    game.jar.letGo?.(0);
+    game.jar.letGo?.(1);
+  }
   for (let i = 0; i < j.end; i++) {
     if (j.id[i] && j.place[i] === 0) x = j.x[i];
   }
@@ -46,10 +51,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   function float() {
     if (!game.state.hasStar || paused()) return;
     game.float?.();
-    if (game.state.floats) {
-      cancel();
-      canvas.focus();
-    }
+    if (game.state.floats) cancel();
   }
   canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
   canvas.oncontextmenu = e => e.preventDefault();

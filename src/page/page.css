@@ -40,7 +40,7 @@ button:hover { background: #ffe7bd12 }
 button:active { opacity: .7 }
 :focus-visible { outline: 2px solid #ffce88 }
 #jar:focus-visible { outline-offset: -4px }
-header, #goal, nav {
+header, #goal, #lesson, nav {
   position: fixed;
   left: var(--left);
   right: var(--right);
@@ -70,7 +70,7 @@ header {
 nav { bottom: var(--bottom); color: var(--soft) }
 nav button { pointer-events: auto; display: grid; place-items: center }
 svg { width: 23px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.55 }
-#goal {
+#goal, #lesson {
   bottom: var(--bottom);
   margin: 0 46px;
   text-align: center;
@@ -284,10 +284,39 @@ body:has(#end:not([hidden])) header { visibility: hidden }
   height: 60px;
   pointer-events: auto;
   touch-action: none;
-  font-size: 46px;
-  color: #ffdd78;
-  text-shadow: 0 0 12px #ffac33, 0 0 26px #ff852e99;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(#ffbd41a6, transparent 70%);
+}
+#star svg {
+  width: 44px;
+  filter: drop-shadow(0 0 6px #ffae37a8) drop-shadow(0 0 13px #ffa12675);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #star svg { animation: shine 1.6s ease-in-out infinite alternate }
+  @keyframes shine {
+    from { transform: rotate(-7deg) scale(.95) }
+    to { transform: rotate(7deg) scale(1.07) }
+  }
+}
+#lesson { color: #ffdfa3; font-weight: 650; font-size: clamp(12px, 4vw, 17px) }
+@media (orientation: portrait) {
+  #lesson:not([hidden]) ~ #found { bottom: calc(var(--bottom) + 44px) }
+}
+@media (orientation: landscape) {
+  #lesson {
+    inset: calc(var(--top) + 90px) max(var(--right), 50vw - max(380px, 60vh)) auto auto;
+    margin: 0;
+    text-align: right;
+    width: min(240px, 50vw - 31vh - var(--right) - 12px);
+    font-size: clamp(14px, 2.1vh, 17px);
+  }
 }
 @media (max-width: 480px) {
   header:has(#star:not([hidden])) #points { flex-direction: column; gap: 0 }
+}
+#next.away { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  #next { transition: opacity .25s }
 }
