@@ -18,7 +18,7 @@ export type Kind = number;
 export const JAR = { width: 1, rim: 1.25 } as const;
 
 /** Radius at rest of each kind. The rules own the numbers, everybody reads them. */
-export const RADIUS: readonly number[] = [0.045, 0.06, 0.08, 0.098, 0.122, 0.15, 0.178, 0.212, 0.25, 0.292, 0.34];
+export const RADIUS: readonly number[] = [0.06, 0.08, 0.102, 0.125, 0.145, 0.165, 0.185, 0.205, 0.225, 0.245, 0.265];
 
 /**
  * All jellies as they are right now, slot by slot. The arrays stay the same for the whole life of the jar and are written in
