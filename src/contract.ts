@@ -40,6 +40,9 @@ export interface Jellies {
   readonly turn: Float32Array;
   /** 0: lies free. 1: pressed as hard as anything gets in this jar. Smooth in time, for faces and light. */
   readonly press: Float32Array;
+  /** Local strength of the finger and of a passing shock, from 0 to 1. */
+  readonly poke?: Float32Array;
+  readonly shiver?: Float32Array;
   /** Seconds since it was born. Those that came out of two are born at the moment when the two are one. */
   readonly age: Float32Array;
   /** 0, or from 0 to 1 while it melts into another one, and the slot of that one, or -1. */
@@ -76,6 +79,8 @@ export interface Jar {
   readonly top: number;
   /** Pulls all that is within `reach` to a place, and takes what gets there. With strength 0 it ends. */
   pull(x: number, y: number, strength: number, reach: number): void;
+  /** Press into the nearest jelly at jar coordinates. Strength 0 lets go. */
+  poke?(x: number, y: number, strength: number): void;
   clear(): void;
   /** All that is needed to go on later just like this. */
   save(): JarSave;
