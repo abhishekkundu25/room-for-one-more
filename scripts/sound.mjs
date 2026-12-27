@@ -95,13 +95,20 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
     }
   }
   const j = { end: 60, id: Array(60).fill(1), kind: Array(60).fill(0), place: Array(60).fill(2),
-    x: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
+    x: Array(60).fill(0), vy: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
   const game = { jar: { top: fill * 1.25, jellies: j } };
   const sound = window.jar.makeSound();
   sound.music(music);
   sound.wake();
   let cursor = 0, score = 0, longest = 0, cost = 0;
+  const fall = {};
   function hear(event) {
+    if (event.kind === "out" && fall.slot === undefined) {
+      fall.slot = event.slot;
+      fall.out = now;
+    }
+    if (event.kind === "land" && event.slot === fall.slot && event.y < .5) fall.land ??= now;
+    if (event.kind === "over") fall.over = now;
     if (event.kind === "score") {
       score++;
       longest = Math.max(longest, event.chain);
@@ -154,7 +161,7 @@ async function record({ rate, seconds, events, music = true, fill = 0 }) {
   let raw = "";
   for (let i = 0; i < bytes.length; i += 16384) raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
   ms.sort((a, b) => a - b);
-  const result = live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest } : {};
+  const result = live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest, fall } : {};
   return { pcm: btoa(raw), ...result, peak, delta, rms: Math.sqrt(energy / (audio.length * 2)), max, frames: ms.length,
     p99: ms[Math.floor(ms.length * .99)], worst: ms.at(-1), slow: ms.filter(t => t >= 1).length };
 }
@@ -164,6 +171,12 @@ export function chain(count, gap = .34) {
     at: .2 + i * gap, kind: "score", of: i % 10, chain: i + 1, x: 0, y: .4,
   }));
   return { seconds: count * gap + 3, events, music: false };
+}
+
+// Two second-order sections roll off the bass at 24 dB/octave.
+export function phone(data) {
+  return execFileSync("ffmpeg", ["-loglevel", "error", "-f", "s16le", "-ar", String(rate), "-ac", "2", "-i", "-",
+    "-af", "highpass=f=300,highpass=f=300", "-f", "s16le", "-"], { input: data, maxBuffer: data.length + 4096 });
 }
 
 function save(name, { data, ...stats }) {
@@ -176,6 +189,11 @@ function save(name, { data, ...stats }) {
     "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"] });
   if (analysis.status) throw Error(analysis.stderr);
   const log = analysis.stderr.toString();
+  if (stats.rms === undefined) {
+    let energy = 0;
+    for (let i = 0; i < data.length; i += 2) energy += (data.readInt16LE(i) / 32768) ** 2;
+    stats.rms = Math.sqrt(2 * energy / data.length);
+  }
   const high = Number(log.match(/RMS level dB: ([-.0-9]+)/)?.[1]) - 20 * Math.log10(stats.rms);
   console.log(file, stats, "4 kHz high-pass relative dB", high.toFixed(1), log.slice(log.lastIndexOf("Summary:"), log.indexOf("[Parsed_astats")));
 }
@@ -185,7 +203,9 @@ if (import.meta.main) {
   try {
     console.log("Silent device, ms", await s.wake());
     save("chain", await s.render(chain(10)));
-    save("game", await s.render({}));
+    const game = await s.render({});
+    save("game", game);
+    save("phone", { data: phone(game.data) });
   } finally {
     await s.close();
   }

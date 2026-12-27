@@ -34,6 +34,13 @@ export function makeSound(): Sound {
     else if (awake) wake();
   });
 
+  function splat(at: number, x: number) {
+    if (hit) return;
+    hit = true;
+    band.rim(at, false);
+    band.splat(at, Math.sign(x) * .56);
+  }
+
   function accompany(now: number, fill: number) {
     if (nextBeat > now + .09) return;
     const at = Math.max(now, nextBeat);
@@ -83,6 +90,7 @@ export function makeSound(): Sound {
           band.drop(at, e.of, e.x);
           break;
         case "land":
+          if (e.slot === falling && e.y < RADIUS[j.kind[e.slot]] * 1.7) splat(at, e.x);
           if (falling < 0 && e.force > force && e.force >= .075 && at >= plop) {
             force = e.force;
             kind = j.kind[e.slot];
@@ -117,7 +125,7 @@ export function makeSound(): Sound {
           over = true;
           force = 0;
           notes.length = 0;
-          if (!hit) band.splat(at, Math.sign(j.x[e.slot]) * .56);
+          splat(at, j.x[e.slot]);
           band.end(at, e.isBest);
           break;
       }
@@ -134,17 +142,16 @@ export function makeSound(): Sound {
       // Let simultaneous merges speak separately, even when the simulation catches up.
       if (notes.length && ring < at + .045) {
         const note = notes.shift()!;
+        const close = notes.length > 0 || (ring > 0 && at - ring < .045);
         ring = Math.max(ring, at);
-        band.ring(ring, note.kind, note.x, note.degree, note.chain);
+        band.ring(ring, note.kind, note.x, note.degree, note.chain, close);
         ring += notes.length > 2 ? .078 : .112;
       }
       // The last chain can keep scoring while the jelly falls outside the jar.
       if (falling >= 0) {
-        band.rim(at, false);
-        if (!hit && j.y[falling] <= RADIUS[j.kind[falling]] * 1.15) {
-          band.splat(at, Math.sign(j.x[falling]) * .56);
-          hit = true;
-        }
+        // A slow landing may be too soft for the jar to report.
+        if (j.y[falling] <= RADIUS[j.kind[falling]] * 1.08 && j.vy[falling] >= -1.1) splat(at, j.x[falling]);
+        band.rim(at, !hit);
         return;
       }
       let pressure = 0, side = 0, rim = false;

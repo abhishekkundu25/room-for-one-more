@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { chain, studio } from "./sound.mjs";
+import { chain, phone, studio } from "./sound.mjs";
 
 let s;
 before(async () => { s = await studio(); });
@@ -45,10 +45,12 @@ test("a single touch starts the guarded audio clock", async () => {
 
 test("ten merges sing ten rising pentatonic notes, even across changes of size", async () => {
   const take = chain(10);
-  const { data } = await s.render(take);
-  const notes = take.events.map(e => pitch(data, e.at + .085));
+  const { data } = await s.render({ ...take, music: true, fill: 1 });
   const expected = [294, 330, 370, 440, 494, 587, 659, 740, 880, 988];
-  assert.ok(notes.every((v, i) => Math.abs(v / expected[i] - 1) < .018), notes.join(", "));
+  for (const audio of [data, phone(data)]) {
+    const notes = take.events.map(e => pitch(audio, e.at + .085));
+    assert.ok(notes.every((v, i) => Math.abs(v / expected[i] - 1) < .018), notes.join(", "));
+  }
 });
 
 test("a simultaneous chain separates into attacks and leaves headroom", async () => {
@@ -122,4 +124,32 @@ test("progress updates leave one uninterrupted secret cue", async () => {
   const b = await s.render({ seconds: 3, music: false, events: events.slice(0, 1) });
   assert.ok(a.rms > .01 && a.peak < .8 && a.delta < .09);
   sameAudio(a.data, b.data);
+});
+
+test("the largest landing keeps its long tail on a phone and the merge still leads", async () => {
+  const { data } = await s.render({ seconds: 3.5, music: false, events: [
+    { at: 0, kind: "land", slot: 0, of: 0, force: 1, x: 0 },
+    { at: .7, kind: "land", slot: 0, of: 10, force: 1, x: 0 },
+    { at: 1.4, kind: "land", slot: 0, of: 1, force: .5, x: 0 },
+    { at: 2, kind: "score", of: 9, chain: 1, x: 0 },
+  ] });
+  const small = phone(data);
+  assert.ok(rms(small, .82, .94) > 5 * rms(small, .12, .24));
+  assert.ok(rms(small, .7, .86) > .3 * rms(data, .7, .86));
+  for (const audio of [data, small]) assert.ok(rms(audio, 2, 2.16) > 1.5 * rms(audio, 1.4, 1.56));
+});
+
+test("the breath lasts through a long fall and only the first outside impact gets a splat", async () => {
+  const { data } = await s.render({ seconds: 5, music: false, events: [
+    { at: .1, kind: "pile", fill: 1, x: .49, y: 1.28 },
+    { at: .6, kind: "out", slot: 0, side: 1 },
+    { at: .8, kind: "land", slot: 0, x: .54, y: 1.24, of: 0, force: 1 },
+    { at: 1.8, kind: "land", slot: 1, x: 0, y: .07, of: 0, force: 1 },
+    { at: 3, kind: "land", slot: 0, x: .6, y: .08, of: 0, force: 1 },
+    { at: 3.6, kind: "pile", fill: 1, x: .6, y: .04 },
+    { at: 3.8, kind: "over", slot: 0, isBest: false },
+  ] });
+  assert.ok(rms(data, 2.8, 3) > .003);
+  assert.ok(rms(data, 3.01, 3.09) > 5 * rms(data, 2.8, 3));
+  assert.equal(rms(data, 3.6, 4.9), 0);
 });

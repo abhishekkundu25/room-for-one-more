@@ -10,7 +10,8 @@ function hz(degree: number) {
 export function voices(ctx: AudioContext) {
   const master = ctx.createGain();
   const ceiling = ctx.createWaveShaper();
-  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .86 * Math.tanh((i - 512) / 440));
+  // Keep quiet detail linear and round off coincident strikes below −3 dBTP.
+  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .66 * Math.tanh((i - 512) / 81));
   master.connect(ceiling).connect(ctx.destination);
   const play = ctx.createGain(), music = ctx.createGain(), ending = ctx.createGain();
   music.connect(play).connect(master);
@@ -77,8 +78,9 @@ export function voices(ctx: AudioContext) {
       bend.linearRampToValueAtTime(32 * (-.53) ** i, at + .032 + i * .068);
     }
     bend.linearRampToValueAtTime(0, at + .45);
-    tone(out, at + .002, f * 2.003, gain * .23, .004, decay * .45);
-    tone(out, at, f * 3.016, gain * .1, .003, .044);
+    const low = Math.max(0, 1 - f / 330);
+    tone(out, at + .002, f * 2.003, gain * (.23 + low * .52), .004, decay * (.45 + low * .8));
+    tone(out, at, f * 3.016, gain * (.1 + low * .48), .003, .044 + low * decay);
   }
 
   function felt(out: AudioNode, at: number, degree: number, gain: number) {
@@ -93,6 +95,13 @@ export function voices(ctx: AudioContext) {
     const f = hz(KINDS - 1 - kind) / 2;
     tone(out, at, f, gain, .004 + size * .005, .032 + .052 * size, f * 1.84);
     tone(out, at + .007, f * 2, gain * .34, .004, .03 + .025 * size, f * 2.65);
+    // Adjacent harmonics carry the missing bass on a small speaker.
+    if (size >= .3) {
+      const n = Math.ceil(330 / f);
+      const level = gain * (.12 + .34 * size);
+      tone(out, at, n * f, level, .009, .023 + .076 * size, n * f * 1.21);
+      tone(out, at, (n + 1) * f, level * .67, .014, .022 + .064 * size, (n + 1) * f * 1.21);
+    }
     bubble(out, at + .022 + .017 * size, 350 + 1.4 * f, gain * .31);
   }
 
@@ -136,20 +145,21 @@ export function voices(ctx: AudioContext) {
       bubble(out, at + .124, 414, .035);
       bubble(out, at + .163, 657, .029);
     },
-    ring(at: number, kind: number, x: number, degree: number, chain: number) {
+    ring(at: number, kind: number, x: number, degree: number, chain: number, close: boolean) {
       const out = pan(x);
-      body(out, at, kind, .108);
+      body(out, at, kind, close ? .063 : .108);
       // Crossfade to the octave below as the run climbs out of the sweet spot.
       const high = degree < 18 ? degree : 13 + (degree - 13) % 5;
       const blend = Math.max(0, (high - 13) / 5);
-      const gain = .177 + .009 * Math.min(5, chain - 1);
+      // High notes cut through with less energy, especially in a rapid run.
+      const gain = (.19 + .007 * Math.min(5, chain - 1)) * Math.min(1, 445 / hz(high)) * (close ? .57 : 1);
       const tail = .18 + kind * .013 + .022 * Math.min(4, chain - 1);
       glass(out, at + .009, high, gain * Math.sqrt(1 - blend), tail);
       if (blend) glass(out, at + .009, high - 5, gain * Math.sqrt(blend), tail);
       if (chain > 1) {
         const accent = chain === 3 || chain === 5 || chain === 8;
         const left = chain % 2 === 0;
-        felt(pan(left ? -.44 : .44), at + .061, high > 12 ? high - 10 : high - 5, accent ? .069 : .036);
+        felt(pan(left ? -.44 : .44), at + .061, high > 12 ? high - 10 : high - 5, close ? .021 : accent ? .048 : .031);
       }
     },
     found(at: number, degree: number) {
@@ -178,7 +188,10 @@ export function voices(ctx: AudioContext) {
       ending.gain.setTargetAtTime(1, at, .01);
       const out = pan(x, ending);
       tone(out, at, 68, .28, .006, .089, 251);
-      mist(out, at, 490, .39, .004, .044);
+      const spray = ctx.createBiquadFilter();
+      spray.frequency.value = 2200;
+      spray.connect(out);
+      mist(spray, at, 490, .39, .004, .044);
       for (let i = 0; i < 7; i++) bubble(out, at + i * i * .004, 288 + (i * 211) % 470, .066 - i * .006);
     },
     end(at: number, best: boolean) {
