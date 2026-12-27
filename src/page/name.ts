@@ -40,14 +40,15 @@ function letter(sign: string) {
   return tile;
 }
 
-export function makeName() {
+const letters = new Map<string, HTMLCanvasElement>();
+
+export function lettering(text: string, id: "name" | "praise") {
   const title = document.createElement("div");
-  title.id = "name";
+  title.id = id;
   title.setAttribute("aria-hidden", "true");
-  const words = document.title.split(" ");
-  const letters = new Map<string, HTMLCanvasElement>();
+  const words = text.split(" ");
   let order = 0;
-  const middle = document.title.replaceAll(" ", "").length / 2;
+  const middle = text.replaceAll(" ", "").length / 2;
   for (const word of words) {
     const part = document.createElement("span");
     for (const sign of word) {
@@ -65,6 +66,5 @@ export function makeName() {
     }
     title.append(part);
   }
-  document.body.append(title);
   return title;
 }

@@ -7,9 +7,9 @@ import { makeFaces } from "./faces";
 import { makePicture } from "./picture";
 import { LOOKS } from "./picture/kinds/looks";
 import { makeSound } from "./sound";
-import { makeName } from "./page/name";
+import { lettering } from "./page/name";
 import { hand } from "./page/hand";
-import { clearAwards, discover, gain } from "./page/awards";
+import { clearAwards, complete, discover, gain, praise } from "./page/awards";
 import { photo } from "./page/photo";
 import { mini } from "./page/mini";
 
@@ -21,13 +21,15 @@ const keep: Keep = {
 for (const button of document.querySelectorAll("button")) button.tabIndex = 0;
 
 const el = (id: string) => document.getElementById(id)!;
-const title = makeName();
+const title = lettering(document.title, "name");
+document.body.append(title);
 const canvas = el("jar") as HTMLCanvasElement;
 const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
 const hint = document.createElement("span");
 hint.id = "squeeze";
 hint.textContent = "Press the jelly to squeeze it.";
-el("end").querySelector(".photo")!.append(hint);
+const task = document.createElement("span");
+task.id = "task";
 
 const game = makeGame(makeJar, keep, () => new Date());
 const juice = makeJuice(0);
@@ -175,6 +177,8 @@ function hear(event: GameEvent) {
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
   juice.hear(event, game.jar.jellies);
+  if (event.kind === "word") praise(event, picture, game.jar.jellies);
+  if (event.kind === "feat") complete(event.text);
   if (event.kind === "star") offerStar(true);
   if (event.kind === "out" || event.kind === "float") offerStar(false);
   if (event.kind === "float") {
@@ -209,6 +213,12 @@ function hear(event: GameEvent) {
     el("best").textContent = String(event.best);
     el("total").textContent = String(event.total);
     el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched" : `${event.best - event.total} to match your best`;
+    const feat = game.state.feat;
+    if (feat) {
+      task.textContent = "Next · " + feat.text;
+      el("record").append(task);
+    }
+    el("record").append(hint);
     hint.hidden = !game.jar.poke || keep.get("squeezed") === "1";
     if (!hint.hidden) keep.set("squeezed", "1");
     el("again").focus();
