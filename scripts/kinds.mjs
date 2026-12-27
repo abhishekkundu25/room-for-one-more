@@ -15,13 +15,31 @@ try {
   page.on("console", message => {
     if (message.type() === "error") { console.error(message.text()); process.exitCode = 1; }
   });
-  await page.goto("http://127.0.0.1:5760/kinds.html");
+  const gallery = "http://127.0.0.1:5760/kinds.html";
+  if (!useWebKit) {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const solo = page.locator("body > canvas");
+    for (const kind of [9, 10]) {
+      await page.goto(gallery + "?solo=" + kind);
+      await solo.screenshot({ path: outDir + "/solo-" + kind + ".png", timeout: 5000 });
+    }
+    const still = await solo.screenshot();
+    await page.goto(gallery + "?solo=10&time=6");
+    const later = await solo.screenshot({ path: outDir + "/drift.png" });
+    if (still.equals(later)) throw new Error("Cloud Nine is still");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    if (!still.equals(await solo.screenshot())) throw new Error("Reduced motion changed the opal");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
+  await page.goto(gallery);
   await page.waitForSelector("#moods figure:last-child", { timeout: 6000 });
   await page.waitForTimeout(300);
   if (useWebKit) {
     await page.screenshot({ path: outDir + "/webkit.png", fullPage: true });
   } else {
     await page.screenshot({ path: outDir + "/eleven.png", fullPage: true });
+    await page.locator("#jar").screenshot({ path: outDir + "/jar.png" });
     await page.locator("#moods").screenshot({ path: outDir + "/eyes.png" });
     const cdp = await page.context().newCDPSession(page);
     for (const type of ["deuteranopia", "protanopia", "none"]) {
