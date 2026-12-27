@@ -1,6 +1,7 @@
 import { JAR, RADIUS, type GameEvent, type Jellies, type Picture } from "../contract";
 import { LOOKS } from "../picture/kinds/looks";
 import { lettering } from "./name";
+import { points } from "./points";
 import { mini } from "./mini";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -15,7 +16,7 @@ function announce() {
   const kind = queue[0];
   found.hidden = false;
   mini(found.querySelector("i")!, kind);
-  found.querySelector("span")!.textContent = LOOKS[kind].name;
+  found.querySelector("span")!.textContent = "New · " + LOOKS[kind].name;
   const animation = found.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .8 }, { opacity: 0 }], 1000);
   animation.onfinish = () => {
     queue.shift();
@@ -31,14 +32,16 @@ export function discover(kind: number) {
 export function gain(event: Extract<GameEvent, {kind: "score"}>, picture: Picture) {
   const point = picture.onScreen(event.x, event.y);
   const target = score.getBoundingClientRect();
-  const dx = target.left + target.width / 2 - point.x;
   const dy = target.top + target.height / 2 - point.y;
   const word = document.createElement("span");
-  word.textContent = "+" + event.gain;
-  word.style.left = point.x + "px";
+  word.textContent = "+" + points(event.gain);
   word.style.top = point.y + "px";
   word.style.fontSize = 21 + 4 * Math.min(4, event.chain - 1) + "px";
   gains.append(word);
+  const edge = word.offsetWidth / 2 + 4;
+  const x = Math.max(edge, Math.min(innerWidth - edge, point.x));
+  word.style.left = x + "px";
+  const dx = target.left + target.width / 2 - x;
   const animation = word.animate(still.matches ? [{ opacity: 1 }, { opacity: 0 }] : [
     { transform: "translateY(0)", opacity: 0 },
     { transform: "translateY(-12px)", opacity: 1, offset: .12 },

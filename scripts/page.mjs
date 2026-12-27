@@ -72,8 +72,9 @@ async function play(browser, name, width, height, touch) {
     if (++drops === 18) await shot("play");
   }
   assert.ok(over, "A game must end");
-  const score = Number(await page.locator("#total").textContent());
-  assert.ok(score > 0);
+  const score = await page.locator("#total").textContent();
+  assert.match(score, /^[1-9]\d{0,2}(,\d{3})*$/);
+  assert.equal(await page.locator("#score").textContent(), score);
   assert.ok(!await page.locator("#goal").isVisible());
   await page.waitForTimeout(350);
   await shot("end");
@@ -83,7 +84,7 @@ async function play(browser, name, width, height, touch) {
     await advance(4);
     await page.locator("#total").evaluate(el => { el.textContent = "123,456"; });
     await shot("six");
-    await page.locator("#total").evaluate((el, value) => { el.textContent = value; }, String(score));
+    await page.locator("#total").evaluate((el, value) => { el.textContent = value; }, score);
   }
   if (width === 390 && touch) {
     assert.equal(await page.evaluate(() => window.sent), undefined);
@@ -100,7 +101,7 @@ async function play(browser, name, width, height, touch) {
   const elapsed = Math.round(performance.now() - before);
   assert.ok(elapsed < 1000);
   assert.equal(await page.locator("#score").textContent(), "0");
-  assert.equal(await page.locator("#best").textContent(), String(score));
+  assert.equal(await page.locator("#best").textContent(), score);
   assert.ok(!await page.locator("#end").isVisible());
   await click("collection");
   assert.equal(await page.locator("#kinds .mini").count(), 11);

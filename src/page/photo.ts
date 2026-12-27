@@ -1,3 +1,4 @@
+import { points } from "./points";
 import { JAR, RADIUS, type Game, type Picture } from "../contract";
 
 export async function photo(scene: HTMLCanvasElement, game: Game, picture: Picture, share: boolean) {
@@ -35,7 +36,7 @@ export async function photo(scene: HTMLCanvasElement, game: Game, picture: Pictu
   c.fillText(document.title, width / 2, band * .32);
   c.fillStyle = "#fff1db";
   c.font = `600 ${width * .095}px system-ui`;
-  c.fillText(String(game.state.total), width / 2, band * .87);
+  c.fillText(points(game.state.total), width / 2, band * .87);
   const blob = await new Promise<Blob | null>(resolve => card.toBlob(resolve));
   if (!blob) throw new Error("No picture");
   const file = new File([blob], "room-for-one-more.png", { type: blob.type });

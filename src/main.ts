@@ -1,5 +1,5 @@
 import "./page/page.css";
-import { JAR, RADIUS, type GameEvent, type Keep, type Mode } from "./contract";
+import { JAR, RADIUS, STAR_BONUS, type GameEvent, type Keep, type Mode } from "./contract";
 import { makeJuice } from "./juice";
 import { makeJar } from "./jar";
 import { makeGame } from "./rules";
@@ -11,6 +11,7 @@ import { lettering } from "./page/name";
 import { hand } from "./page/hand";
 import { clearAwards, complete, discover, gain, praise } from "./page/awards";
 import { photo } from "./page/photo";
+import { points } from "./page/points";
 import { mini } from "./page/mini";
 
 const keep: Keep = {
@@ -19,6 +20,9 @@ const keep: Keep = {
 };
 // WebKit skips buttons with an implicit tab index when full keyboard access is off.
 for (const button of document.querySelectorAll("button")) button.tabIndex = 0;
+
+window.addEventListener("pointerdown", () => document.body.classList.add("pointer"), true);
+window.addEventListener("keydown", () => document.body.classList.remove("pointer"), true);
 
 const el = (id: string) => document.getElementById(id)!;
 const title = lettering(document.title, "name");
@@ -38,11 +42,22 @@ const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
 
 const star = el("star"), lesson = el("lesson");
+el("bonus").textContent = "×" + STAR_BONUS;
 let learning = keep.get("floated") !== "1";
-function offerStar(ready: boolean) {
+let seen = Number(keep.get("stars") ?? (learning ? 0 : 1));
+function offerStar(ready: boolean, earned = false) {
   star.hidden = !ready;
-  lesson.hidden = !ready || !learning;
-  if (!lesson.hidden) lesson.textContent = "Tap the star: everything floats";
+  lesson.hidden = true;
+  if (!ready) return;
+  const second = earned && seen === 1;
+  if (!seen || second) keep.set("stars", String(++seen));
+  if (seen === 1 && learning) {
+    lesson.textContent = "Tap the star: everything floats";
+    lesson.hidden = false;
+  } else if (second) {
+    lesson.textContent = "While the star waits, points count double";
+    lesson.hidden = false;
+  }
 }
 star.onpointerdown = e => {
   if (e.button !== 0) return;
@@ -149,8 +164,8 @@ function show() {
   el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
   el("score").hidden = !game.state.total;
   el("best").parentElement!.hidden = !game.state.best;
-  el("score").textContent = String(game.state.total);
-  el("best").textContent = String(game.state.best);
+  el("score").textContent = points(game.state.total);
+  el("best").textContent = points(game.state.best);
   mini(document.querySelector("#next i")!, game.state.next);
 }
 function start(mode: Mode) {
@@ -179,7 +194,7 @@ function hear(event: GameEvent) {
   juice.hear(event, game.jar.jellies);
   if (event.kind === "word") praise(event, picture, game.jar.jellies);
   if (event.kind === "feat") complete(event.text);
-  if (event.kind === "star") offerStar(true);
+  if (event.kind === "star") offerStar(true, true);
   if (event.kind === "out" || event.kind === "float") offerStar(false);
   if (event.kind === "float") {
     el("next").classList.toggle("away", event.on);
@@ -197,7 +212,7 @@ function hear(event: GameEvent) {
   if (event.kind === "score") {
     if (ticks) navigator.vibrate(8 + 2 * event.of);
     el("score").hidden = false;
-    el("score").textContent = String(event.total);
+    el("score").textContent = points(event.total);
     gain(event, picture);
     if (!el("goal").hidden) {
       el("goal").hidden = true;
@@ -210,9 +225,10 @@ function hear(event: GameEvent) {
     placeResult();
     el("end").hidden = false;
     el("goal").hidden = true;
-    el("best").textContent = String(event.best);
-    el("total").textContent = String(event.total);
-    el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched" : `${event.best - event.total} to match your best`;
+    el("best").textContent = points(event.best);
+    el("total").textContent = points(event.total);
+    el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched"
+      : event.total >= .6 * event.best ? `${points(event.best - event.total)} to match your best` : "";
     const feat = game.state.feat;
     if (feat) {
       task.textContent = "Next · " + feat.text;
