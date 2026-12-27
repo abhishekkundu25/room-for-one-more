@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0d0908">
+  <meta name="description" content="Two alike melt into a bigger one. Keep them all in the jar.">
+  <title>Room for One More</title>
+</head>
+<body>
+  <canvas id="jar" tabindex="0" aria-label="Move with the arrows and press space to drop a jelly." aria-describedby="goal"></canvas>
+  <header>
+    <div id="points"><strong id="score" aria-label="Score">0</strong><span>Best <b id="best">0</b></span></div>
+    <div id="next">Next <canvas width="120" height="120"></canvas></div>
+  </header>
+  <p id="goal">Two alike melt into a bigger one. Keep them all in the jar.</p>
+  <section id="end" hidden>
+    <strong id="total"></strong>
+    <p id="record"></p>
+    <button class="primary" id="again">Again</button>
+  </section>
+  <nav>
+    <button id="collection" aria-label="Shelf" title="Shelf">
+      <svg viewBox="0 0 24 24"><circle cx="6" cy="13" r="3"/><circle cx="16" cy="11" r="5"/><path d="M2 20h20"/></svg>
+    </button>
+    <button id="settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>
+    </button>
+  </nav>
+  <dialog id="drawer" aria-labelledby="title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h1 id="title">Room for One More</h1>
+    <div class="modes"><button id="free">Free</button><button id="today">Today</button></div>
+    <p id="explain"></p>
+    <button class="toggle" id="sound">Sound</button>
+    <button class="toggle" id="music">Music</button>
+    <button id="new" class="primary">New game</button>
+  </dialog>
+  <dialog id="shelf" aria-labelledby="shelf-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h1 id="shelf-title">Shelf</h1>
+    <div id="kinds"></div>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

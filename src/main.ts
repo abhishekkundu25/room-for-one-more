@@ -1,0 +1,144 @@
+import "./page/page.css";
+import type { GameEvent, Keep, Mode } from "./contract";
+import { makeJar } from "./jar";
+import { makeGame } from "./rules";
+import { makeFaces } from "./faces";
+import { makePicture } from "./picture";
+import { LOOKS } from "./picture/kinds/looks";
+import { makeSound } from "./sound";
+import { hand } from "./page/hand";
+import { mini } from "./page/mini";
+
+const keep: Keep = {
+  get(key) { try { return localStorage.getItem("room." + key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem("room." + key, value); } catch { /* Private storage can be full. */ } },
+};
+const el = (id: string) => document.getElementById(id)!;
+const canvas = el("jar") as HTMLCanvasElement;
+const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
+const game = makeGame(makeJar, keep, () => new Date());
+const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
+const paused = () => drawer.open || shelf.open;
+const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
+
+let muted = keep.get("mute") === "1", music = keep.get("music") !== "0";
+function audio() {
+  sound.mute(muted);
+  sound.music(music);
+  el("sound").setAttribute("aria-pressed", String(!muted));
+  el("music").setAttribute("aria-pressed", String(music));
+}
+function toggleSound() {
+  muted = !muted;
+  keep.set("mute", muted ? "1" : "0");
+  audio();
+}
+el("sound").onclick = toggleSound;
+el("music").onclick = () => {
+  music = !music;
+  keep.set("music", music ? "1" : "0");
+  audio();
+};
+audio();
+for (const event of ["pointerdown", "pointerup", "touchend", "keydown"]) {
+  window.addEventListener(event, () => sound.wake(), { capture: true, passive: true });
+}
+
+let selected: Mode;
+function select(mode: Mode) {
+  selected = mode;
+  el("today").setAttribute("aria-pressed", String(mode === "today"));
+  el("free").setAttribute("aria-pressed", String(mode === "free"));
+  el("explain").textContent = mode === "today" ? "The same order for everyone today." : "A fresh mix every game.";
+}
+el("settings").onclick = () => {
+  controls.cancel();
+  select(game.state.mode);
+  drawer.showModal();
+};
+el("today").onclick = () => select("today");
+el("free").onclick = () => select("free");
+el("new").onclick = () => start(selected);
+el("again").onclick = () => start(game.state.mode);
+el("collection").onclick = () => {
+  controls.cancel();
+  el("kinds").replaceChildren(...LOOKS.map(({ name }, i) => {
+    const box = document.createElement("div"), icon = document.createElement("canvas");
+    icon.width = icon.height = 120;
+    const known = game.state.made[i] > 0;
+    mini(icon, i, known);
+    box.append(icon, known ? name : "·");
+    return box;
+  }));
+  shelf.showModal();
+};
+for (const panel of [drawer, shelf]) {
+  panel.onclick = e => {
+    if (e.target !== panel) return;
+    const box = panel.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) panel.close();
+  };
+}
+
+function show() {
+  el("end").hidden = game.state.phase !== "over";
+  el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
+  el("score").textContent = String(game.state.total);
+  el("best").textContent = String(game.state.best);
+  mini(document.querySelector("#next canvas")!, game.state.next);
+}
+function start(mode: Mode) {
+  drawer.close();
+  controls.reset();
+  game.start(mode);
+  show();
+  canvas.focus();
+}
+function hear(event: GameEvent) {
+  picture.hear(event);
+  sound.hear(event, game.jar.jellies);
+  faces.hear(event);
+  if (event.kind === "ready") mini(document.querySelector("#next canvas")!, event.next);
+  if (event.kind === "score") {
+    el("score").textContent = String(event.total);
+    if (!el("goal").hidden) {
+      el("goal").hidden = true;
+      keep.set("learned", "1");
+    }
+  }
+  if (event.kind === "over") {
+    el("end").hidden = false;
+    el("goal").hidden = true;
+    el("total").textContent = String(event.total);
+    el("record").textContent = event.isBest ? "New best" : event.best === event.total ? "Best matched" : `${event.best - event.total} to match your best`;
+    el("again").focus();
+  }
+}
+
+let last = 0, frame = 0;
+function draw(time: number) {
+  const dt = last ? Math.min((time - last) / 1000, .05) : 0;
+  last = time;
+  if (!paused()) {
+    controls.step(dt);
+    game.step(dt, hear);
+    faces.step(dt, game.jar.jellies, game.state.danger);
+    sound.step(dt, game);
+    picture.draw(dt, game, faces);
+  }
+  frame = requestAnimationFrame(draw);
+}
+function resize() {
+  picture.resize(innerWidth, innerHeight, devicePixelRatio);
+}
+window.addEventListener("resize", resize);
+document.addEventListener("visibilitychange", () => {
+  cancelAnimationFrame(frame);
+  controls.cancel();
+  last = 0;
+  sound.mute(document.hidden || muted);
+  if (!document.hidden) frame = requestAnimationFrame(draw);
+});
+resize();
+show();
+if (!document.hidden) frame = requestAnimationFrame(draw);

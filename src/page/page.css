@@ -1,0 +1,115 @@
+:root {
+  --ink: #fff1db;
+  --soft: #dec7ad;
+  --edge: max(12px, 2.5vmin);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(8px, env(safe-area-inset-bottom));
+  background: #0d0908;
+  color: var(--ink);
+  font: 500 16px/1.35 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important }
+#jar, #end { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none }
+button {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  border: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: 24px;
+}
+button:hover { background: #ffe7bd12 }
+button:active { opacity: .7 }
+:focus-visible { outline: 2px solid #ffce88 }
+#jar:focus-visible { outline-offset: -4px }
+header, #goal, nav {
+  position: fixed;
+  left: var(--left);
+  right: var(--right);
+  pointer-events: none;
+  text-shadow: 0 1px 5px #100800;
+}
+header, nav { display: flex; justify-content: space-between; align-items: center }
+header {
+  top: var(--top);
+  max-width: max(520px, 54vh);
+  margin: auto;
+  color: var(--soft);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#points { display: flex; align-items: baseline; gap: 14px }
+#score, #total { font-size: clamp(38px, 6vmin, 58px); line-height: 1; font-weight: 600; letter-spacing: -.04em; color: var(--ink) }
+#next { display: flex; align-items: center; gap: 6px }
+#next canvas { width: 44px; height: 44px }
+nav { bottom: var(--bottom); color: var(--soft) }
+nav button { pointer-events: auto; display: grid; place-items: center }
+svg { width: 23px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.55 }
+#goal {
+  bottom: var(--bottom);
+  margin: 0 46px;
+  text-align: center;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  text-wrap: balance;
+  font-size: clamp(14px, 2vmin, 17px);
+}
+#end {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: linear-gradient(#110a0655, #130b08d9 50%, #110a0655);
+}
+#total { font-size: clamp(52px, 10vmin, 90px) }
+#record { margin: 10px 0 28px }
+.primary, .primary:hover { background: var(--ink); color: #321b0f; font-weight: 700; min-width: 180px; min-height: 48px }
+dialog {
+  color: var(--ink);
+  background: #211914;
+  border: 1px solid #ffebd522;
+  border-radius: 26px;
+  width: min(330px, 82vw);
+  padding: 24px 18px;
+  max-height: 78dvh;
+  touch-action: pan-y;
+}
+dialog::backdrop { background: #0b050398 }
+dialog form { position: absolute; right: 8px; top: 8px; font-size: 25px }
+h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
+.modes { display: flex; padding: 3px; border-radius: 25px; background: #100905 }
+.modes button { flex: 1 }
+.modes [aria-pressed=true] { background: #514031 }
+#explain { color: var(--soft); font-size: 14px; text-align: center }
+.toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 0 14px }
+.toggle::after { content: 'Off'; color: var(--soft) }
+.toggle[aria-pressed=true]::after { content: 'On'; color: #ffd895 }
+#new { width: 100%; margin-top: 14px }
+#kinds { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px 0; text-align: center; font-size: 14px }
+#kinds canvas { display: block; width: min(8vh, 64px); margin: auto }
+@media (orientation: landscape) {
+  header { max-width: none }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #points, #next { flex-direction: column; gap: 4px }
+  #goal { right: auto; width: 23vw; bottom: 28%; margin: 0; text-align: left }
+  dialog { max-height: 74dvh }
+}
