@@ -7,6 +7,7 @@ function scene(end: number) {
   const floats = () => new Float32Array(MOST);
   const j = {
     end, id: Int32Array.from({length: MOST}, (_,i) => i < end ? i+1 : 0),
+    guest: new Uint8Array(MOST), bands: [{slot: -1, x: 0, y: 0}, {slot: -1, x: 0, y: 0}],
     poke: floats(), shiver: floats(), fingerX: 0, fingerY: 0,
     kind: new Int8Array(MOST), ring: new Float32Array(MOST * RING * 2),
     x: floats(), y: floats(), vx: floats(), vy: floats(), turn: floats(), age: floats(),
@@ -219,6 +220,90 @@ test("a passing shiver blinks each pair of eyes once in order and lets them slee
   j.shiver.fill(0);
   advance(260);
   expect(now[0].open).toBeLessThan(.04);
+});
+
+test("in a float even sleepy eyes wake, find a match or look around, then close at the bang", () => {
+  const { j, advance, faces, now } = scene(4);
+  j.kind.set([10, 10, 2, 4]);
+  j.x.set([-.3, .3, 0, .05]);
+  j.y.set([.35, .35, .62, .8]);
+  j.press.fill(1);
+  advance(90);
+  faces.hear({ kind: "float", on: true, seconds: 7, merges: 0 });
+  j.shiver.fill(.52);
+  advance(8);
+  for (const f of now.slice(0, 4)) expect(f.open).toBeGreaterThan(.95);
+  advance(14);
+  expect(now[0].lookX).toBeGreaterThan(.8);
+  expect(now[1].lookX).toBeLessThan(-.8);
+  const x = now[2].lookX, y = now[2].lookY;
+  advance(43);
+  expect(Math.hypot(now[2].lookX - x, now[2].lookY - y)).toBeGreaterThan(.25);
+  for (const f of now.slice(0, 4)) {
+    expect(f.wide).toBeGreaterThan(.5);
+    expect(f.squint).toBeLessThan(.15);
+  }
+  faces.hear({ kind: "float", on: false, seconds: 0, merges: 0 });
+  advance(4);
+  for (const f of now.slice(0, 4)) expect(f.open).toBeLessThan(.05);
+  advance(20);
+  expect(now[2].open).toBeGreaterThan(.8);
+  advance(240);
+  expect(now[2].open).toBeLessThan(.04);
+});
+
+test("both riders follow their own fingers, lead a throw and turn heads until the throw is over", () => {
+  const { j, advance, faces, now } = scene(4);
+  j.kind.set([0, 1, 2, 2]);
+  j.x.set([-.32, .3, 0, .18]);
+  j.y.set([.45, .85, .45, .45]);
+  faces.hear({ kind: "float", on: true, seconds: 7, merges: 0 });
+  Object.assign(j.bands[0], { slot: 0, x: -.32, y: .8 });
+  Object.assign(j.bands[1], { slot: 1, x: .04, y: .85 });
+  j.vy[0] = 2;
+  advance(15);
+  expect(now[0].squint).toBeGreaterThan(.5);
+  expect(now[0].lookY).toBeGreaterThan(.9);
+  expect(now[1].lookX).toBeLessThan(-.9);
+  j.bands[0].slot = -1;
+  j.vy[0] = 0;
+  j.vx[0] = 1.35;
+  advance(10);
+  expect(now[0].lookX).toBeGreaterThan(.9);
+  expect(now[0].wide).toBeGreaterThan(.94);
+  expect(now[0].squint).toBeLessThan(.08);
+  expect(now[2].lookX).toBeLessThan(-.9);
+  j.bands[1].slot = -1;
+  j.vx[0] = 0;
+  advance(33);
+  expect(now[2].lookX).toBeGreaterThan(.8);
+});
+
+test("Wild catches any free eye but the hand and a melting pair are already spoken for", () => {
+  const { j, advance, faces, now } = scene(5);
+  j.guest[1] = 1;
+  j.x.set([0, -.32, .15, .3, .2]);
+  j.kind[1] = 3;
+  j.place[2] = 0;
+  j.mate.set([4, 3], 3);
+  faces.hear({ kind: "float", on: true, seconds: 6, merges: 1 });
+  advance(18);
+  expect(now[0].lookX).toBeLessThan(-.9);
+  expect(now[1].lookX).toBeGreaterThan(.9);
+  expect(now[3].lookX).toBeLessThan(-.9);
+});
+
+test("starting again during a float puts the first jelly back on landing watch", () => {
+  const { j, advance, faces, now } = scene(2);
+  faces.hear({ kind: "float", on: true, seconds: 7, merges: 0 });
+  advance(20);
+  j.end = 1;
+  j.age[0] = 0;
+  j.place[0] = 0;
+  j.y[0] = 1.4;
+  advance(20);
+  expect(now[0].wide).toBe(0);
+  expect(now[0].lookY).toBeLessThan(-.9);
 });
 
 test("a full jar keeps the same faces and stays within a heap probe's noise after warmup", () => {

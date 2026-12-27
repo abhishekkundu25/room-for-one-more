@@ -1,6 +1,31 @@
 import { JAR, MOST, RADIUS, type Faces, type Jellies } from "../contract";
 import { landing } from "./landing";
-import { LOOKS } from "../picture/kinds/looks";
+import { GOLD, LOOKS, WILD } from "../picture/kinds/looks";
+
+function appearance(j: Jellies, i: number) {
+  const guest = j.guest?.[i];
+  return guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[j.kind[i]];
+}
+
+function band(j: Jellies, i: number) {
+  const b = j.bands;
+  return b?.[0].slot === i ? b[0] : b?.[1].slot === i ? b[1] : null;
+}
+
+function match(j: Jellies, i: number) {
+  let nearest = -1, distance = Infinity;
+  const wild = j.guest?.[i] === 1;
+  for (let k = 0; k < j.end; k++) {
+    if (k === i || !j.id[k] || !j.place[k] || j.mate[k] >= 0) continue;
+    if (!wild && j.kind[k] !== j.kind[i] && j.guest?.[k] !== 1) continue;
+    const d = (j.x[k] - j.x[i]) ** 2 + (j.y[k] - j.y[i]) ** 2;
+    if (d < distance) {
+      distance = d;
+      nearest = k;
+    }
+  }
+  return nearest;
+}
 
 function motionNear(j: Jellies, i: number, moving: Int16Array, count: number) {
   for (let n = 0; n < count; n++) {
@@ -44,12 +69,21 @@ export function makeFaces(): Faces {
   const contact = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
   const brace = floats(), wave = floats(), shock = floats();
   const touch = floats(), linger = floats(), fingerX = floats(), fingerY = floats();
+  // Negative while held, then seconds left to follow this throw.
+  const flight = floats();
+  let floating = false, bang = 0;
   let handId = 0, handX = 0, fallen = -1;
 
   return {
     now,
     hear(event) {
-      if (event.kind === "land") {
+      if (event.kind === "float") {
+        floating = event.on;
+        bang = floating ? 0 : .15;
+        flight.fill(0);
+        wave.fill(0);
+        brace.fill(0);
+      } else if (event.kind === "land") {
         const i = event.slot;
         impact[i] = Math.max(impact[i], event.force);
         landX[i] = event.x;
@@ -61,16 +95,21 @@ export function makeFaces(): Faces {
       }
     },
     step(dt, j, danger) {
-      let hand = -1, count = 0, rim = -1, risk = 0;
+      let hand = -1, count = 0, rim = -1, risk = 0, rider = -1, thrown = -1;
+      // A new game can replace a float without a return to gravity.
+      if (j.end === 1 && j.place[0] === 0 && j.id[0] === 1) {
+        floating = false;
+        bang = 0;
+      }
       if (fallen >= 0 && (!j.id[fallen] || j.place[fallen] !== 3)) fallen = -1;
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i]) continue;
         if (id[i] !== j.id[i] || j.age[i] < age[i]) {
-          const face = now[i], look = LOOKS[j.kind[i]];
+          const face = now[i], look = appearance(j, i);
           id[i] = j.id[i];
           horizontal.reset(i, j.x[i]);
           vertical.reset(i, j.y[i]);
-          born[i] = brace[i] = wave[i] = shock[i] = touch[i] = linger[i] = 0;
+          flight[i] = born[i] = brace[i] = wave[i] = shock[i] = touch[i] = linger[i] = 0;
           awake[i] = hit[i] = face.wide = face.squint = face.lookX = face.lookY = 0;
           face.open = j.place[i] < 2 ? look.lift : 0;
         }
@@ -89,12 +128,24 @@ export function makeFaces(): Faces {
             rim = i;
           }
         }
-        if (j.vx[i] ** 2 + j.vy[i] ** 2 > .08 ** 2) moving[count++] = i;
+        const speed2 = j.vx[i] ** 2 + j.vy[i] ** 2;
+        if (speed2 > .08 ** 2) moving[count++] = i;
+        if (floating) {
+          if (band(j, i)) {
+            rider = i;
+            flight[i] = -1;
+          } else {
+            // Only a fast release earns a turn of the whole jar's heads.
+            if (flight[i] < 0 && speed2 > .55 ** 2) flight[i] = .48;
+            else flight[i] = Math.max(0, flight[i] - dt);
+            if (flight[i] && (thrown < 0 || flight[i] > flight[thrown])) thrown = i;
+          }
+        }
       }
       const aim = hand >= 0 && (handId !== j.id[hand] || Math.abs(handX - j.x[hand]) > .006);
       handId = hand < 0 ? 0 : j.id[hand];
       if (aim) handX = j.x[hand];
-      const watch = fallen >= 0 ? fallen : rim;
+      const watch = floating ? (thrown >= 0 ? thrown : rider) : fallen >= 0 ? fallen : rim;
 
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i] || !impact[i]) continue;
@@ -109,7 +160,7 @@ export function makeFaces(): Faces {
       }
       for (let i = 0; i < j.end; i++) {
         if (!j.id[i]) continue;
-        const face = now[i], look = LOOKS[j.kind[i]];
+        const face = now[i], look = appearance(j, i);
         const phase = (j.id[i] * .618034) % 1;
         const notice = look.notice * (.66 + .85 * phase);
         const radius = RADIUS[j.kind[i]], mate = j.mate[i];
@@ -129,22 +180,35 @@ export function makeFaces(): Faces {
         // Count a wave on arrival only. Leave a beat for the startled eyes
         // to open before the blink travels on to the next neighbour.
         const shiver = j.shiver?.[i] ?? 0;
-        if (shiver > .11 && shock[i] <= .11 && !wave[i] && !brace[i]) wave[i] = .38;
+        if (!floating && !bang && shiver > .11 && shock[i] <= .11 && !wave[i] && !brace[i]) wave[i] = .38;
         shock[i] = shiver;
-        const urgent = finger || wave[i] > .15 || watch >= 0 || mate >= 0 || hit[i] > 0 || born[i] > 0;
+        const urgent = floating || bang > 0 || finger || wave[i] > .15 || watch >= 0 || mate >= 0 || hit[i] > 0 || born[i] > 0;
         const stirred = urgent || aim || j.place[i] < 2 || motionNear(j, i, moving, count);
         if (stirred && !awake[i]) delay[i] = j.place[i] < 2 ? 0 : notice;
         awake[i] = stirred ? look.linger * (.82 + .35 * phase) : Math.max(0, awake[i] - dt);
         delay[i] = urgent ? 0 : Math.max(0, delay[i] - dt);
         const alert = awake[i] > 0 && delay[i] === 0;
-        const target = watch >= 0 ? watch : mate >= 0 ? mate : hand;
+        const held = flight[i] < 0 ? band(j, i) : null;
+        let target = watch >= 0 ? watch : mate >= 0 ? mate : hand;
+        if (floating && mate >= 0) target = mate;
+        else if (floating && watch < 0) target = match(j, i);
         let dx = 0, dy = 0;
-        if (finger) {
+        if (held) {
+          dx = held.x - j.x[i];
+          dy = held.y - j.y[i];
+        } else if (flight[i] > 0 && mate < 0) {
+          dx = j.vx[i];
+          dy = j.vy[i];
+        } else if (finger) {
           dx = fingerX[i] - j.x[i];
           dy = fingerY[i] - j.y[i];
-        } else if (alert && target >= 0 && target !== i && j.place[i] !== 1) {
+        } else if (alert && target >= 0 && target !== i && (floating || j.place[i] !== 1)) {
           dx = j.x[target] - j.x[i];
           dy = j.y[target] - j.y[i];
+        } else if (floating) {
+          const a = phase * 6.28 + j.age[i] * (1.7 + phase);
+          dx = .066 * Math.sin(a);
+          dy = .025 + .048 * Math.cos(a * 1.37);
         } else if (i === fallen) {
           dx = -j.x[i];
           dy = .5 - j.y[i];
@@ -162,17 +226,20 @@ export function makeFaces(): Faces {
         const follow = 1 - Math.exp(-dt / (urgent ? .038 : notice));
         const breath = Math.sin(j.age[i] * (2.3 - .08 * j.kind[i]) + phase * 6.28);
         const time = dt * (42 - j.kind[i] * 1.5);
-        face.lookX = horizontal.step(i, j.x[i], radius, time, dx * scale, follow);
-        face.lookY = vertical.step(i, j.y[i], j.place[i] === 1 ? 12 * radius : radius, time,
+        const lagRadius = flight[i] ? radius * 4 : radius;
+        face.lookX = horizontal.step(i, j.x[i], lagRadius, time, dx * scale, follow);
+        face.lookY = vertical.step(i, j.y[i], j.place[i] === 1 ? 12 * radius : lagRadius, time,
           alert ? dy * scale : .083 * breath, follow);
-        const surprise = staring ? .44 : 0;
+        const surprise = floating ? (flight[i] ? 1 : .62 + .2 * phase) : staring ? .44 : 0;
         face.wide = Math.max(hit[i], face.wide - dt * 3.6, Math.min(surprise, face.wide + dt * 4));
         const flinch = poked && touch[i] < .13;
-        const squeeze = flinch ? 1 : j.press[i] * (finger ? .27 : staring ? .12 : 1) * (1 - face.wide);
+        // Squint into the tug of a fast drag and spring wide on release.
+        const pull = held ? Math.min(.68, .22 * (j.vx[i] ** 2 + j.vy[i] ** 2)) : 0;
+        const squeeze = floating ? pull : flinch ? 1 : j.press[i] * (finger ? .27 : staring ? .12 : 1) * (1 - face.wide);
         face.squint += (squeeze - face.squint) * (1 - Math.exp(-dt * (flinch ? 44 : 22)));
         const ripple = wave[i] < .30 && wave[i] > .235 && mate < 0 && !finger && !born[i];
-        const blink = ripple || brace[i] > 0 || born[i] > .34 || (born[i] < .21 && born[i] > .135);
-        const lift = staring || finger ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
+        const blink = bang > 0 || ripple || brace[i] > 0 || born[i] > .34 || (born[i] < .21 && born[i] > .135);
+        const lift = floating || staring || finger ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
         const rate = blink || born[i] > 0 ? 50 : urgent ? 32 : alert ? 15 : 6;
         face.open += ((blink ? 0 : lift) - face.open) * (1 - Math.exp(-dt * rate));
         wave[i] = Math.max(0, wave[i] - dt);
@@ -180,6 +247,7 @@ export function makeFaces(): Faces {
         born[i] = Math.max(0, born[i] - dt);
         hit[i] = Math.max(0, hit[i] - dt * 4);
       }
+      bang = Math.max(0, bang - dt);
       impact.fill(0);
       newborn.fill(0);
     },
