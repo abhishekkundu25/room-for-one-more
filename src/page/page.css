@@ -223,3 +223,46 @@ body:has(#end:not([hidden])) header { visibility: hidden }
   #explain { margin-block: 8px }
   #new { margin-top: 8px }
 }
+
+#name {
+  position: fixed;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: .22em;
+  filter: drop-shadow(0 .08em .32em #ff943836);
+}
+#name span { display: flex; height: 1em; align-items: center }
+#name canvas { margin: 0 -.074em; transform-origin: 50% 74% }
+@media (orientation: landscape) {
+  #name {
+    --size: min(80px, 12vh, (50vw - 32vh - var(--left) - 30px) / 4.8);
+    width: 4.8em;
+    font-size: var(--size);
+    right: max(50vw + 34vh, 75vw + 16vh - 2.4em);
+    top: 45%;
+    translate: 0 -50%;
+  }
+}
+@media (orientation: portrait) {
+  #name {
+    left: 0;
+    right: 0;
+    top: calc((var(--top) + 44px + var(--ceiling)) / 2);
+    translate: 0 -50%;
+    font-size: min(9.6vw, 52px, max(22px, var(--ceiling) - var(--top) - 58px));
+  }
+}
+#name.melt { visibility: hidden }
+@media (prefers-reduced-motion: no-preference) {
+  #name.melt canvas { animation: drip .46s cubic-bezier(.5, 0, .7, .5) backwards }
+  @keyframes drip {
+    0% { visibility: visible; transform: none }
+    32% { transform: translateY(.045em) scale(1.03, .89) }
+    60% { opacity: 1; filter: blur(0); transform: translateY(.23em) scale(.75, 1.17) }
+    83% { opacity: .94; filter: blur(.075em); transform: translateY(.78em) scale(.24, .45) }
+    100% { visibility: visible; opacity: 0; filter: blur(.12em); transform: translateY(1.32em) scale(.1, .11) }
+  }
+}

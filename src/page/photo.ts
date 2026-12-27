@@ -32,7 +32,7 @@ export async function photo(scene: HTMLCanvasElement, game: Game, picture: Pictu
   c.textAlign = "center";
   c.fillStyle = "#dec7ad";
   c.font = `500 ${width * .038}px system-ui`;
-  c.fillText("Room for One More", width / 2, band * .32);
+  c.fillText(document.title, width / 2, band * .32);
   c.fillStyle = "#fff1db";
   c.font = `600 ${width * .095}px system-ui`;
   c.fillText(String(game.state.total), width / 2, band * .87);

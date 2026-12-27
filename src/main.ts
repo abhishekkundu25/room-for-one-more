@@ -1,11 +1,12 @@
 import "./page/page.css";
-import type { GameEvent, Keep, Mode } from "./contract";
+import { JAR, RADIUS, type GameEvent, type Keep, type Mode } from "./contract";
 import { makeJar } from "./jar";
 import { makeGame } from "./rules";
 import { makeFaces } from "./faces";
 import { makePicture } from "./picture";
 import { LOOKS } from "./picture/kinds/looks";
 import { makeSound } from "./sound";
+import { makeName } from "./page/name";
 import { hand } from "./page/hand";
 import { clearAwards, discover, gain } from "./page/awards";
 import { photo } from "./page/photo";
@@ -19,6 +20,7 @@ const keep: Keep = {
 for (const button of document.querySelectorAll("button")) button.tabIndex = 0;
 
 const el = (id: string) => document.getElementById(id)!;
+const title = makeName();
 const canvas = el("jar") as HTMLCanvasElement;
 const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
 const hint = document.createElement("span");
@@ -119,6 +121,8 @@ for (const id of ["save", "share"]) {
 }
 
 function show() {
+  title.hidden = game.state.drops > 0;
+  title.classList.remove("melt");
   el("end").hidden = true;
   el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
   el("score").textContent = String(game.state.total);
@@ -147,6 +151,7 @@ function hear(event: GameEvent) {
   picture.hear(event);
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
+  if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
   if (event.kind === "ready") mini(document.querySelector("#next i")!, event.next);
   if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
@@ -188,6 +193,7 @@ function draw(time: number) {
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
+  title.style.setProperty("--ceiling", picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y + "px");
   if (paused()) picture.draw(0, game, faces);
   if (game.state.phase === "over") placeResult();
 }
