@@ -1,80 +1,81 @@
 # Rules and players
 
-On the softer jar, careful play earned **5.03 times** the random score. The best shortcut, repeatedly dropping in the centre, earned **41%** of the careful score. All 650 soft games in the main comparison ended with an observed spill and at least two seconds of warning.
+Careful placement with a saved star earned **2.89 times the random score** and **1.63 times the score for spending a star immediately**. The strongest shortcut was dropping in the centre. It earned 50.0% of the careful score. The four main comparisons used the same throwing strategy.
 
-## Balance after the change to bounce and squeeze
+## The final 800 games
 
-The first 30 games per player used the old odds on `200924e`. Random play averaged 84.3 drops, careful 148.5, centre 107.6 and the planner 166.7. Of the 30 careful games, 17 reached kind 9 and four reached kind 10. **After these 30 games the orchestrator changed the aims** from about 20–33% and 1–5% respectively to about half and one in eight. The softer pile rewarded planning and gave players more chances to see a rare kind while the score and length targets still held. Making the jar smaller to remove that reward would have worked against the change. We kept the rim, radii, points and warning curve.
+Drops, time, points and floats are means. The middle score is the median. Warned counts games with danger at least 0.1 continuously for two seconds before the first spill. The last three columns count games that reached kind 9 or higher, kind 10 and the secret, including the final chain.
 
-The final comparison uses the same physics with the contact calculation refactored at `20f6c89` and the original odds restored at `eccf3af`. Each player takes the first N calendar days of 2026 in Today mode, one game per date in Node. These are paired, deterministic examples. They include the tuning dates. Drops and points are means. Early counts games with a completed merge by drop six. Warned counts games with danger at least 0.1 continuously for two seconds before the first spill, sampled every 50 ms. High is the mean share of game time spent at danger 0.5 or more before the first spill. The final two columns count games that reached at least that kind, including the last chain.
+| Player | Games | Drops | Time | Points | Middle | Best | Floats | Warned | 9 | 10 | Secret |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Careful, hold | 100 | 162.6 | 6:58 | 41,991 | 39,160 | 86,425 | 2.12 | 100 | 100 | 65 | 6 |
+| Careful, instant | 100 | 149.3 | 6:29 | 25,731 | 24,404 | 63,158 | 3.72 | 100 | 95 | 50 | 5 |
+| Careful, never | 50 | 114.1 | 4:45 | 33,066 | 30,982 | 66,302 | 0 | 50 | 34 | 5 | 0 |
+| Random, hold | 100 | 114.8 | 4:59 | 14,548 | 13,445 | 40,284 | 1.61 | 100 | 59 | 9 | 0 |
+| Centre | 100 | 149.8 | 6:32 | 20,988 | 20,206 | 49,219 | 2.41 | 100 | 87 | 34 | 2 |
+| Left wall | 50 | 90.3 | 3:54 | 11,898 | 11,816 | 25,189 | 1.48 | 50 | 17 | 0 | 0 |
+| Alternate sides | 50 | 97 | 4:12 | 12,220 | 11,032 | 34,742 | 1.26 | 50 | 15 | 3 | 0 |
+| Lowest gap | 50 | 131.3 | 5:44 | 15,484 | 15,862 | 28,869 | 1.88 | 49 | 36 | 6 | 0 |
+| Random, full speed | 50 | 104.1 | 0:59 | 8,113 | 7,756 | 21,409 | 1.36 | 49 | 20 | 1 | 0 |
+| Centre, full speed | 50 | 131.0 | 1:15 | 10,881 | 10,724 | 21,040 | 1.94 | 50 | 33 | 8 | 0 |
+| First game, random, never | 50 | 78.3 | 3:16 | 8,011 | 7,268 | 22,767 | 0 | 50 | 2 | 0 | 0 |
+| Planner, hold | 50 | 190.7 | 8:12 | 46,859 | 41,054 | 113,549 | 2.58 | 50 | 50 | 31 | 8 |
 
-| Player | N | Drops | Points | Early | Warned | High | 9 | 10 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Random | 100 | 85.7 | 9,355 | 99 | 100 | 13.4% | 1 | 0 |
-| Careful | 100 | 149.1 | 47,036 | 100 | 100 | 12.7% | 71 | 9 |
-| Centre | 100 | 108.7 | 19,140 | 100 | 100 | 20.3% | 17 | 0 |
-| Planner | 100 | 167.7 | 63,951 | 100 | 100 | 17.3% | 83 | 21 |
-| Left wall | 50 | 70.1 | 7,680 | 48 | 50 | 3.9% | 1 | 0 |
-| Alternate sides | 50 | 83.2 | 8,545 | 50 | 50 | 10.7% | 0 | 0 |
-| Lowest spot | 50 | 98.2 | 13,157 | 49 | 50 | 18.4% | 5 | 0 |
-| Random at full speed | 50 | 80.6 | 6,147 | **36** | 50 | 11.0% | 2 | 0 |
-| Never move, full speed | 50 | 100.8 | 13,249 | 49 | 50 | 24.3% | 6 | 0 |
-| Careful at human pace | 50 | 149.9 | 77,793 | 50 | 50 | 11.5% | 32 | 6 |
-| Careful, stiff jar | 50 | 96.9 | 11,959 | 50 | 50 | 17.3% | 2 | 0 |
+### What the averages hide
 
-### Pass or stop
+- Careful games averaged 6:58 at 2.5 seconds between drops including the extra time for floats. Of 100, 63 lasted four to seven minutes and 74 used two to five stars. The hand waited a full drop interval after each return. This assumes 0.45 seconds to refill and about two seconds to watch and aim. Full speed uses 0.45 seconds between drops.
+- With the same first 50 dates, careful hold scored 41,972, never 33,066 and instant 27,086. Never keeps the star's multiplier for the rest of the game. Spending a star at once sometimes found an empty sky. In all 100 instant games 25 of 372 floats had no merge, against one of 212 for hold.
+- On a first game with random aim and no guests, the first star took 72.2 seconds on average. It came between 60 and 90 seconds in 39 of 50 games. The other players had already played once, so guests could visit.
+- The first 70 drops earned 44.2% of a careful hold player's points on average. The best score was 2.21 times the median. Two planner games exceeded five digits. In careful hold games a word appeared every 34.6 seconds on average, slightly less often than the desired 20 to 30 seconds.
+- All 800 games finished with the observed spill on the correct side and the final score intact. No spill occurred during any of the 1,511 floats or in the first two seconds back. No loss was below half the glass area, estimated from the resting circles. Two warnings fell short. Full-speed random game 21 had 1.40 seconds and lowest-gap game 24 had 0.75 seconds.
+- A separate replay of date 3 deliberately waited for the rim. At drop 92 the leftmost jelly tipped over. With no star it was out a second later. Spending the star at the lip let the player clear the sky and continue. The hold player in the table usually spends its star earlier.
+- Before the final guest change, none of the 65 careful hold games reaching kind 10 found the secret. The planner found it in two of 31 such games. Afterwards those counts were six of 65 and eight of 31. This was more frequent than the original aim of one planner game in 50. We kept the result so a careful player can find it.
 
-- Random stays within 40–90 drops. Careful clears threefold and all shortcuts stay below half. The first nine rows had 631 early merges in 650 games, above 90% overall. Full-speed random tapping fell short at 72%.
-- Careful reached kind 9 more often than the revised aim and kind 10 less often at the 1.2-second comparison pace. At 2.5 seconds per drop, kind 10 appeared in 12% of runs. Strong danger stayed below 15% for careful play. Aiming at the centre built a tower and kept it high longer.
-- On the same first 50 dates, careful play scored 51,611 on soft and 11,959 on stiff. Both use the same glass and solver. Stiff uses 14 iterations and no contact compliance, though a fresh merge can still deform. The hard circles in `src/rules/flat.ts` served only for early experiments and tests.
-- No run reached 500 drops or the 1,500-second limit. The checks matched the side, centre and slot of the first spill to the end event. One loss fell below half area, estimated from resting circles. In left-wall game 19, the last drop rolled off a high column 5.15 seconds after the last merge. There was no clear launch from an already half-empty pile. This sample cannot rule one out in other games.
+The measurements used the soft jar at `c18a5f4` and the change to reuse wave frequencies at `5bab248`. The final guest change in `521567c` and `5aaaafc` can only affect a game after it reaches kind 10. We replayed all 212 such games and checked that each first reached kind 10 on the same drop. The table uses those replays and the 588 unaffected games. The dates include tuning examples. They measure the listed strategies and cannot tell how easily a stranger will learn to use the star.
 
-### Pace and skill
+## How the game pays
 
-The comparison uses 1.2 seconds between drops except for the two fastest players at 0.45 seconds. Careful scans 61 positions, aims for an accessible mate, favours larger kinds on the left and avoids covering the preview. The planner tries eight positions in a copy of the live jar.
+A pair of kind k is worth 10 × 1.6ᵏ, rounded. Aim straight onto a mate to triple that base for the rest of the chain, including the direct hit. Straight means the release position is within 70% of the mate's radius from its centre when they start melting. Each successive link adds ten more points. A waiting star doubles the whole award. Using the star or dropping starts a new chain.
 
-Allow 0.45 seconds for a new hand and about two seconds to watch, choose and aim. In a separate 50 careful games at 2.5 seconds per drop, **47 lasted 4–8 minutes**, with a mean of 6:14 and median of 6:04. This pace is an assumption. No human playtest is included.
+Each grounded merge adds three units of juice plus the kind and its position in the chain. The position counts up to four. The first star takes 120 units. Each use raises the next price by 45. A full star waits. There is room for one.
 
-### How far a long game can go
+In the air, the first merge is worth ten plus five times its kind. Later merges are worth at least five more than the last. Clearing the final pair adds 500. No charge builds in the air. Gold multiplies the entire award by ten.
 
-We compared late offers on the same 100 planner dates. The experiments reused the planner's first 137 decisions, before the preview could differ. Later decisions came from the simulated pile. The rim and all sizes stayed fixed.
+### What changed
 
-| Late offers | Mean drops | Reached 10 | Enough material for the secret | Reached the secret |
-|---|---:|---:|---:|---:|
-| Original | 167.7 | 21 | 0 | 0 |
-| Shift over 40 drops | 169.3 | 33 | 4 | 0 |
-| Shift over 10 drops, keeping small kinds | 170.2 | 33 | 0 | 0 |
+An outside player found that a single late melt could dwarf the first 70 drops. We kept 20 careful game histories from the jar at `68f502a` and compared two price lists, including the exact order of hits, gold, chains and star use. With the old scale a kind was worth three times its predecessor and the chain multiplied the whole thing. The median was 206,104 and the best was 868,235, or 4.21 times the median. Repricing the same moves gave a median of 35,651 and a best of 95,693, or 2.68 times the median. The first 70 drops then earned 48% of the final score on average.
 
-The slower transition left just two kinds in the hand. The faster one kept a 10% chance of something small and helped the planner reach kind 10 in 33 games instead of 21. But on the same 100 dates it shortened careful runs from 149.1 to 145.5 drops and cut their kind 10 count from nine to four. **We restored the original odds.** Planner game 29 came closest with 1,757 of 2,048 units. No planner game made a second kind 10. The secret works in a constructed soft-jar test through a reload. Reaching it in ordinary play remains unproven.
+Before the final runs we changed the score targets to match the smaller spread. The original targets were three times random, no shortcut above half, and 1.30 times instant use. The new targets were twice random, no shortcut at 60% or above, and 1.25 times instant. The saved game moved to version 2. An old game and best stay in the archive under `room.game-v1`. The shelf, mode and feats carry over. The next game starts with a fresh best.
 
-### Which runs count
+## The lip, the guests and the next feat
 
-The table reuses the original-odds runs for random, wall, alternate, full-speed random and planner. The random, wall, alternate and full-speed random games all ended before the preview could change. For careful at both speeds and centre we used the paired original-odds comparison runs. Lowest spot, full-speed centre and stiff were repeated after restoring the hand. No result in the main table uses either experimental late hand. The separate playtest copy at `038545e` has the quicker transition.
+- Danger starts at 78% of rim height and rises toward a jelly on the lip. A brief spike alone cannot start a warning. When a jelly's centre is above the rim with at least half its radius overhanging, the jar slows to 10% for 0.36 seconds. A fourth link or a new kind 8 or larger slows it to 30%. The hand and star still respond immediately.
+- A star works until the first spill. The pile floats for six seconds plus 0.75 seconds per available pair beyond three, up to ten seconds. If there are no matches left, the sky closes early after at most 0.65 seconds. Danger waits for two seconds of falling time after the return.
+- Only a spill ends play. Drops lock on the first spill. The game waits for landing or 2.5 seconds and allows active merges and 0.7 seconds for the next link.
+- The first six draws use kinds 1 and 2. After that each of the first five kinds has a 20% chance. From drops 80 through 136 the odds gradually move to 10%, 11%, 14%, 27%, 38%. Today uses the player's local date and keeps the order across midnight on reload.
+- The first game has no guests. After that one arrives every 15 to 20 drops, waiting longer if a guest remains. Wild upgrades the first eligible neighbour. Gold lasts through the next eight drops. The ninth makes it ordinary.
+- Only the next goal counts. A quick second feat earns credit immediately and its message waits for the previous one to clear. The game remembers progress through the 24 feats, discoveries and best score. During play it saves at drops, refills, merges, settling and each second of a float. Reloading resumes from the latest checkpoint, including the guest, remaining float, score sequence and safe fall.
 
-## What changes a game
+## Repeat the comparison
 
-- The first six draws use kinds 1 and 2. After that the odds for 0 through 4 are 24%, 22%, 20%, 18%, 16%. From drop 80 to 136 they gradually move to 10%, 11%, 14%, 27%, 38% so a long game can reach the top. Only drop number changes the odds. Today uses the player's local calendar date. A saved run keeps its order across midnight.
-- A merge of two of kind k scores 3ᵏ times its place in the chain. A new drop resets the chain. Each released or newly made kind counts toward the shelf. A first discovery by merging announces itself once.
-- Danger rises from 78% of rim height. A jelly resting across the lip can bring it straight toward the high end. A limited rate of change filters spikes. Only changes of a tenth are announced.
-- The game saves at release, refill, merges and a later settling checkpoint. It resumes from the last checkpoint. An ended game keeps the mode, best and shelf. The next visit starts fresh.
+Each game uses a local date starting on 1 January 2026. Careful scans 61 positions for an accessible mate, puts larger kinds to the left, avoids covering the preview and aims wild at the largest accessible target. The planner tries that aim and seven others in copies of the pile. Random aims uniformly between the legal edges.
 
-The first spill locks drops. The game waits for landing or 2.5 seconds and allows active merges and 0.7 seconds for the next link. The jar keeps moving after the score closes.
+To isolate placement, even the shortcuts get the same star strategy unless stated otherwise. Hold spends the star at the tipping point or above 80% danger, whichever comes first. Instant spends it as soon as it lights. Both try to bring the largest available matching pair together every 0.6 seconds, dragging for 0.15 seconds toward the initial position. One throw in five aims wide on average. This is a simulated hand. It can spot a pair or react to a rescue within 50 ms.
 
-## Repeat the measurements
-
-The final two arguments are the first day number and the drop interval in sixtieths of a second. The planner takes longer, so run ten dates at a time and combine its rows. The per-game files go to `.builds/02/phase2/`. The original phase-one comparison is in commit `b2c2a7f`.
+Use the first day number and the drop interval in sixtieths of a second after the player. The last two arguments choose when to spend the star and whether to model a first game. Combine the per-day rows from each batch in `.builds/02/peak/`. The pre-float comparison is in commit `2a9b9e4`.
 
 ```sh
-for player in random careful centre; do
-  node scripts/rules.ts soft 100 "$player"
+for start in 1 26 51 76; do
+  node scripts/rules.ts soft 25 careful,random,centre "$start" 150 hold
+  node scripts/rules.ts soft 25 careful "$start" 150 instant
 done
-for player in edge alternate lowest rush still; do
-  node scripts/rules.ts soft 50 "$player"
+for start in 1 26; do
+  node scripts/rules.ts soft 25 edge,alternate,lowest "$start" 150 hold
+  node scripts/rules.ts soft 25 rush,still "$start" 27 hold
+  node scripts/rules.ts soft 25 careful "$start" 150 never
+  node scripts/rules.ts soft 25 random "$start" 150 never new
 done
-for start in 1 11 21 31 41 51 61 71 81 91; do
-  node scripts/rules.ts soft 10 planner "$start"
+for start in 1 11 21 31 41; do
+  node scripts/rules.ts soft 10 planner "$start" 150 hold
 done
-node scripts/rules.ts stiff 50 careful
-node scripts/rules.ts soft 50 careful 1 150
-npx vitest run src/rules/rules.test.ts
 ```
