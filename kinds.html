@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>The eleven · Room for One More</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0 auto; background: #100e12; color: #eee0cf; max-width: 1440px; font: 15px/1.45 system-ui }
+  main { display: grid; grid-template-columns: 34% 1fr; align-items: start; padding: 2rem; gap: 2rem }
+  aside { position: sticky; top: 1rem; text-align: center }
+  h1 { margin: 0; font: 36px Georgia, serif }
+  h2, p { margin: 1em 0; font: 14px system-ui; color: #cbbda9 }
+  h2 { letter-spacing: .06em }
+  #jar { width: 100%; aspect-ratio: 390/790; max-height: 86vh; touch-action: none; cursor: pointer }
+  section { min-width: 0 }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 14px 4px }
+  figure { margin: 0; text-align: center; font-size: 13px }
+  figure canvas { display: block; max-width: 100%; height: auto; margin: auto; mask-image: radial-gradient(circle, black 63%, transparent 71%) }
+  #large figure { width: calc(25% - 4px) }
+  #moods figure { width: calc(20% - 4px) }
+  @media (max-width: 760px) {
+    main { display: flex; flex-direction: column; padding: 1rem }
+    aside { position: static; width: 100% }
+    section { width: 100% }
+    #large figure, #moods figure { width: calc(33% - 4px) }
+  }
+</style>
+<main>
+  <aside>
+    <p>Hold a jelly to squeeze it. Let go to see it blink.</p>
+    <canvas id="jar" aria-label="Jar of eleven jellies"></canvas>
+  </aside>
+  <section>
+    <h1>The eleven</h1>
+    <h2>Under the glass</h2>
+    <div class="row" id="large"></div>
+    <h2>At phone size · 390 × 844</h2>
+    <div class="row" id="phone"></div>
+    <h2>Watch the eyes</h2>
+    <div class="row" id="moods"></div>
+  </section>
+</main>
+<script type="module" src="./scripts/kinds.ts"></script>
+</html>
