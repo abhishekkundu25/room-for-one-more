@@ -1,6 +1,7 @@
 import { makeJar } from "../src/jar";
 import { makeGame } from "../src/rules";
 export { RADIUS, RING } from "../src/contract";
+export { makeJuice } from "../src/juice";
 export { makeSound } from "../src/sound";
 
 export function round() {

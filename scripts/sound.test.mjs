@@ -321,3 +321,43 @@ test("clearing the last pair skips expired beats and lands on the new clock", as
   assert.ok(rms(data, 3.65, 3.8) > 5 * rms(data, 3.59, 3.65));
   assert.ok(pitch(data, 3.74) < 110);
 });
+
+test("an ordinary merge adds no spray to the pull, meter and note", async () => {
+  const melt = { at: .1, kind: "melt", x: 0, y: .4, a: 0, b: 1 };
+  const merge = { at: .25, kind: "merge", x: 0, y: .4, slot: -1, of: 5 };
+  const meter = { at: .25, kind: "juice", level: .6 };
+  const score = { ...merge, kind: "score", chain: 3 };
+  const render = events => s.render({ seconds: 1.5, music: false, liquid: true, events });
+  const plain = await render([melt, meter, score]);
+  const joined = await render([melt, merge, meter, score]);
+  sameAudio(plain.data, joined.data);
+  assert.ok(rms(joined.data, .14, .24) > .01 && rms(joined.data, .26, .35) > .05);
+});
+
+test("drops land after big pairs, timely gold and the fourth grounded merge", async () => {
+  for (const [of, guest, chain, wet] of [[5, 0, 3, false], [2, 1, 1, false], [6, 0, 1, false], [7, 0, 1, true],
+    [1, 2, 1, true], [2, 0, 4, true], [0, 0, 5, false]]) {
+    const pair = { at: .1, of, x: .1, y: .75 };
+    const events = [{ ...pair, kind: "merge", slot: -1, guest }, { ...pair, kind: "score", chain }];
+    const take = { seconds: 1.8, music: false, events };
+    const dry = await s.render(take), jar = await s.render({ ...take, liquid: true });
+    if (!wet) sameAudio(dry.data, jar.data);
+    else {
+      // Nothing can reach the floor at once. The late drips require the real solver.
+      sameAudio(dry.data.subarray(0, 48000), jar.data.subarray(0, 48000));
+      let delta = 0;
+      for (let i = 48000; i < dry.data.length; i += 2) {
+        delta = Math.max(delta, Math.abs(dry.data.readInt16LE(i) - jar.data.readInt16LE(i)));
+      }
+      assert.ok(delta > 200, [of, guest, chain, delta].join(", "));
+    }
+  }
+});
+
+test("the fourth float merge has its note without a grounded splash", async () => {
+  const take = chain => s.render({ seconds: 3, music: false, liquid: true, events: [
+    lift, { at: 2, kind: "merge", slot: -1, of: 2, x: 0, y: .4 },
+    { at: 2, kind: "score", of: 2, x: 0, y: .4, chain },
+  ] });
+  sameAudio((await take(3)).data, (await take(4)).data);
+});

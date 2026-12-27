@@ -1,4 +1,5 @@
 import { JAR, KINDS, RADIUS, type Juice, type Sound } from "../contract";
+import { splashes } from "../juice";
 import { flight } from "./float";
 import { motion } from "./motion";
 import { voices } from "./voices";
@@ -21,7 +22,7 @@ export function makeSound(juice?: Juice): Sound {
   let feel = motion(band);
   const sky = flight(band);
   let floating = false, count = 0, slow = false;
-  let drops = 0, wet = 0, bloom = 0, spark = 0;
+  let drip = 0, wet = 0, bloom = 0, spark = 0;
   let awake = false, muted = false, music = true, over = false;
   let nextBeat = .26, tick = 0, phrase = 0, space = 0;
   let plop = 0, pull = 0, secret = false;
@@ -110,10 +111,14 @@ export function makeSound(juice?: Juice): Sound {
         tick = 0;
         nextBeat = at + .26;
       }
+      if ((e.kind === "merge" || e.kind === "score") && at >= wet && splashes(e, floating)) {
+        band.splash(at, e.x, e.of / (KINDS - 1), floating);
+        wet = at + .146;
+      }
       switch (e.kind) {
         case "float":
           gravity(at, e.on, e.merges);
-          if (!e.on) band.bang(at, e.merges);
+          if (!e.on) band.bang(at, e.merges, !!juice?.end);
           break;
         case "ready":
           if (j.guest) {
@@ -195,12 +200,19 @@ export function makeSound(juice?: Juice): Sound {
       const left = game.state.floats ?? 0;
       // The page can resume a saved float before the first touch, or restart during one.
       if ((left > 0) !== floating) gravity(at, left > 0, count);
-      if (juice) {
-        if (juice.end > drops && at >= wet) {
-          band.splash(at, juice.x[drops], juice.kind[drops] / (KINDS - 1), floating);
-          wet = at + .146;
+      if (juice && !floating && at >= drip) {
+        // Only the strongest bead bouncing off the floor gets a voice.
+        let speed = .18, slot = -1;
+        for (let i = 0; i < juice.end; i++) {
+          if (juice.vy[i] > speed && juice.y[i] < 2 * juice.radius[i]) {
+            speed = juice.vy[i];
+            slot = i;
+          }
         }
-        drops = juice.end;
+        if (slot >= 0) {
+          band.drip(at, juice.x[slot], juice.radius[slot], speed);
+          drip = at + .096;
+        }
       }
       const pace = game.state.pace ?? 1;
       if (!slow && pace < 1) band.slow(at, floating);

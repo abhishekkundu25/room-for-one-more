@@ -200,21 +200,18 @@ export function voices(ctx: AudioContext) {
     hush(at: number) {
       sky.gain.setTargetAtTime(0, at, .021);
     },
-    bang(at: number, count: number) {
-      // The low strike lands first. Water goes out to the walls and runs back in.
+    bang(at: number, count: number, wet: boolean) {
+      // Keep the weight of the impact even in a dry jar.
       const f = hz(-5);
       tone(play, at, f, .227, .009, .21).setValueAtTime(1900, at).setTargetAtTime(0, at, .029);
       tone(play, at + .009, f * 2, .088, .009, .144, 329);
       harmonics(play, at, f, .088, 1);
-      for (const side of [-1, 1]) {
+      if (wet) for (const side of [-1, 1]) {
         const out = pan(side * .82);
         const spray = ctx.createBiquadFilter();
         spray.frequency.value = 2100;
         spray.connect(out);
         mist(spray, at, 1130, .159, .027, .098).exponentialRampToValueAtTime(392, at + .34);
-        for (let i = 0; i < 6; i++) {
-          bubble(out, at + .059 + .015 * i * i + side * .011, 295 + (i * 137 + side * 57) % 370, .053 - .006 * i);
-        }
       }
       if (count) {
         felt(pan(-.28), at + .11, 3, .066);
@@ -252,10 +249,10 @@ export function voices(ctx: AudioContext) {
     splash(at: number, x: number, size: number, floating: boolean) {
       const out = pan(x, floating ? sky : play);
       mist(out, at, 1110, .052 + .035 * size, .007, .033);
-      const pitch = 688 - 211 * size;
-      for (let i = 0; i < 4; i++) {
-        bubble(out, at + .047 + .04 * i * i, pitch + (i * 171) % 290, .026 - .004 * i);
-      }
+      bubble(out, at + .032, 688 - 211 * size, .026);
+    },
+    drip(at: number, x: number, radius: number, speed: number) {
+      bubble(pan(x * 1.6), at, 820 - Math.min(420, radius * 30000), .034 * Math.min(1, speed));
     },
     bloom(at: number, degree: number) {
       const f = hz(degree - 5);

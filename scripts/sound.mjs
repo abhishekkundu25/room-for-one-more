@@ -63,7 +63,7 @@ export async function studio() {
   };
 }
 
-async function record({ rate, seconds, events, music = true, fill = 0, single, autoFloat = true }) {
+async function record({ rate, seconds, events, music = true, fill = 0, single, autoFloat = true, liquid = false }) {
   const specimen = single !== undefined ? window.jar.specimen(single) : null;
   const live = events || specimen ? null : window.jar.round();
   function play(game, frame, hear) {
@@ -103,7 +103,8 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
     bands: [{ slot: -1 }, { slot: -1 }], guest: new Uint8Array(60), vx: new Float32Array(60),
     x: Array(60).fill(0), vy: Array(60).fill(0), y: Array(60).fill(.3), press: Array(60).fill(0) };
   const game = { state: {}, jar: { top: fill * 1.25, jellies: j } };
-  const sound = window.jar.makeSound();
+  const juice = live || liquid ? window.jar.makeJuice(0) : null;
+  const sound = window.jar.makeSound(juice);
   sound.music(music);
   sound.wake();
   let cursor = 0, score = 0, longest = 0, cost = 0;
@@ -124,6 +125,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
     const start = performance.now();
     sound.hear(event, (live || specimen).jar.jellies);
     cost += performance.now() - start;
+    juice?.hear(event, (live || specimen).jar.jellies);
   }
   const ms = [];
   for (let frame = 0; frame < seconds * 60; frame++) {
@@ -164,11 +166,16 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
         if (e.kind === "float") until = now + e.seconds;
         if (e.kind === "land") j.kind[e.slot] = e.of;
         sound.hear(e, j);
+        juice?.hear(e, j);
       }
     }
     game.state.floats = Math.max(0, until - now);
-    sound.step(1 / 60, live || specimen || game);
-    ms.push(performance.now() - t + cost);
+    const current = live || specimen || game;
+    cost += performance.now() - t;
+    juice?.step((current.state.pace ?? 1) / 60, live ? live.jar.jellies : { end: 0 }, !!current.state.floats);
+    const start = performance.now();
+    sound.step(1 / 60, current);
+    ms.push(performance.now() - start + cost);
   }
   const audio = await ctx.startRendering();
   const bytes = new Uint8Array(audio.length * 4), view = new DataView(bytes.buffer);
@@ -222,12 +229,12 @@ export function peak() {
     { at: 11.49, kind: "land", slot: 1, of: 9, force: .8, x: -.17 },
   ];
   const merge = (at, of, x, chain) => {
-    events.push({ at, kind: "merge", of, x }, { at, kind: "score", of, x, chain });
+    events.push({ at, kind: "merge", of, x, y: .6, slot: -1 }, { at, kind: "score", of, x, y: .6, chain });
   };
   merge(.76, 3, -.15, 1);
   merge(1.55, 7, .21, 2);
   for (let i = 0; i < 10; i++) merge(4.43 + .53 * i, (3 * i) % 8, .28 * Math.sin(5 * i), i % 3 + 1);
-  return { seconds: 14, events: events.sort((a, b) => a.at - b.at), fill: .81 };
+  return { seconds: 14, liquid: true, events: events.sort((a, b) => a.at - b.at), fill: .81 };
 }
 
 // Two second-order sections roll off the bass at 24 dB/octave.

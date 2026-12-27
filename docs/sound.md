@@ -8,23 +8,29 @@ The backing has a 390 ms pulse. The bass moves through eight phrases while the r
 
 ## Page
 
-Make one sound instance at load. Opening the audio device can stall the caller. The first gesture only needs to resume it. The audio thread makes the tones, with a single second of seeded noise for air. Pass events straight to `hear` before `step`, including events after a jelly goes out. The splat follows that jelly to the floor and the record waits for the last chain to settle. Hidden tabs suspend the clock.
+At load, pass the jar’s drop simulation to `makeSound(juice)`. Advance the drops before calling `sound.step`. Opening the audio device can stall the caller. The first gesture only needs to resume it. The audio thread makes the tones, with a single second of seeded noise for air. Pass events straight to `hear` before `step`, including events after a jelly goes out. The splat follows that jelly to the floor and the record waits for the last chain to settle. Hidden tabs suspend the clock.
 
 ## Silent checks
 
-Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 24 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
+Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 27 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
 
 Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/17`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. It spends each star immediately. Use `--calm` to leave the star alone, or `--peak` to render only the scripted float. The isolated chain is scripted. The bounce take uses the real jar for the drop, press and release, with a simulated end at three seconds. Changes to the jar or rules can change the game.
 
+## When juice appears
+
+The soft pull and bell play on ordinary merges. The splash uses the same `splashes` decision as the picture. With the rules in `65766b7`, a pair of kind 7 or higher, a live gold guest or the fourth merge on the ground makes a splash. A gold merge on that fourth step still splashes only once.
+
+The trickle follows the strongest visible drop rebounding near the floor, at most once per 96 ms. Its position sets the pan, its speed sets the level and its radius sets the pitch. While the jar floats the trickle stops. Gravity always returns with a low strike. It only adds spray if drops remain.
+
 ## When gravity goes
 
-As the meter fills, the drip after each splash climbs in six steps. The star plays three glass notes. Spending it fades the entire ordinary mix, including any low notes already ringing. A sigh opens from the centre to both sides. Two voices start together, then separate into a fourth. Each hand has its own throw, panned along the direction of release.
+The light in the meter has a quiet glass tone that climbs in six steps. The star plays three glass notes. Spending it fades the entire ordinary mix, including any low notes already ringing. A sigh opens from the centre to both sides. Two voices start together, then separate into a fourth. Each hand has its own throw, panned along the direction of release.
 
 The float has its own count, carried across saves. Each merge takes the next step from E4 up to D6 and beyond, with the lower octave taking over gradually. A second strike answers across the glass. The accompaniment dips for the main strike. Switching music off leaves the melody and countdown. Five accelerating swells follow the last 1.5 seconds on the game clock. Clearing the last pair can shorten that clock. The room falls quiet just before the bang, but the final merge can still ring over the returning bass.
 
-In the scripted 14-second take, gravity goes at 3 seconds and returns at 11. The ten merges change side, size and chain. In Chromium and WebKit, all ten expected notes led their 100 ms windows with music on, both directly and through the phone filter. Chromium measured −13.8 LUFS and −3.7 dBTP, with at most 42 sources and a largest adjacent sample change below 0.100.
+In the scripted 14-second take, gravity goes at 3 seconds and returns at 11. The ten merges change side, size and chain. In Chromium and WebKit, all ten expected notes led their 100 ms windows with music on, both directly and through the phone filter. One Chromium render with the quieter liquid effects measured −13.9 LUFS and −3.7 dBTP, with at most 40 sources and a largest adjacent sample change below 0.100.
 
-One Chromium game with the new rules and jar had 66 drops, 40 merges and a 7.5-second float with three merges. It measured −15.3 LUFS and −3.8 dBTP. The phone filter gave −19.9 LUFS and −4.0 dBTP. Energy through two 4 kHz high-pass filters was 35.8 dB below the full mix. The maximum sample step was below 0.129. Scheduling for 4,380 frames took 0.1 ms at p99 and 0.7 ms worst, with at most 57 sources including tails.
+Before the change to liquid effects, one Chromium game had 66 drops, 40 merges and a 7.5-second float with three merges. It measured −15.3 LUFS and −3.8 dBTP. The phone filter gave −19.9 LUFS and −4.0 dBTP. Energy through two 4 kHz high-pass filters was 35.8 dB below the full mix. The maximum sample step was below 0.129. Scheduling for 4,380 frames took 0.1 ms at p99 and 0.7 ms worst, with at most 57 sources including tails.
 
 | Time in that game (s) | Stereo RMS (dBFS) | Power below 200 Hz relative to all frequencies (dB) | Side to mid (dB) |
 | --- | ---: | ---: | ---: |
