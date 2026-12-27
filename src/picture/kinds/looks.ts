@@ -55,13 +55,13 @@ export const LOOKS: readonly JellyLook[] = [
     eyes: { apart: .44, size: .075, up: .02 }, notice: .16, linger: 1.1, lift: .71,
   },
   {
-    name: "Jam", tint: [.66, .069, .25], cloud: .08, ridges: 6, deep: .078,
-    inside: "swirl", insideTint: [1, .58, .34],
+    name: "Jam", tint: [.76, .033, .245], cloud: .07, ridges: 6, deep: .078,
+    inside: "swirl", insideTint: [1, .72, .31],
     eyes: { apart: .49, size: .071, up: .04 }, notice: .195, linger: .95, lift: .61,
   },
   {
-    name: "Cloud Nine", tint: [.52, .53, .73], cloud: .34, ridges: 14, deep: .045,
-    inside: "flakes", insideTint: [1, .72, .18],
+    name: "Cloud Nine", tint: [.51, .55, .88], cloud: .23, ridges: 14, deep: .045,
+    inside: "flakes", insideTint: [1, .77, .255],
     eyes: { apart: .48, size: .068, up: .005 }, notice: .235, linger: .88, lift: .44,
   },
 ];

@@ -37,6 +37,23 @@ vec3 ijBits(vec3 color, vec2 uv, float style, vec3 tint, float seed, float pixel
   float foil = 1.-smoothstep(-blur,blur,d-size*.59);
   return mix(color, tint*(.68+.62*h.y), mask*foil*.63*smoothstep(.21,.52,h.x));
 }
+// Pearl at the centre, a warmer caustic around it. The refracted and
+// reflected colours slide past one another as the surface changes shape.
+vec3 ijOpal(vec3 c, vec2 uv, vec3 normal, vec3 gold, float time) {
+  vec2 q = uv+vec2(.02,.075);
+  float tide = time*.24;
+  float r = length(q)+.026*sin(5.*q.x+3.*q.y+tide);
+  float a = 3.*q.x+1.9*q.y+.8*sin(4.*q.y+.33*sin(tide))+3.2*normal.z+tide;
+  vec3 nacre = .5+.5*cos(a+vec3(0.,2.1,4.2));
+  float pearl = 1.-smoothstep(.07,.54,r);
+  float band = 1.-smoothstep(.0,.24,abs(r-.60));
+  float light = 1.-smoothstep(.0,.071,abs(r-.65));
+  c = mix(c,vec3(1.,.89,.74),.67*pearl);
+  c += .14*nacre;
+  c = mix(c,.37*c+.72*nacre+.14*gold,band*.91);
+  c += light*(.15+.32*smoothstep(-.56,.3,q.y))*gold;
+  return c;
+}
 vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float seed, float time) {
   float pixel = max(length(dFdx(p.xy)),length(dFdy(p.xy)));
   if (style < .5) return color;
@@ -46,16 +63,24 @@ vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float 
   float glass = smoothstep(.24,.62,depth);
   vec3 c = color;
   if (style < 3.5) {
+    float gold = smoothstep(.45,.72,tint.r-tint.b);
+    if (style > 2.5) c = mix(c,ijOpal(c,uv,normal,tint,time),gold);
     c = ijBits(c,ijTurn(1.1)*(p.xy-.34*bend)*1.36,style,tint,seed+2.,pixel*1.36,1.);
     c = ijBits(c,uv,style,tint,seed,pixel,0.);
   } else if (style < 4.5) {
-    vec2 q = uv+vec2(.10,.33);
+    vec2 q = uv+vec2(.14,.37);
     float r = length(q);
     vec2 v = ijTurn(r*5.45+.4*seed+.045*sin(time*1.4))*q;
     float w = .035+pixel;
     float silk = 1.-smoothstep(.03,.16+w,abs(v.y+.07));
     float fold = 1.-smoothstep(0.,w+.017,abs(v.y-.09));
-    c = mix(c,tint,(.38*silk+.25*fold)*smoothstep(.01,.22,r));
+    float gold = smoothstep(.24,.66,tint.r-tint.b);
+    float thread = 1.-smoothstep(.0,.024+pixel,abs(v.y+.135));
+    float inner = 1.-smoothstep(.01,.07+pixel,abs(v.y-.21));
+    float flow = smoothstep(.01,.22,r)*smoothstep(.25,.49,length(uv));
+    c = mix(c,tint,(.38*silk+.25*fold)*flow);
+    c += gold*flow*(tint*(.32*thread+.2*inner)+vec3(.14,.14,.04)*silk);
+    c += gold*vec3(.13,.02,.12)*(1.-smoothstep(.4,.85,length(uv-vec2(.12,.37))));
   } else if (style < 5.5) {
     vec2 q = uv+vec2(.035,.085);
     float d = length(q);
