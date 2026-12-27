@@ -3,7 +3,8 @@ import { RADIUS, RING, type GameEvent, type Jellies, type MakeJuice } from "../c
 const ceiling = 1.64,
   cap = 600,
   cells = 32,
-  stride = cells + 2;
+  stride = cells + 2,
+  rows = Math.ceil(ceiling * cells);
 const firstWet = 7;
 export function splashes(event: GameEvent, floating = false) {
   if (event.kind === "merge") return event.of >= firstWet || event.guest === 2;
@@ -19,7 +20,7 @@ export const makeJuice: MakeJuice = (seed) => {
     radius = field(),
     life = field(),
     kind = new Int8Array(cap);
-  const heads = new Int16Array(stride * (Math.ceil(cells * ceiling) + 2)),
+  const heads = new Int16Array(stride * (rows + 2)),
     next = new Int16Array(cap);
   let airborne = false,
     floating = false,
@@ -46,13 +47,13 @@ export const makeJuice: MakeJuice = (seed) => {
     small = false,
   ) {
     const r = RADIUS[of],
-      rows = small ? 1 : second ? 2 : 3,
+      lanes = small ? 1 : second ? 2 : 3,
       n = small ? 9 : 6 + of * 2;
     for (let side = -1; side <= 1; side += 2) {
       const speed = (second ? 0.66 : 1) * (1.1 + random() * 0.5 + r * 2);
       const curl = side * (0.45 + random() * 0.6) + across * 0.22;
-      for (let row = 0; row < rows; row++) {
-        const lane = row - (rows - 1) * 0.5,
+      for (let row = 0; row < lanes; row++) {
+        const lane = row - (lanes - 1) * 0.5,
           reach = 0.76 + 0.24 * random();
         for (let k = 0; k < n; k++) {
           const i = end < cap ? end++ : old++ % cap;
@@ -134,7 +135,7 @@ export const makeJuice: MakeJuice = (seed) => {
   function coat(j: Jellies, k: number, floats: boolean) {
     let l = 0.5,
       r = -0.5,
-      b: number = ceiling,
+      b = Infinity,
       t = 0;
     for (let p = k * 2 * RING; p < (k + 1) * 2 * RING; p += 2) {
       l = Math.min(l, j.ring[p]);
@@ -145,7 +146,7 @@ export const makeJuice: MakeJuice = (seed) => {
     const left = Math.max(0, Math.floor((l + 0.48) * cells)),
       right = Math.min(cells - 1, Math.floor((r + 0.52) * cells));
     const bottom = Math.max(0, Math.floor((b - 0.02) * cells)),
-      top = Math.min(Math.ceil(ceiling * cells) - 1, Math.floor((t + 0.02) * cells));
+      top = Math.min(rows - 1, Math.floor((t + 0.02) * cells));
     for (let row = bottom; row <= top; row++)
       for (let col = left; col <= right; col++)
         for (let i = heads[(row + 1) * stride + col + 1]; i >= 0; i = next[i]) wet(j, k, i, floats);

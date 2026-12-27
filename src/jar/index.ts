@@ -36,6 +36,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     mate = new Int16Array(MOST).fill(-1),
     ring = new Float32Array(MOST * span);
   const touch = new Uint8Array(MOST * MOST);
+  const frequency = new Float64Array(MOST);
   const radius = floats(),
     spin = floats(),
     rx = floats(),
@@ -99,7 +100,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           ? room * (0.2 + (1.32 * y[i]) / height) + 0.12 * uy[angle] + 0.09 - Math.max(0, y[i] - 1.35) * 1.4
           : -0.85;
         creep[i] = launch[i] = flight[i] = 0;
-        da[i] += (on ? -0.16 : 0.2) * frequency(radius[i]);
+        da[i] += (on ? -0.16 : 0.2) * frequency[i];
         pulse(i, 0.52);
       }
   }
@@ -119,7 +120,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       vx[i] += (0.032 * ux[phase] + 0.125 * (y[i] - sky * 0.5) - 0.04 * x[i] - vx[i]) * drag;
       vy[i] += (0.037 * uy[phase] - 0.125 * x[i] + 0.05 * (sky * 0.5 - y[i]) - vy[i]) * drag;
     }
-    const k = (frequency(radius[i]) ** 2 * 0.24) / (1 + vx[i] * vx[i] + vy[i] * vy[i]);
+    const k = (frequency[i] ** 2 * 0.24) / (1 + vx[i] * vx[i] + vy[i] * vy[i]);
     da[i] += k * (vx[i] * vx[i] - vy[i] * vy[i]);
     db[i] += k * 2 * vx[i] * vy[i];
   }
@@ -135,7 +136,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     const nx = normalX[k],
       ny = normalY[k];
     pulse(j, energy);
-    const kick = give * 0.125 * frequency(radius[j]) * energy;
+    const kick = give * 0.125 * frequency[j] * energy;
     da[j] -= kick * (nx * nx - ny * ny);
     db[j] -= kick * 2 * nx * ny;
   }
@@ -190,7 +191,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     end = Math.max(end, i + 1);
     id[i] = ++serial;
     kind[i] = of;
-    radius[i] = RADIUS[of];
+    setRadius(i, RADIUS[of]);
     x[i] = cx;
     y[i] = cy;
     place[i] = state;
@@ -262,16 +263,21 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     event.x = x[i];
     event.y = y[i];
     event.force = Math.min(1, speed / 4);
-    pulse(i, event.force);
+    // Keep this impulse local. Passing a double to pulse here boxes every hard landing.
+    if (event.force >= 0.1 && event.force > shiver[i]) {
+      shiver[i] = event.force;
+      delay[i] = 5;
+    }
     heard(event);
-    const kick = give * Math.min(speed, 4) * 0.119 * frequency(radius[i]);
+    const kick = give * Math.min(speed, 4) * 0.119 * frequency[i];
     da[i] -= kick * (nx * nx - ny * ny);
     db[i] -= kick * 2 * nx * ny;
   }
 
   // The two components of a standing wave with two bulges, in world space.
-  function frequency(r: number) {
-    return 0.335 * Math.sqrt(0.1 / r);
+  function setRadius(i: number, r: number) {
+    radius[i] = r;
+    frequency[i] = 0.335 * Math.sqrt(0.1 / radius[i]);
   }
   // A bridge can carry weight for a moment. If there is clear space below its
   // middle, let its shoulders flow past the two supports before it can sleep.
@@ -294,11 +300,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       const t = Math.min(1, age[i] / 0.35);
       const rest = RADIUS[kind[i]];
       const pulse = 1 + give * 0.082 * 16 * t * t * (1 - t) * (1 - t);
-      radius[i] = pulse * Math.sqrt(joinedArea[i] + (rest * rest - joinedArea[i]) * t * t * (3 - 2 * t));
+      setRadius(i, pulse * Math.sqrt(joinedArea[i] + (rest * rest - joinedArea[i]) * t * t * (3 - 2 * t)));
       if (t === 1) joinedArea[i] = 0;
     }
     const r = radius[i],
-      f = frequency(r);
+      f = frequency[i];
     // One slow squeeze per obstruction. A trapped spring pumping every few seconds
     // would keep a genuinely full jar awake.
     if (give && !floating && place[i] === 2 && mate[i] < 0) {
@@ -454,7 +460,17 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function flat(i: number, nx: number, ny: number, heard: Hear) {
     const d = support(i, nx, ny),
       depth = nx ? d + Math.abs(x[i]) - 0.5 : ny < 0 ? d - y[i] : d + y[i] - sky;
-    contact(i, -1, nx, ny, depth, ny < 0 ? 0.17 : 0.03, heard);
+    // Write the row directly so a floating jar never boxes the depth for every wall test.
+    const speed = vx[i] * nx + vy[i] * ny;
+    if (depth < 0 && depth + speed / HZ < 0) return;
+    left[count] = i;
+    right[count] = -1;
+    normalX[count] = nx;
+    normalY[count] = ny;
+    friction[count] = ny < 0 ? 0.17 : 0.03;
+    bias[count] = depth;
+    normal[count] = speed;
+    prepare(count++, heard);
   }
   function glass(i: number, heard: Hear) {
     const r = radius[i];
@@ -741,7 +757,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         if (k) area += h * lobe[start + k - 1];
       }
       joinedArea[slot] = (area + lobe[start] * lobe[start + RING - 1]) / RING;
-      radius[slot] = Math.sqrt(joinedArea[slot]);
+      setRadius(slot, Math.sqrt(joinedArea[slot]));
       spin[slot] = (r * r * omega + orbit) / joinedArea[slot];
       const q = (give * 0.31) / (ex * ex + ey * ey + 1e-9);
       a[slot] = q * (ex * ex - ey * ey);
@@ -982,6 +998,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       end = Math.max(end, i + 1);
       kind[i] = body.kind;
       columns.forEach((field, k) => (field[i] = body.motion[k] ?? 0));
+      setRadius(i, radius[i]);
     }
     for (const body of from.jellies) {
       restore(body);
@@ -1135,7 +1152,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           }
       if (old >= 0 && old !== nearest) {
         pulse(old, 1);
-        const kick = 0.38 * frequency(radius[old]) * Math.sqrt(poke[old]);
+        const kick = 0.38 * frequency[old] * Math.sqrt(poke[old]);
         da[old] += kick * (bendX[old] ** 2 - bendY[old] ** 2);
         db[old] += kick * 2 * bendX[old] * bendY[old];
       }
