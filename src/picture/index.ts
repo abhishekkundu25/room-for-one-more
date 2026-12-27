@@ -1,4 +1,4 @@
-import type { Picture } from '../contract'
+import { RADIUS, type Picture } from '../contract'
 import { landing } from '../faces/landing'
 import { Frame } from './frame'
 import { Bodies } from './body'
@@ -44,7 +44,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
     },
-    draw(dt, game, faces, juice) {
+    draw(dt, game, faces, juice, hover = -1) {
       const j = game.jar.jellies
       if (dt > 0.025) late++
       if (dt > 0 && ++samples === 90) {
@@ -63,7 +63,14 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       meter.value.y = still.matches || start || floating ? 0 : Math.max(0, meter.value.y - dt * 2.4)
       meter.value.z = floating && left < 1.5 ? (still.matches ? .6 : .5 + .5 * Math.cos(left * 4 * Math.PI)) : 0
       frame.follow(j, dt, still.matches, air.value)
-      bodies.update(j, faces, dt)
+      bodies.update(j, faces, dt, floating ? hover : -1)
+      for (let i = 0; i < 2; i++) {
+        const band = j.bands?.[i], line = stage.uniforms.bands.value[i]
+        if (floating && band && band.slot >= 0 && j.id[band.slot]) {
+          stage.uniforms.reach.value.setComponent(i, RADIUS[j.kind[band.slot]])
+          line.set(j.x[band.slot], j.y[band.slot], band.x, band.y)
+        } else line.set(0, 0, 0, 0)
+      }
       landing(j, bodies.hand, aim.value)
       if (floating) aim.value.set(0, 0, 0)
       if (still.matches) {

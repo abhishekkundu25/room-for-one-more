@@ -12,7 +12,31 @@ float grain(vec2 p){
   return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
 }
 
-#ifndef FRONT
+#ifdef FRONT
+uniform vec4 bands[2];
+uniform vec2 reach;
+vec3 ribbon(vec2 p,vec4 ends,float radius){
+  vec2 v=ends.zw-ends.xy;
+  float d=length(v);
+  if(d<.002) return vec3(0.);
+  v/=d;
+  vec2 q=p-ends.xy;
+  float t=dot(q,v)/d;
+  float u=clamp(t,0.,1.);
+  float bow=u*(1.-u);
+  float side=dot(q,vec2(-v.y,v.x))+.14*d*bow*v.x;
+  float width=.006+.009*exp(-16.*bow);
+  float dist=length(vec2(side,(t-u)*d));
+  if(dist>.12) return vec3(0.);
+  float tip=length(p-ends.zw);
+  float glow=gleam(dist/.024)+gleam(tip/.048);
+  float edge=1.-smoothstep(width-pixel,width+pixel,dist);
+  float bead=1.-smoothstep(.016-pixel,.016+pixel,tip);
+  float streak=line(side-.002,.0025)*edge+line(tip-.012,.0025);
+  float start=smoothstep(.54,.98,length(q)/radius);
+  return (vec3(.19,.71,1.)*(.23*glow+.61*edge+.38*bead)+vec3(.88,.94,1.)*.93*streak)*start;
+}
+#else
 uniform sampler2D juiceMap;
 uniform bool hasJuice;
 float dust(vec2 p) {
@@ -112,6 +136,7 @@ void main(){
   float landed=step(.001,aim.y);
   float cue=mix(spot(mark)*.51+spot(mark*.36)*.116,spot(mark*vec2(1.13,.32))*.133,landed);
   light+=vec3(1.,.85,.63)*cue*step(.001,aim.z);
+  if(air>0.) light+=ribbon(p,bands[0],reach.x)+ribbon(p,bands[1],reach.y);
   if(eclipse.z>0. && eclipse.z<1.){
     float t=eclipse.z, power=smoothstep(0.,.16,t)*(1.-smoothstep(.79,1.,t));
     vec2 q=(p-eclipse.xy)/max(.001,.106*power);

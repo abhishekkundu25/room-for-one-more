@@ -145,6 +145,10 @@ void main() {
   c+=air*(starlight*(.35*edge+.27*skim+.12*band)+.12*through*sqrt(syrup)+.17*spec);
   c*=1.-.73*(1.-fuse)*smoothstep(.32,.8,wet.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck*(1.-fuse));
+  if(join.w>3.){
+    float halo=exp(-46.*(z-.22)*(z-.22));
+    c+=vec3(.78,.93,1.)*(.38*halo+.27*edge)*(join.w-3.);
+  }
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;
   c/=1.+.14*max(0.,max(c.r,max(c.g,c.b))-1.);

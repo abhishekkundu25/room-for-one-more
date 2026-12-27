@@ -59,6 +59,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   mist.wrapS = mist.wrapT = RepeatWrapping
   mist.needsUpdate = true
   const uniforms = {
+    reach: {value: new Vector2()}, bands: {value: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)]},
     meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
@@ -84,10 +85,15 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
     flat in vec2 shift;
+    flat in float held;
     flat in vec3 tint;
     void main(){
       float d=dot(uv,uv);
       outColor=vec4(tint*.57,.36)*exp(-dot(uv-shift,uv-shift)*.63);
+      if(held>0.){
+        float halo=length(uv)-1.;
+        outColor.rgb+=held*(.57*exp(-130.*halo*halo)+.29*exp(-14.*halo*halo))*vec3(.74,.88,1.);
+      }
       float edge=1.-smoothstep(.62,1.52,d);
       silhouettes=vec4(tint,1.)*edge;
     }`)

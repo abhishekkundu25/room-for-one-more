@@ -34,7 +34,7 @@ export class Bodies {
   hand = -1
   count = 0
 
-  update(j: Jellies, faces: Faces, dt: number) {
+  update(j: Jellies, faces: Faces, dt: number, hover: number) {
     this.spilled = false
     this.hand = -1
     this.count = 0
@@ -88,7 +88,8 @@ export class Bodies {
       a[p++] = mate < 0 ? 0 : j.x[mate] - j.x[i]
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
       a[p++] = j.melt[i]
-      a[p++] = j.place[i]
+      const held = j.bands?.[0].slot === i || j.bands?.[1].slot === i
+      a[p++] = held ? 5 : hover === i ? 4 : j.place[i]
       const base = guest === 1 && mate >= 0 ? j.kind[mate] : k
       const next = Math.min(base + 1, LOOKS.length - 1)
       a.set(LOOKS[next].tint, p)

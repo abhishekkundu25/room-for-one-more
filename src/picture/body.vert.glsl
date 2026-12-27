@@ -1,6 +1,7 @@
 #ifdef LIGHT
 out vec2 uv;
 flat out vec2 shift;
+flat out float held;
 flat out vec3 tint;
 #else
 flat out vec3 body;
@@ -45,6 +46,7 @@ void main() {
   vec2 ray=1.01149*((a+4.*b+c)/6.+t*(u+t*(v+t*w)));
 #ifdef LIGHT
   vec4 next=readBody(7);
+  held=max(0.,readBody(6).w-3.);
   float melt=readBody(6).z;
   tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
   tint*=1.+.51*next.w-.13*melt*melt;
