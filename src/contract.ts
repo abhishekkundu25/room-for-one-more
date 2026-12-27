@@ -267,6 +267,8 @@ export interface Faces {
 export interface Picture {
   /** Prepare the shaders and draw all passes off screen before the first frame. */
   prepare?(told: (share: number) => void): Promise<void>;
+  /** Draw the album jelly in slot zero. Centre and radius are in CSS pixels. */
+  portrait?(dt: number, jellies: Jellies, faces: Faces, x: number, y: number, r: number): void;
   hear(event: GameEvent): void;
   resize(width: number, height: number, density: number): void;
   /** During a float, hover is the slot the mouse would grab, or -1 for none. */
