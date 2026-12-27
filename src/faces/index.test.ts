@@ -1,0 +1,140 @@
+import { getHeapStatistics } from "node:v8";
+import { expect, test } from "vitest";
+import { JAR, KINDS, MOST, RADIUS, RING, type Jellies } from "../contract";
+import { makeFaces } from "./index";
+
+function scene(end: number) {
+  const floats = () => new Float32Array(MOST);
+  const j: Jellies = {
+    end, id: Int32Array.from({length: MOST}, (_,i) => i < end ? i+1 : 0),
+    kind: new Int8Array(MOST), ring: new Float32Array(MOST * RING * 2),
+    x: floats(), y: floats(), vx: floats(), vy: floats(), turn: floats(), age: floats(),
+    press: floats(), melt: floats(), mate: new Int16Array(MOST).fill(-1), place: new Uint8Array(MOST).fill(2),
+  };
+  const faces = makeFaces();
+  function advance(frames: number, danger = 0) {
+    for (let n = 0; n < frames; n++) {
+      for (let i = 0; i < end; i++) j.age[i] += 1/60;
+      faces.step(1/60, j, danger);
+    }
+  }
+  return { j, faces, advance, now: faces.now };
+}
+
+test("breathes in sleep, notices nearby motion and settles back to sleep", () => {
+  const { j, advance, now } = scene(3);
+  j.x.set([-.4, -.23, .4]);
+  advance(30);
+  const first = now[0].lookY;
+  advance(60);
+  expect(now[0].lookY).not.toBeCloseTo(first);
+  j.vy[1] = -.7;
+  advance(22);
+  expect(now[0].open).toBeGreaterThan(.9);
+  expect(now[2].open).toBeLessThan(.04);
+  j.vy[1] = 0;
+  advance(240);
+  expect(now[0].open).toBeLessThan(.04);
+});
+
+test("follows the hand at individual speeds and squints under pressure", () => {
+  const { j, advance, now } = scene(4);
+  j.place[3] = 0;
+  j.kind[2] = 10;
+  j.y[3] = 1.4;
+  j.x[3] = -.4;
+  advance(3);
+  expect(now[1].open).toBeGreaterThan(now[0].open);
+  advance(40);
+  expect(now[0].lookX).toBeLessThan(-.2);
+  expect(now[0].lookY).toBeGreaterThan(.9);
+  expect(now[2].open).toBeLessThan(.5);
+  j.x[3] = .4;
+  j.press[0] = 1;
+  advance(20);
+  expect(now[0].squint).toBeGreaterThan(.9);
+  expect(now[0].lookX).toBeGreaterThan(.2);
+});
+
+test.each([0,1])("a landing in slot %i startles the one below immediately", slot => {
+  const { j, advance, faces, now } = scene(3);
+  j.y[slot] = 2 * RADIUS[0];
+  j.x[2] = .4;
+  faces.hear({ kind: "land", slot, x: 0, y: j.y[slot], force: 1 });
+  advance(1);
+  expect(now[1-slot].wide).toBe(1);
+  expect(now[2].wide).toBe(0);
+  j.id[1-slot] = 4;
+  advance(1);
+  expect(now[1-slot].wide).toBe(0);
+  advance(22);
+  expect(now[slot].wide).toBe(0);
+});
+
+test("mates look at each other and their successor opens, blinks, opens", () => {
+  const { j, advance, faces, now } = scene(2);
+  j.mate.set([1,0]);
+  j.x.set([-.06,.06]);
+  advance(6);
+  expect(now[0].lookX).toBeGreaterThan(.9);
+  expect(now[1].lookX).toBeLessThan(-.9);
+  j.id.set([3,0]);
+  j.mate.fill(-1);
+  j.kind[0] = 1;
+  faces.hear({ kind: "merge", of: 0, slot: 0, x: 0, y: 0 });
+  advance(2);
+  expect(now[0].open).toBeLessThan(.1);
+  advance(8);
+  expect(now[0].open).toBeGreaterThan(.9);
+  advance(7);
+  expect(now[0].open).toBeLessThan(.1);
+  advance(7);
+  expect(now[0].open).toBeGreaterThan(.9);
+});
+
+test("everyone looks past the hand to the rim and down at the fallen one", () => {
+  const { j, advance, faces, now } = scene(4);
+  j.x.set([0,.46,-.3,-.1]);
+  j.y.set([.6,JAR.rim,1.4,.4]);
+  j.place[2] = 0;
+  advance(15,.9);
+  expect(now[0].lookX).toBeGreaterThan(.4);
+  expect(now[2].lookX).toBeGreaterThan(.8);
+  j.place[1] = 3;
+  j.x[1] = .58;
+  j.y[1] = .07;
+  faces.hear({ kind: "over", slot: 1, best: 0, total: 0, largest: 0, isBest: false });
+  advance(240);
+  expect(now[0].lookY).toBeLessThan(-.6);
+  expect(now[3].lookY).toBeLessThan(-.3);
+});
+
+test("a full jar keeps the same faces and stays within a heap probe's noise after warmup", () => {
+  const { j, faces, now, advance } = scene(MOST);
+  const original = now.slice();
+  for (let i = 0; i < MOST; i++) {
+    j.kind[i] = i % KINDS;
+    j.x[i] = (i % 10) / 10 - .5;
+    j.y[i] = Math.floor(i/10) * .15;
+    j.press[i] = i / MOST;
+    j.vx[i] = i % 5 === 0 ? .3 : 0;
+  }
+  advance(3000);
+  let least = Infinity;
+  for (let n = 0; n < 5; n++) {
+    const start = getHeapStatistics().used_heap_size;
+    advance(1000);
+    const growth = getHeapStatistics().used_heap_size - start;
+    if (growth >= 0) least = Math.min(least, growth);
+  }
+  expect(least).toBeLessThan(8192);
+  expect(now.length).toBe(MOST);
+  for (let i = 0; i < MOST; i++) {
+    expect(faces.now[i]).toBe(original[i]);
+    const f = now[i];
+    for (const v of [f.open, f.squint, f.wide, Math.abs(f.lookX), Math.abs(f.lookY)]) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  }
+});
