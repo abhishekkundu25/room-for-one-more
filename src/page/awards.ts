@@ -91,10 +91,10 @@ export function praise(event: Extract<GameEvent, {kind: "word"}>, picture: Pictu
     y = picture.onScreen(0, top).y - size - 12;
     if (y < picture.onScreen(0, JAR.rim).y + size / 2) {
       const belowScore = done.parentElement!.getBoundingClientRect().bottom + 4;
-      const aboveHand = picture.onScreen(0, JAR.rim + .19 + RADIUS[4]).y;
-      size = Math.min(size, Math.max(26, aboveHand - belowScore));
+      // The camera reserves the top 100 px. The hand comes back before the sky closes.
+      size = Math.min(size, Math.max(26, 100 - belowScore));
       word.style.fontSize = size + "px";
-      y = belowScore + Math.max(size, aboveHand - belowScore) / 2;
+      y = belowScore + size / 2;
     }
     const edge = word.offsetWidth / 2 + 14;
     x = Math.max(edge, Math.min(innerWidth - edge, point.x));
