@@ -12,7 +12,8 @@ uniform float gaze;
 vec3 eye(vec3 color, vec2 p, vec3 n) {
   // Follow the bulge, but stay upright as the mould rolls.
   p+=.09*(n.xy-p)*(1.-motion.z);
-  p-=face.xy*gaze*(1.-.58*motion.z)+vec2(0.,eyes.z);
+  if(join.z==0.) p+=.32*motion.z*join.xy;
+  p-=face.xy*gaze*(1.-.78*motion.z)+vec2(0.,eyes.z);
   float side=p.x<0. ? -1. : 1.;
   p.x-=side*eyes.x*(1.-.09*abs(face.x)-.17*motion.z);
   p.x/=1.-.18*max(side*face.x,0.);

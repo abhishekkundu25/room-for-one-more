@@ -83,7 +83,7 @@ export class Bodies {
       a[p++] = face.lookY
       a[p++] = face.open
       a[p++] = face.squint
-      const mate = j.mate[i]
+      const mate = j.mate[i], delta = p
       a[p++] = mate < 0 ? 0 : j.x[mate] - j.x[i]
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
       a[p++] = j.melt[i]
@@ -102,18 +102,30 @@ export class Bodies {
       // The second moments follow the stretch and tilt of the actual skin.
       const motion = p
       p += 4
-      let stretch = 0, tilt = 0
+      const poke = j.poke?.[i] ?? 0
+      let stretch = 0, tilt = 0, dentX = 0, dentY = 0
       for (let n = i * RING * 2; n < (i + 1) * RING * 2; n += 2) {
         a[p++] = j.ring[n]
         a[p++] = j.ring[n + 1]
         const x = j.ring[n] - a[row], y = j.ring[n + 1] - a[row + 1]
         stretch += x*x - y*y
         tilt += 2*x*y
+        if (poke) {
+          const weight = Math.max(0, .36 - (x*x + y*y) / RADIUS[k] ** 2) ** 2
+          dentX += x * weight
+          dentY += y * weight
+        }
       }
       const area = RING * RADIUS[k] ** 2
       a[motion] = stretch / area
       a[motion + 1] = tilt / area
-      a[motion + 2] = j.poke?.[i] ?? 0
+      a[motion + 2] = poke
+      // Without a mate, the same two channels point into the finger dent.
+      if (poke && mate < 0) {
+        const length = Math.max(.04 * RADIUS[k], Math.hypot(dentX, dentY))
+        a[delta] = dentX / length
+        a[delta + 1] = dentY / length
+      }
       a[motion + 3] = j.shiver?.[i] ?? 0
     }
     this.texture.needsUpdate = true
