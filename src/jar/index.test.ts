@@ -40,15 +40,14 @@ it("sags under weight, rings more slowly when heavy, and sleeps without creeping
   function sample(k: number, jar = makeJar(0)) {
     jar.hold(k, 0);
     jar.drop();
-    const peaks = [];
-    let prev = 0,
-      slope = 0;
+    const crossings = [];
+    let prev = 0;
     for (let tick = 0; tick < 360; tick++) {
       jar.step(1 / 120, quiet);
       const [l, r, b, t] = bounds(jar);
       const ratio = (r - l) / (t - b);
-      if (jar.jellies.place[0] === 2 && slope > 0 && ratio < prev && prev > 1.08) peaks.push(tick);
-      slope = ratio - prev;
+      // The broad first splat can hold its maximum for several ticks.
+      if (jar.jellies.place[0] === 2 && ratio > 1.08 && prev <= 1.08) crossings.push(tick);
       prev = ratio;
     }
     expect(jar.unrest).toBe(0);
@@ -56,7 +55,7 @@ it("sags under weight, rings more slowly when heavy, and sleeps without creeping
     jar.step(5, quiet);
     expect(bounds(jar)).toEqual(before);
     expect(area(jar) / (12 * Math.sin(Math.PI / 12) * RADIUS[k] ** 2)).toBeCloseTo(1, 3);
-    return { ratio: prev, period: peaks[1] - peaks[0] };
+    return { ratio: prev, period: crossings[1] - crossings[0] };
   }
   const big = sample(10),
     small = sample(0);
