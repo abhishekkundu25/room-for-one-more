@@ -82,17 +82,20 @@ void main() {
   }else c=old;
 
   // A large softbox, its two panes, a strip on the right and a warm kicker below.
-  vec2 lightDir=vec2(-.38,.56)-.13*center+vec2(.0,.065)+lean*1.7;
+  float tilt=mix(.29*sin(mould.w)+.42*(mould.z-.5),.42*(nextShape.z-.5),fuse);
+  vec2 lightDir=vec2(-.38+.22*tilt,.625+.17*tilt)-.18*center+lean*1.7;
   vec2 delta=n.xy-lightDir;
-  vec2 windowUV=mat2(.90,-.435,.435,.90)*delta;
+  float angle=.41+tilt;
+  vec2 windowUV=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*delta;
   windowUV.y-=.86*windowUV.x*windowUV.x;
   windowUV.x*=1.-.75*windowUV.y;
   float blur=.018+mix(mould.y,nextShape.w,fuse)*.41+pixel/body.z*.55;
-  vec2 box=abs(windowUV)-vec2(.187,.091);
+  float cut=mix(mould.z,nextShape.z,fuse);
+  vec2 box=abs(windowUV)-vec2(.135+.084*cut,.081+.026*(1.-cut));
   float pane=1.-smoothstep(-blur,blur,max(box.x,box.y));
-  pane*=.23+.77*smoothstep(.004,.01+blur,abs(windowUV.x+.05));
+  pane*=1.-.86*smoothstep(.19,.64,cut)*(1.-smoothstep(.004,.01+blur,abs(windowUV.x+.05)));
   vec3 spec=vec3(.84,.89,1.)*(.57*pane+.13*spot(windowUV*vec2(3.,5.)));
-  spec+=.73*spot((n.xy-(lightDir+vec2(.22,.135)))*37.);
+  spec+=(.18+.6*cut)*spot((n.xy-(lightDir+vec2(.22,.135)))*37.);
   spec+=vec3(.98,.87,.69)*(.54*spot((n.xy-vec2(.79,.32))*vec2(19.,4.5))+
       .68*spot((n.xy-vec2(.42,-.83))*vec2(8.,30.)));
   c*=1.-.38*smoothstep(.34,.73,lightUVs.y);

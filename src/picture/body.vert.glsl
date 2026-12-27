@@ -41,7 +41,9 @@ void main() {
   local=vec3(r*radial,z*thickness*(1.+ridge));
   normal=vec3(n*r*thickness, z*clamp(dot(ray,n)/body.z,.45,1.65));
   normal.xy+=r*r*vec2(-n.y,n.x)*sin(phase)*mould.x*mould.y*.12;
-  world=body.xy+ray*r*(1.+.125*ridge)+local.z*body.z*lean;
+  // Keep the curvature positive even in a mould with many narrow ribs.
+  float fluting=min(.125,4./max(1.,mould.x*mould.x));
+  world=body.xy+ray*r*(1.+fluting*ridge)+local.z*body.z*lean;
   if(join.z>0.){
     vec2 axis=normalize(join.xy+vec2(1e-7));
     float toward=dot(ray,axis)/body.z;
