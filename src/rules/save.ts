@@ -9,6 +9,7 @@ export interface Save {
     holds: number; next: number; drops: number; total: number;
     seed: number; x: number; wait: number; chain: number; largest: number;
     jar: JarSave;
+    star?: { juice: number; floats: number; uses: number; merges: number; safe: number };
     secret?: { cx: number; cy: number; left: number };
   } | null;
 }
@@ -27,6 +28,11 @@ export function read(keep: Keep): Save | null {
       || !count(r.seed) || r.seed >= 2 ** 32 || !count(r.chain) || !count(r.largest) || r.largest >= KINDS
       || !Number.isFinite(r.x) || Math.abs(r.x) > .5 || !Number.isFinite(r.wait) || r.wait < 0 || r.wait > .45
       || r.jar.version !== 1 || !Array.isArray(r.jar.jellies) || r.jar.jellies.length >= MOST) return null;
+    if (r.star !== undefined) {
+      const { juice, floats, uses, merges, safe } = r.star;
+      if (!count(uses) || !count(merges) || !Number.isFinite(juice) || juice < 0 || juice > 1
+        || !Number.isFinite(floats) || floats < 0 || floats > 9 || !Number.isFinite(safe) || safe < 0 || safe > 2) return null;
+    }
     if (r.secret !== undefined && (!Number.isFinite(r.secret.cx) || !Number.isFinite(r.secret.cy)
       || !Number.isFinite(r.secret.left) || r.secret.left <= 0 || r.secret.left > 1)) return null;
     for (const body of r.jar.jellies) {

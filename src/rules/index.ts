@@ -16,13 +16,14 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   const jar = makeJar(0);
   const saved = read(keep);
   const made: number[] = saved?.made ?? Array(KINDS).fill(0);
-  const state: { -readonly [K in keyof State]: State[K] } = {
+  const state: { -readonly [K in keyof State]-?: State[K] } = {
     mode: saved?.mode ?? "free", phase: "ready", holds: 0, next: 0, total: 0, best: saved?.best ?? 0,
-    drops: 0, danger: 0, made,
+    drops: 0, danger: 0, made, juice: 0, hasStar: false, floats: 0, pace: 1, feat: null,
   };
   const events: GameEvent[] = [];
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
   let out = -1, falling = 0, quiet = 0, level = 0, settle = 0;
+  let uses = 0, merges = 0, safe = 0;
   let secret = 0, cx = 0, cy = 0;
   let heard: (event: GameEvent) => void;
 
@@ -30,6 +31,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const { mode, best, total, drops, holds, next } = state;
     const run = out < 0 ? {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
+      star: { juice: state.juice, floats: state.floats, uses, merges, safe },
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
     const record: Save = { version: 1, mode, best, made, run };
@@ -67,6 +69,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     seed = mode === "today" ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 : Math.random() * 4294967296;
     x = wait = chain = largest = falling = quiet = level = settle = secret = 0;
     out = -1;
+    uses = merges = safe = state.floats = state.juice = 0;
+    state.hasStar = false;
     state.mode = mode;
     state.drops = state.total = state.danger = 0;
     state.holds = draw();
@@ -78,6 +82,13 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   function resume(run: NonNullable<Save["run"]>) {
     jar.load(run.jar);
     ({ seed, x, wait, chain, largest } = run);
+    if (run.star) {
+      ({ uses, merges, safe } = run.star);
+      state.juice = run.star.juice;
+      state.hasStar = state.juice === 1;
+      state.floats = run.star.floats;
+      if (state.floats) events.push({ kind: "float", on: true, seconds: state.floats, merges });
+    }
     if (run.secret) {
       ({ cx, cy, left: secret } = run.secret);
       jar.pull(cx, cy, 1, 2);
@@ -102,7 +113,17 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (event.kind === "melt" || event.kind === "land") quiet = 0;
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
-    const gain = 3 ** of * ++chain;
+    let gain = 3 ** of * ++chain;
+    if (state.floats) {
+      gain += 100 * ++merges;
+    } else if (!state.hasStar && out < 0 && !safe) {
+      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / (120 + uses * 150));
+      heard({ kind: "juice", level: state.juice });
+      if (state.juice === 1) {
+        state.hasStar = true;
+        heard({ kind: "star" });
+      }
+    }
     state.total += gain;
     heard({ kind: "score", gain, total: state.total, chain, x, y, of });
     if (slot >= 0) {
@@ -119,6 +140,20 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     settle = 1;
   }
 
+  function float() {
+    if (!state.hasStar || out >= 0 || state.floats) return;
+    const j = jar.jellies;
+    let count = 0;
+    for (let i = 0; i < j.end; i++) if (j.id[i] && j.place[i]) count++;
+    state.floats = Math.min(9, 6 + Math.max(0, count - 8) * .25);
+    state.hasStar = false;
+    state.juice = state.danger = merges = chain = 0;
+    uses++;
+    jar.float?.(true);
+    events.push({ kind: "juice", level: 0 }, { kind: "float", on: true, seconds: state.floats, merges });
+    save();
+  }
+
   function advance(dt: number) {
     if (state.phase === "over") {
       jar.step(dt, heard);
@@ -132,7 +167,17 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     jar.step(dt, listen);
     // A single deformed frame should not start a warning.
-    const target = danger(jar);
+    safe = Math.max(0, safe - dt);
+    if (state.floats && (state.floats -= dt) <= 1e-9) {
+      state.floats = 0;
+      jar.letGo?.();
+      jar.float?.(false);
+      safe = 2;
+      settle = 2;
+      save();
+      heard({ kind: "float", on: false, seconds: 0, merges });
+    }
+    const target = state.floats || safe ? 0 : danger(jar);
     state.danger = out < 0 ? Math.max(state.danger - dt, Math.min(state.danger + 2 * dt, target)) : 1;
     const tenth = Math.floor(state.danger * 10);
     if (tenth !== level) {
@@ -172,14 +217,14 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   } else start(state.mode);
 
   return {
-    jar, state, start,
+    jar, state, start, float,
     aim(at) {
       if (out >= 0 || !Number.isFinite(at)) return;
       x = Math.max(-.5, Math.min(.5, at));
       jar.aim(x);
     },
     drop() {
-      if (state.phase !== "ready") return;
+      if (state.floats || state.phase !== "ready") return;
       state.phase = "falling";
       state.drops++;
       made[state.holds]++;
@@ -197,7 +242,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       for (const event of events) heard(event);
       events.length = 0;
       while (dt > 1e-10) {
-        const part = Math.min(dt, .05, wait > 0 && out < 0 ? wait : Infinity);
+        const part = Math.min(dt, .05, state.floats || Infinity, wait > 0 && out < 0 ? wait : Infinity);
         advance(part);
         dt -= part;
       }
