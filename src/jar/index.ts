@@ -45,7 +45,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     db = floats(),
     swell = floats();
   const lobe = new Float32Array(MOST * RING),
-    neck = floats();
+    neck = floats(),
+    joinedArea = floats();
   const limit = new Float32Array(MOST * RING),
     raysX = new Float32Array(MOST * RING),
     raysY = new Float32Array(MOST * RING);
@@ -89,7 +90,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     y[i] = cy;
     place[i] = state;
     age[i] = vx[i] = vy[i] = press[i] = melt[i] = turn[i] = 0;
-    spin[i] = ry[i] = a[i] = b[i] = da[i] = db[i] = swell[i] = neck[i] = strand[i] = 0;
+    spin[i] = ry[i] = a[i] = b[i] = da[i] = db[i] = swell[i] = joinedArea[i] = neck[i] = strand[i] = 0;
     last[i] = -1;
     rx[i] = 1;
     return i;
@@ -136,6 +137,12 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     return 0.28 * Math.sqrt(0.1 / r);
   }
   function advance(i: number) {
+    if (joinedArea[i]) {
+      const t = Math.min(1, age[i] / 0.35);
+      const rest = RADIUS[kind[i]];
+      radius[i] = Math.sqrt(joinedArea[i] + (rest * rest - joinedArea[i]) * t * t * (3 - 2 * t));
+      if (t === 1) joinedArea[i] = 0;
+    }
     const r = radius[i],
       f = frequency(r);
     const sag = place[i] === 1 ? 0 : Math.min(0.065, r * r * 1.2) * give;
@@ -311,7 +318,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     for (let k = 0, p = i * RING; k < RING; k++, p++) {
       raysX[p] = rx[i] * ux[k] - ry[i] * uy[k];
       raysY[p] = ry[i] * ux[k] + rx[i] * uy[k];
-      limit[p] = r * 1.5;
+      limit[p] = Math.min(r * 1.5, RADIUS[kind[i]] * 1.75);
     }
     if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
     const side = x[i] < 0 ? -1 : 1,
@@ -373,6 +380,28 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (place[i] === 2 && Math.abs(vy[i]) < 0.32 && Math.abs(vx[i]) < 0.32) top = Math.max(top, sy);
     }
   }
+  // Outermost crossing of a ray with one parent's polygon, measured from their shared middle.
+  function edge(i: number, cx: number, cy: number, nx: number, ny: number) {
+    const start = i * span;
+    let far = 0,
+      ax = ring[start + span - 2] - cx,
+      ay = ring[start + span - 1] - cy,
+      side = ax * ny - ay * nx;
+    for (let k = start; k < start + span; k += 2) {
+      const bx = ring[k] - cx,
+        by = ring[k + 1] - cy,
+        next = bx * ny - by * nx;
+      if (side < 0 !== next < 0) {
+        const t = side / (side - next);
+        far = Math.max(far, (ax + t * (bx - ax)) * nx + (ay + t * (by - ay)) * ny);
+      }
+      ax = bx;
+      ay = by;
+      side = next;
+    }
+    return far;
+  }
+
   function merge(i: number, j: number, heard: Hear) {
     const cx = (x[i] + x[j]) / 2,
       cy = (y[i] + y[j]) / 2,
@@ -383,18 +412,26 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     const ex = (x[j] - x[i]) / 2,
       ey = (y[j] - y[i]) / 2,
       r = radius[i];
+    const orbit = ex * (vy[j] - vy[i]) - ey * (vx[j] - vx[i]);
     remove(i);
     remove(j);
     const slot = of + 1 < RADIUS.length ? birth(of + 1, cx, cy, 2) : -1;
     if (slot >= 0) {
       vx[slot] = dx;
       vy[slot] = dy;
-      spin[slot] = omega;
       neck[slot] = 1;
+      let area = 0;
+      const start = slot * RING;
       for (let k = 0; k < RING; k++) {
-        const h = Math.abs(ux[k] * ex + uy[k] * ey);
-        lobe[slot * RING + k] = h + Math.sqrt(Math.max(0.1 * r * r, r * r - ex * ex - ey * ey + h * h));
+        const nx = ux[k],
+          ny = uy[k];
+        const h = Math.max(0.35 * r, edge(i, cx, cy, nx, ny), edge(j, cx, cy, nx, ny));
+        lobe[start + k] = h;
+        if (k) area += h * lobe[start + k - 1];
       }
+      joinedArea[slot] = (area + lobe[start] * lobe[start + RING - 1]) / RING;
+      radius[slot] = Math.sqrt(joinedArea[slot]);
+      spin[slot] = (r * r * omega + orbit) / joinedArea[slot];
       const q = (give * 0.2) / (ex * ex + ey * ey + 1e-9);
       a[slot] = q * (ex * ex - ey * ey);
       b[slot] = q * 2 * ex * ey;
@@ -440,13 +477,15 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           if (place[i] === 3) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5 + 0.7 * r, Math.abs(x[i]));
           else x[i] = clamp(x[i], 0.5 - 0.7 * r);
         }
-        const j = mate[i];
-        if (j > i) {
-          melt[j] = melt[i] += 1 / (0.22 * HZ);
-          unrest = 1;
-          if (melt[i] >= 1) merge(i, j, heard);
-        }
       }
+    for (let i = 0; i < end; i++) {
+      const j = mate[i];
+      if (j > i) {
+        melt[j] = melt[i] += 1 / (0.22 * HZ);
+        unrest = 1;
+        if (melt[i] >= 1) merge(i, j, heard);
+      }
+    }
     for (let i = 0; i < end; i++) if (id[i] && place[i]) skin(i);
     for (let i = 0; i < end; i++)
       if (id[i] && place[i] && !strand[i]) {
