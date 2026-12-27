@@ -11,7 +11,8 @@ mat2 ijTurn(float a) {
   return mat2(c,s,-s,c);
 }
 vec3 ijBits(vec3 color, vec2 uv, float style, vec3 tint, float seed, float pixel, float haze) {
-  vec2 grid = uv*2.65 + vec2(2.3,-1.7)*seed;
+  float frequency = style > 1.5 && style < 2.5 ? 2.13 : 2.65;
+  vec2 grid = uv*frequency + vec2(2.3,-1.7)*seed;
   vec3 h = ijHash(floor(grid)+seed*41.);
   vec2 q = fract(grid)-.5-(h.xy-.5)*.47;
   float size = .09+.12*h.z;
@@ -19,7 +20,7 @@ vec3 ijBits(vec3 color, vec2 uv, float style, vec3 tint, float seed, float pixel
   float mask = smoothstep(.23,.51,length(uv))*(1.-.52*haze);
   if (style < 1.5) {
     vec2 v = ijTurn(6.28*h.x)*q;
-    float d = length(v*vec2(1.85,1.));
+    float d = length(v*vec2(2.05,1.));
     float pip = 1.-smoothstep(-blur,blur,d-.89*size);
     return mix(color, tint*(.88+.22*v.y/size), mask*pip*.85);
   }
@@ -32,9 +33,9 @@ vec3 ijBits(vec3 color, vec2 uv, float style, vec3 tint, float seed, float pixel
     return color + mask*tint*(.85*pearl+edge*clamp(.23-.57*q.y/size,0.,.95));
   }
   vec2 v = ijTurn(6.28*h.z)*q;
-  float d = max(abs(v.x)*.86+abs(v.y),abs(v.y)*1.46);
-  float foil = 1.-smoothstep(-blur,blur,d-size*.84);
-  return mix(color, tint*(.8+.49*h.y), mask*foil*.93);
+  float d = max(abs(v.x)*.86+abs(v.y),abs(v.y)*1.78);
+  float foil = 1.-smoothstep(-blur,blur,d-size*.59);
+  return mix(color, tint*(.68+.62*h.y), mask*foil*.63*smoothstep(.21,.52,h.x));
 }
 vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float seed, float time) {
   float pixel = max(length(dFdx(p.xy)),length(dFdy(p.xy)));
@@ -48,21 +49,22 @@ vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float 
     c = ijBits(c,ijTurn(1.1)*(p.xy-.34*bend)*1.36,style,tint,seed+2.,pixel*1.36,1.);
     c = ijBits(c,uv,style,tint,seed,pixel,0.);
   } else if (style < 4.5) {
-    vec2 q = uv+vec2(.14,.21);
+    vec2 q = uv+vec2(.10,.33);
     float r = length(q);
-    vec2 v = ijTurn(r*4.7+.4*seed+.045*sin(time*1.4))*q;
+    vec2 v = ijTurn(r*5.45+.4*seed+.045*sin(time*1.4))*q;
     float w = .035+pixel;
     float silk = 1.-smoothstep(.03,.16+w,abs(v.y+.07));
     float fold = 1.-smoothstep(0.,w+.017,abs(v.y-.09));
-    c = mix(c,tint,(.44*silk+.26*fold)*smoothstep(.01,.22,r));
+    c = mix(c,tint,(.38*silk+.25*fold)*smoothstep(.01,.22,r));
   } else if (style < 5.5) {
     vec2 q = uv+vec2(.035,.085);
     float d = length(q);
-    float w = .035+pixel;
+    float w = .124+pixel;
     float heart = 1.-smoothstep(.48-w,.48+w,d);
-    float light = 1.-smoothstep(.0,.61,length(q+vec2(.10,.24)));
-    c = mix(c,tint*(.82+.44*light),.74*heart);
-    c += tint*(.10*light+.15*(1.-smoothstep(.0,.06+w,abs(d-.46))));
+    float light = 1.-smoothstep(.0,.65,length(q+vec2(.10,.28)));
+    c = mix(c,tint*(.46+.64*light),.61*heart);
+    c += tint*(.18*light+.11*(1.-smoothstep(.0,.08+w,abs(d-.46))));
+    c += .15*sqrt(tint)*heart*(1.-smoothstep(.0,.17,length(q-vec2(-.21,.24))));
   } else {
     float y = uv.y+.12*depth+.035*sin(5.*uv.x+seed);
     float w = .03+pixel;
