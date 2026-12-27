@@ -23,7 +23,7 @@ function letter(sign: string) {
   const relief = c.getImageData(0, 0, tile.width, tile.height).data;
   const ink = pixels.data, row = tile.width * 4;
   for (let i = 3; i < ink.length; i += 4) {
-    ink[i] = (ink[i] - 132) * 14;
+    ink[i] = (ink[i] - 104) * 4;
     if (!ink[i]) continue;
     const x = (relief[i + 4] - relief[i - 4]) / 18;
     const y = (relief[i + row] - relief[i - row]) / 18;

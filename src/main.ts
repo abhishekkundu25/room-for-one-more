@@ -26,7 +26,7 @@ const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDia
 const hint = document.createElement("span");
 hint.id = "squeeze";
 hint.textContent = "Press the jelly to squeeze it.";
-el("record").after(hint);
+el("end").querySelector(".photo")!.append(hint);
 
 const game = makeGame(makeJar, keep, () => new Date());
 const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound();
@@ -56,7 +56,7 @@ for (const event of ["pointerdown", "pointerup", "touchend", "keydown"]) {
   window.addEventListener(event, () => sound.wake(), { capture: true, passive: true });
 }
 
-const canTick = navigator.maxTouchPoints > 0 && typeof navigator.vibrate === "function";
+const canTick = matchMedia("(pointer: coarse)").matches && typeof navigator.vibrate === "function";
 let ticks = canTick && keep.get("ticks") !== "0";
 if (canTick) {
   const button = document.createElement("button");
@@ -120,11 +120,15 @@ for (const id of ["save", "share"]) {
   };
 }
 
+let placeTitle = false;
 function show() {
   title.hidden = game.state.drops > 0;
+  placeTitle = !title.hidden;
   title.classList.remove("melt");
   el("end").hidden = true;
   el("goal").hidden = game.state.total > 0 || keep.get("learned") === "1";
+  el("score").hidden = !game.state.total;
+  el("best").parentElement!.hidden = !game.state.best;
   el("score").textContent = String(game.state.total);
   el("best").textContent = String(game.state.best);
   mini(document.querySelector("#next i")!, game.state.next);
@@ -156,8 +160,9 @@ function hear(event: GameEvent) {
   if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
     if (ticks) navigator.vibrate(8 + 2 * event.of);
-    gain(event, picture);
+    el("score").hidden = false;
     el("score").textContent = String(event.total);
+    gain(event, picture);
     if (!el("goal").hidden) {
       el("goal").hidden = true;
       keep.set("learned", "1");
@@ -188,12 +193,19 @@ function draw(time: number) {
     faces.step(dt, game.jar.jellies, game.state.danger);
     sound.step(dt, game);
     picture.draw(dt, game, faces);
+    if (placeTitle) {
+      // Only after the draw has the camera come back from the previous spill.
+      const ceiling = picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y;
+      title.style.setProperty("--ceiling", ceiling + "px");
+      title.classList.toggle("stacked", ceiling - el("next").getBoundingClientRect().bottom > 108);
+      placeTitle = false;
+    }
   }
   frame = requestAnimationFrame(draw);
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
-  title.style.setProperty("--ceiling", picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y + "px");
+  placeTitle = game.state.drops === 0;
   if (paused()) picture.draw(0, game, faces);
   if (game.state.phase === "over") placeResult();
 }
