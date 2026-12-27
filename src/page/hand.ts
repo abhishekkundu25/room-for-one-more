@@ -1,6 +1,6 @@
 import { RADIUS, type Game, type Picture } from "../contract";
 
-export function hand(canvas: HTMLCanvasElement, game: Game, picture: Picture, restart: () => void, mute: () => void, paused: () => boolean) {
+export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
   let pressing = false, held = 0;
   const j = game.jar.jellies;
