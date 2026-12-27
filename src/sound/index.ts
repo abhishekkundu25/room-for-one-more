@@ -1,4 +1,4 @@
-import { JAR, KINDS, RADIUS, type Sound } from "../contract";
+import { JAR, KINDS, RADIUS, type Juice, type Sound } from "../contract";
 import { flight } from "./float";
 import { motion } from "./motion";
 import { voices } from "./voices";
@@ -9,7 +9,7 @@ const answers = [[7, 5, 3], [6, 8, 7], [5, 4, 1], [4, 6, 5], [3, 5, 6]];
 const spaces = [11, 10, 13, 9, 12, 14, 11];
 const first = (kind: number) => 5 - Math.floor((kind - 1) / 2);
 
-export function makeSound(): Sound {
+export function makeSound(juice?: Juice): Sound {
   // Opening the output can block a frame. Do it during load, before the first touch.
   let ctx: AudioContext;
   try {
@@ -21,7 +21,7 @@ export function makeSound(): Sound {
   let feel = motion(band);
   const sky = flight(band);
   let floating = false, count = 0, slow = false;
-  let wet = 0, bloom = 0, drip = 0;
+  let drops = 0, wet = 0, bloom = 0, spark = 0;
   let awake = false, muted = false, music = true, over = false;
   let nextBeat = .26, tick = 0, phrase = 0, space = 0;
   let plop = 0, pull = 0, secret = false;
@@ -123,9 +123,9 @@ export function makeSound(): Sound {
           }
           break;
         case "juice":
-          if (e.level > 0 && e.level < 1 && at >= drip) {
-            band.juice(at, e.level);
-            drip = at + .14;
+          if (e.level > 0 && e.level < 1 && at >= spark) {
+            band.spark(at, e.level);
+            spark = at + .14;
           }
           break;
         case "star":
@@ -135,10 +135,6 @@ export function makeSound(): Sound {
           band.feat(at);
           break;
         case "merge":
-          if (at >= wet) {
-            band.splash(at, e.x, e.of / (KINDS - 1), floating);
-            wet = at + .146;
-          }
           if (e.guest) band.guest(at, e.x, e.guest === 2, floating);
           break;
         case "drop":
@@ -199,6 +195,13 @@ export function makeSound(): Sound {
       const left = game.state.floats ?? 0;
       // The page can resume a saved float before the first touch, or restart during one.
       if ((left > 0) !== floating) gravity(at, left > 0, count);
+      if (juice) {
+        if (juice.end > drops && at >= wet) {
+          band.splash(at, juice.x[drops], juice.kind[drops] / (KINDS - 1), floating);
+          wet = at + .146;
+        }
+        drops = juice.end;
+      }
       const pace = game.state.pace ?? 1;
       if (!slow && pace < 1) band.slow(at, floating);
       slow = pace < 1;

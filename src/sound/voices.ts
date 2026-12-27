@@ -221,11 +221,8 @@ export function voices(ctx: AudioContext) {
         glass(pan(.34), at + .18, count < 4 ? 5 : 10, .081, .44);
       }
     },
-    juice(at: number, level: number) {
-      const out = pan(.5);
-      const f = hz(6 + Math.floor(level * 6));
-      bubble(out, at + .13, f, .034);
-      tone(out, at + .16, f, .03, .01, .076, f * .8);
+    spark(at: number, level: number) {
+      tone(pan(.5), at + .16, hz(6 + Math.floor(level * 6)), .018, .021, .076);
     },
     star(at: number) {
       for (const [i, d] of [8, 11, 13].entries()) {
@@ -300,10 +297,8 @@ export function voices(ctx: AudioContext) {
     },
     melt(at: number, x: number) {
       const out = pan(x);
-      mist(out, at, 310, .09, .11, .033).exponentialRampToValueAtTime(1220, at + .18);
+      mist(out, at, 310, .044, .11, .033).exponentialRampToValueAtTime(680, at + .15);
       tone(out, at, 385, .04, .106, .025, 112);
-      bubble(out, at + .124, 414, .035);
-      bubble(out, at + .163, 657, .029);
     },
     ring(at: number, kind: number, x: number, degree: number, chain: number, close: boolean) {
       const out = pan(x);
