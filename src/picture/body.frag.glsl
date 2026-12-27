@@ -6,11 +6,15 @@ flat in vec3 body;
 
 float spot(vec2 p){ return exp(-dot(p,p)); }
 
+uniform float gaze;
 vec3 eye(vec3 color, vec2 p, vec3 n) {
   // Follow the bulge, but stay upright as the mould rolls.
   p+=.09*(n.xy-p);
-  p-=face.xy*.16+vec2(0.,eyes.z);
-  p.x=abs(p.x)-eyes.x;
+  p-=face.xy*gaze+vec2(0.,eyes.z);
+  float side=sign(p.x);
+  p.x-=side*eyes.x*(1.-.09*abs(face.x));
+  p.x/=1.-.18*max(side*face.x,0.);
+  p.y+=side*face.x*face.y*.033;
   float size=max(eyes.y*(1.+.28*eyes.w),1.48*pixel/body.z);
   float lid=face.z*(1.-.82*face.w);
   p/=size;
@@ -19,7 +23,7 @@ vec3 eye(vec3 color, vec2 p, vec3 n) {
   float h=mix(max(.13,aa*.7),1.23,lid);
   float d=length(p/vec2(.87,h))-1.;
   vec3 ink=vec3(.048,.027,.048)+.044*color;
-  ink+=.86*smoothstep(.34,.8,lid)*(1.-smoothstep(.23-aa,.23+aa,length(p-vec2(-.21,.4))));
+  ink+=.86*smoothstep(.34,.8,lid)*(1.-smoothstep(.23-aa,.23+aa,length(p-vec2(-.21,.4)+face.xy*.16)));
   return mix(color,ink,1.-smoothstep(-aa,aa,d));
 }
 
@@ -113,7 +117,8 @@ void main() {
   c+=syrup*pulse*.55;
   float mark=spot((world-aim.xy)/(.006+.62*aim.z));
   c+=vec3(1.,.86,.64)*mark*(1.-smoothstep(.11,.51,local.z))*.83*step(.001,aim.y);
-  c=mix(eye(c,q,n),c,smoothstep(.67,.99,melt));
+  vec2 upright=mat2(co,s,-s,co)*local.xy;
+  c=mix(eye(c,mix(q,upright,.58),n),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   outColor=vec4(c,aa);
 }

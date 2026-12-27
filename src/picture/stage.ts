@@ -44,7 +44,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const uniforms = {
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},
-    time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
+    gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
   }
   function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {
     const material = new RawShaderMaterial({
@@ -100,6 +100,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
     paint(f: Frame) {
+      uniforms.gaze.value = bodies.spilled ? .38 : .22
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)

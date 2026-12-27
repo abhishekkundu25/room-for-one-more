@@ -30,10 +30,12 @@ export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
   readonly born = new Float32Array(MOST)
+  spilled = false
   hand = -1
   count = 0
 
   update(j: Jellies, faces: Faces, dt: number) {
+    this.spilled = false
     this.hand = -1
     this.count = 0
     const a = this.data
@@ -44,6 +46,7 @@ export class Bodies {
       if (!j.id[i]) continue
       if (j.place[i] !== 2) this.born[i] = 0
       if (!j.place[i]) this.hand = i
+      if (j.place[i] === 3) this.spilled = true
       const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
       let p = this.count++ * stride * 4
       a[p++] = j.x[i]
