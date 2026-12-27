@@ -28,7 +28,7 @@ for (let seed = 1; seed <= 20; seed++) {
   const jellies = Array.from({ length: 16 }, (_, n) => {
     const row = Math.floor(n / 4),
       col = n % 4;
-    const kind = 2 + ((row * 2 + col + seed) % 4),
+    const kind = 1 + ((row * 2 + col + seed) % 4),
       r = RADIUS[kind];
     const x = (col - 1.5) * 0.248 + 0.006 * (random() - 0.5),
       y = 0.15 + row * 0.27 + 0.008 * (random() - 0.5);

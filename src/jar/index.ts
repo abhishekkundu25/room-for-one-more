@@ -57,7 +57,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     serial = 0,
     held = -1,
     ticks = 0,
-    still = 0;
+    still = 0,
+    quietTicks = 0;
   // Fixed fields let the engine update both numbers without allocating boxes per vertex.
   const level = { top: 0, unrest: 0 };
   let px = 0,
@@ -92,7 +93,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     let height = 0.24;
     for (let i = 0; i < end; i++) if (id[i] && place[i] && place[i] !== 3) height = Math.max(height, y[i] + radius[i]);
     const room = Math.max(0, sky - height);
-    still = 0;
+    still = quietTicks = 0;
     finger.slot = bands[0].slot = bands[1].slot = -1;
     finger.strength = 0;
     for (let i = 0; i < end; i++)
@@ -248,7 +249,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     for (const band of bands) band.x = band.y = 0;
     finger.x = finger.y = finger.strength = 0;
     finger.slot = -1;
-    serial = ticks = level.unrest = level.top = pull = still = px = py = reach = 0;
+    serial = ticks = level.unrest = level.top = pull = still = quietTicks = px = py = reach = 0;
   }
   function impact(i: number, k: number, heard: Hear) {
     const nx = normalX[k],
@@ -640,13 +641,19 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
     }
     if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
+    if (floating && place[i] !== 3) plane(i, 0, 1, Math.max(sky - y[i], 0.68 * r));
+    const side = x[i] < 0 ? -1 : 1;
+    wall(i, side);
+    // A fresh merge can swell wide enough to touch both walls at once.
+    if (1.5 * r > 0.5 + Math.abs(x[i])) wall(i, -side);
+  }
+  function wall(i: number, side: number) {
     if ((floating || safe) && place[i] !== 3) {
-      plane(i, x[i] < 0 ? -1 : 1, 0, 0.5 - Math.abs(x[i]));
-      if (floating) plane(i, 0, 1, Math.max(sky - y[i], 0.68 * r));
+      plane(i, side, 0, 0.5 - side * x[i]);
       return;
     }
-    const side = x[i] < 0 ? -1 : 1,
-      gap = 0.5 + lip - Math.abs(x[i]),
+    const r = radius[i],
+      gap = 0.5 + lip - side * x[i],
       up = Math.max(0, y[i] - rim + lip);
     if (Math.abs(gap) < 1.5 * r + lip && up < 1.5 * r + lip) {
       const d = Math.sqrt(gap * gap + up * up) || 1e-9;
@@ -805,7 +812,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           !strand[i]
         ) {
           vx[i] *= 0.92;
-          vy[i] *= 0.92;
+          // Under a heavy load the floor and side can trade a tiny impulse every tick.
+          const corner = quietTicks >= 42 && y[i] < 0.9 * r && Math.abs(x[i]) > 0.5 - 0.9 * r;
+          vy[i] *= corner ? 0.85 : 0.92;
         }
         if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.025) spin[i] *= 0.6;
         // Rising through the pile costs energy. A push from below must not become a launch.
@@ -909,6 +918,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     sway();
     if (opening) opening--;
     if (safe > 1 || (safe && level.unrest < 0.15)) safe--;
+    quietTicks = level.unrest < 0.07 && !floating ? quietTicks + 1 : 0;
     if (!floating && !safe && !afterMelt && level.unrest < 0.047 && !pull && !finger.strength) {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
@@ -981,6 +991,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       top: level.top,
       unrest: level.unrest,
       still,
+      quietTicks,
       px,
       py,
       pull,
@@ -995,6 +1006,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     floating = c.floating ?? false;
     opening = c.opening ?? 0;
     safe = c.safe ?? 0;
+    quietTicks = c.quietTicks ?? 0;
     afterMelt = c.afterMelt ?? 0;
     chainTicks = c.chainTicks ?? 0;
     if (c.bands) for (let f = 0; f < 2; f++) Object.assign(bands[f], c.bands[f]);
@@ -1150,7 +1162,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       da[held] = db[held] = 0;
       held = -1;
       level.unrest = 1;
-      still = 0;
+      still = quietTicks = 0;
     },
     step(dt, heard) {
       ticks += dt * HZ;
@@ -1189,14 +1201,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         finger.y = cy;
         if (nearest !== old) pulse(nearest, finger.strength);
       }
-      still = 0;
+      still = quietTicks = 0;
     },
     pull(cx, cy, strength, radius) {
       px = cx;
       py = cy;
       pull = strength;
       reach = radius;
-      still = 0;
+      still = quietTicks = 0;
     },
     clear,
     save,

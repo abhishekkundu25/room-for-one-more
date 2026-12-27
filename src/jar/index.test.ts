@@ -91,11 +91,45 @@ it("touches for a tenth, draws together, inherits the joined outline and eases i
   }
 });
 
+it("keeps a new large jelly inside both walls as it swells on landing or lifts into float", () => {
+  for (const float of [false, true]) {
+    const jar = makeJar(1);
+    jar.load({ version: 1, jellies: [circle(9, -0.25, 0.8), circle(9, 0.25, 0.96)] });
+    for (let tick = 0; tick < 100; tick++) {
+      if (float && tick === 58) jar.float!(true);
+      jar.step(1 / 120, quiet);
+      const [left, right] = bounds(jar);
+      expect(left).toBeGreaterThanOrEqual(-0.500001);
+      expect(right).toBeLessThanOrEqual(0.500001);
+    }
+    expect(jar.jellies.kind[0]).toBe(10);
+  }
+});
+
+it("settles when a small jelly carries the pile in a glass corner", () => {
+  const jar = makeJar(1);
+  const pile = [
+    [9, 0.191, 0.542],
+    [4, 0.068, 0.145],
+    [3, 0.363, 0.206],
+    [6, -0.296, 0.176],
+    [8, -0.246, 0.83],
+    [5, -0.319, 1.22],
+    [4, 0.258, 0.965],
+    [2, -0.394, 0.449],
+    [3, 0.005, 1.109],
+    [0, 0.442, 0.058],
+  ];
+  jar.load({ version: 1, jellies: pile.map(([kind, x, y]) => circle(kind, x, y)) });
+  jar.step(10, quiet);
+  expect(jar.unrest).toBe(0);
+});
+
 it("remembers a brief touch across the gap before landing", () => {
   const jar = makeJar(3),
-    r = RADIUS[1];
-  jar.load({ version: 1, jellies: [circle(1, 0, 0.14 + r), circle(1, 0, 0.14 + 3 * r)] });
-  jar.step(23 / 120, quiet);
+    r = RADIUS[0];
+  jar.load({ version: 1, jellies: [circle(0, 0, 0.02 + r), circle(0, 0, 0.02 + 3 * r)] });
+  jar.step(8 / 120, quiet);
   const { ring, mate } = jar.jellies;
   const top = Math.max(...ring.slice(0, 48).filter((_, p) => p % 2));
   const bottom = Math.min(...ring.slice(48, 96).filter((_, p) => p % 2));
@@ -125,7 +159,7 @@ it("takes the first touch at either lip and keeps the pair together under an out
 });
 
 it("lets a jelly slide inward during a chain but releases a teetering one after the last melt", () => {
-  for (const x of [0.46, 0.495]) {
+  for (const x of [0.5 - 0.45 * RADIUS[2], 0.495]) {
     const jar = makeJar(3);
     jar.load({
       version: 1,
@@ -296,10 +330,13 @@ it("sinks under the finger, spreads sideways and overshoots on release", () => {
 
 it("threads a narrow gap, then widens on the other side", () => {
   const jar = makeJar(1);
-  jar.load({ version: 1, jellies: [circle(6, RADIUS[6] - 0.5, RADIUS[6]), circle(7, 0.5 - RADIUS[7], RADIUS[7])] });
+  const left = RADIUS[4],
+    right = RADIUS[8],
+    drop = 1;
+  jar.load({ version: 1, jellies: [circle(4, left - 0.5, left), circle(8, 0.5 - right, right)] });
   jar.step(2, quiet);
-  expect(1 - 2 * (RADIUS[6] + RADIUS[7])).toBeLessThan(2 * RADIUS[2]);
-  const i = jar.hold(2, RADIUS[6] - RADIUS[7]);
+  expect(1 - 2 * (left + right)).toBeLessThan(2 * RADIUS[drop]);
+  const i = jar.hold(drop, left - right);
   jar.drop();
   const j = jar.jellies;
   let thin = 0,
@@ -315,7 +352,7 @@ it("threads a narrow gap, then widens on the other side", () => {
   }
   expect(thin).toBeGreaterThan(1.2);
   expect(wide).toBeGreaterThan(1.2);
-  expect(j.y[i]).toBeLessThan(RADIUS[2]);
+  expect(j.y[i]).toBeLessThan(RADIUS[drop]);
 });
 
 it("rescues a jelly over the lip, holds it above the rim, then brings it back safely", () => {
@@ -435,7 +472,7 @@ it("flows off a small shoulder above an empty hollow before going to sleep", () 
     [1, -0.15, 0.698],
     [1, -0.43, 1.07],
     [0, -0.05, 0.78],
-    [9, 0.052, 0.484],
+    [8, 0.052, 0.484],
     [0, 0.185, 0.761],
     [2, 0.34, 0.76],
     [1, 0.427, 0.602],
@@ -455,7 +492,7 @@ it("flows off a small shoulder above an empty hollow before going to sleep", () 
   jar.step(2.2, quiet);
   copy.step(2.2, quiet);
   expect(jar.jellies.y[0]).toBeLessThan(0.45);
-  expect(jar.jellies.ring).toEqual(copy.jellies.ring);
+  expect(jar.save()).toEqual(copy.save());
   jar.step(5, quiet);
   expect(jar.unrest).toBe(0);
 });
