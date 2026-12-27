@@ -63,7 +63,7 @@ void main() {
     z=max(n.z,0.);
   }
   float path=mix(local.z,joint.z,fuse)*(1.15+.34*n.y);
-  vec3 trans=pow(max(syrup,vec3(.002)),vec3(.45+path));
+  vec3 trans=pow(max(syrup,vec3(.002)),vec3(.38+1.24*path));
   // One lamp behind the jar. A deep pile filters it on the way down.
   vec2 source=vec2(-.17,.68)-center;
   float lamp=spot(source*vec2(2.95,2.45));
@@ -71,13 +71,13 @@ void main() {
   float above=texture(lightMap,lightUV(center+body.z*vec2(-.42,1.36))).a;
   float cover=smoothstep(.12,.62,above)*smoothstep(.06,.27,rimY-center.y);
   float floorLight=exp(-max(0.,world.y)*13.);
-  float light=1.-.37*cover+.17*lamp+.19*side+.18*floorLight;
+  float light=1.-.315*cover+.14*lamp+.11*side+.12*floorLight;
   vec2 focus=vec2(-.46*source.x,-.44-.26*source.y);
   float through=spot((lightUVs-focus)*vec2(1.38,2.15));
   float edge=pow(max(0.,1.-z),4.);
   float cloud=mix(dye.w,nextShape.y,fuse);
-  vec3 c=trans*(.46-.18*n.y+.46*through)+syrup*(.15+.17*cloud);
-  c+=through*through*sqrt(syrup)*.29;
+  vec3 c=trans*(.55-.18*n.y+.49*through)+syrup*(.11+.17*cloud);
+  c+=through*through*sqrt(syrup)*.34;
   c+=vec3(.36,.27,.25)*cloud*(.6+.4*n.y);
   c+=bounce*(.06+edge*.18);
   // Read across the real contact face, then spread the transmitted colour under the skin.
@@ -113,23 +113,30 @@ void main() {
   vec2 box=abs(windowUV)-vec2(.135+.084*cut,.081+.026*(1.-cut));
   float pane=1.-smoothstep(-blur,blur,max(box.x,box.y));
   pane*=1.-.86*smoothstep(.19,.64,cut)*(1.-smoothstep(.004,.01+blur,abs(windowUV.x+.05)));
-  vec3 spec=vec3(.84,.89,1.)*(.57*pane+.13*spot(windowUV*vec2(3.,5.)));
-  spec+=(.18+.6*cut)*spot((n.xy-(lightDir+vec2(.22,.135)))*37.);
+  float large=smoothstep(.09,.157,body.z/mix(1.,nextShape.x,fuse));
+  float pearl=spot(windowUV*vec2(8.,13.));
+  vec3 spec=vec3(.84,.89,1.)*(mix(1.04*pearl,.63*pane,large)+.15*spot(windowUV*vec2(3.,5.)));
+  spec+=large*(.18+.6*cut)*spot((n.xy-(lightDir+vec2(.22,.135)))*37.);
   spec+=vec3(.98,.87,.69)*(.54*spot((n.xy-vec2(.79,.32))*vec2(19.,4.5))+
       .68*spot((n.xy-vec2(.42,-.83))*vec2(8.,30.)));
   c*=1.-.38*smoothstep(.34,.73,lightUVs.y);
-  c+=.16*sqrt(syrup)*spot((lightUVs-focus+vec2(0.,.18))*vec2(1.6,6.));
+  c+=.21*sqrt(syrup)*spot((lightUVs-focus+vec2(0.,.18))*vec2(1.6,6.));
   c*=light;
   c+=syrup*(side*.12+floorLight*.19);
   c+=spec*(1.-.51*c);
-  c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.19,.54,z))*.82);
+  c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.12,.44,z))*.79);
+  // A thinner path near the exit gives a band of more concentrated light.
+  float facing=dot(n.xy,normalize(source+vec2(.0001)));
+  float band=exp(-42.*(z-.44)*(z-.44))*smoothstep(.12,.94,-n.y+.26*facing);
+  float skim=exp(-56.*(z-.20)*(z-.20))*smoothstep(.0,.91,facing);
+  c+=mix(sqrt(syrup),syrup,.42)*(.50*band*(.61+.41*light)+.53*skim);
   c+=edge*(vec3(.39,.35,.37)+.66*syrup)*(.25+.72*abs(n.y));
   c+=reflection*thin*.32;
-
   c*=1.-.73*(1.-fuse)*smoothstep(.32,.8,wet.a)*(1.-smoothstep(.03,.245,z));
   c=mix(c,syrup*(.88-.3*n.y)+.16,neck*(1.-fuse));
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;
+  c/=1.+.23*max(0.,max(c.r,max(c.g,c.b))-1.);
   float mark=spot((world-aim.xy)/(.006+.62*aim.z));
   c+=vec3(1.,.86,.64)*mark*(1.-smoothstep(.11,.51,local.z))*.83*step(.001,aim.y);
   vec2 upright=mat2(co,s,-s,co)*local.xy;
