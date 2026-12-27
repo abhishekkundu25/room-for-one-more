@@ -158,11 +158,16 @@ void main() {
   float pulse=(nextDye.w+.88*fuse)*spot(lightUVs*1.75)+neck*melt*.67*(1.-fuse);
   c+=syrup*pulse*.55;
   c/=1.+.14*max(0.,max(c.r,max(c.g,c.b))-1.);
-  float mark=spot((world-aim.xy)/(.006+.62*aim.z));
-  c+=vec3(1.,.86,.64)*mark*(1.-smoothstep(.11,.51,local.z))*.83*step(.001,aim.y);
+  if(join.w<0.){
+    // Carry the contact light around the shoulder of just the first jelly.
+    float width=min(body.z,.045+.52*aim.z);
+    float arc=spot((rim-aim.xy)/width);
+    float pool=spot((world-aim.xy)/(width*1.38));
+    c+=vec3(1.,.86,.59)*handAlpha()*(.94*arc*exp(-6.*z*z)+.23*pool);
+  }
   vec2 upright=mat2(co,s,-s,co)*local.xy;
   c=mix(eye(c,mix(q,upright,.58*(1.-motion.z)),n),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
-  if(join.w==0.) aa*=1.-smoothstep(0.,.64,air);
+  if(join.w==0.) aa*=handAlpha();
   outColor=vec4(c,aa);
 }

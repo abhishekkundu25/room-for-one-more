@@ -1,5 +1,6 @@
-import { DataTexture, Float32BufferAttribute, FloatType, InstancedBufferGeometry, RGBAFormat } from 'three'
+import { DataTexture, Float32BufferAttribute, FloatType, InstancedBufferGeometry, RGBAFormat, type Vector3 } from 'three'
 import { MOST, RADIUS, RING, type Faces, type Jellies } from '../contract'
+import { landing } from '../faces/landing'
 import { GOLD, LOOKS, WILD } from './kinds/looks'
 
 const steps = RING * 4
@@ -34,21 +35,25 @@ export class Bodies {
   hand = -1
   count = 0
 
-  update(j: Jellies, faces: Faces, dt: number, hover: number) {
+  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vector3, floating: boolean) {
     this.spilled = false
     this.hand = -1
     this.count = 0
     const a = this.data
     let youngest = 0
-    for (let i = 0; i < j.end; i++) youngest = Math.max(youngest, j.id[i])
+    for (let i = 0; i < j.end; i++) {
+      youngest = Math.max(youngest, j.id[i])
+      if (j.id[i] && !j.place[i]) this.hand = i
+    }
+    const target = landing(j, floating ? -1 : this.hand, aim)
     for (let i = 0; i < j.end; i++) {
       this.born[i] = Math.max(0, this.born[i] - dt * 3.8)
       if (!j.id[i]) continue
       if (j.place[i] !== 2) this.born[i] = 0
-      if (!j.place[i]) this.hand = i
       if (j.place[i] === 3) this.spilled = true
       const k = j.kind[i], guest = j.guest?.[i], face = faces.now[i]
       const look = guest === 1 ? WILD : guest === 2 ? GOLD : LOOKS[k]
+      const filling = guest === 2 ? LOOKS[k] : look
       const row = this.count++ * stride * 4
       let p = row
       if (j.place[i] === 0) {
@@ -66,12 +71,12 @@ export class Bodies {
       }
       a[p++] = RADIUS[k]
       a[p++] = j.press[i]
-      a.set(look.tint, p)
+      a.set(filling.tint, p)
       p += 3
-      a[p++] = look.cloud
-      a.set(guest === 2 ? LOOKS[k].tint : look.insideTint, p)
+      a[p++] = filling.cloud
+      a.set(filling.insideTint, p)
       p += 3
-      a[p++] = guest ? 6 + guest : styles.indexOf(look.inside)
+      a[p++] = guest === 1 ? 7 : styles.indexOf(filling.inside) + (guest === 2 ? 8 : 0)
       a[p++] = look.ridges
       a[p++] = look.deep
       a[p++] = j.id[i] * .618034 % 1
@@ -89,7 +94,7 @@ export class Bodies {
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
       a[p++] = j.melt[i]
       const held = j.bands?.[0].slot === i || j.bands?.[1].slot === i
-      a[p++] = held ? 5 : hover === i ? 4 : j.place[i]
+      a[p++] = held ? 5 : hover === i ? 4 : target === i ? -1 : j.place[i]
       const base = guest === 1 && mate >= 0 ? j.kind[mate] : k
       const next = Math.min(base + 1, LOOKS.length - 1)
       a.set(LOOKS[next].tint, p)

@@ -52,7 +52,13 @@ try {
     await page.screenshot({ path: dir + '/' + name + '.png' })
   }
   if (process.argv.includes('check')) {
+    for (const name of ['aim-left', 'aim-right', 'gold', 'spray']) {
+      await page.evaluate(guide, name)
+      await page.screenshot({ path: dir + '/' + name + '.png', scale: 'css' })
+    }
     for (const [width, height] of [
+      [320, 568],
+      [568, 320],
       [390, 844],
       [844, 390],
       [1440, 900],
@@ -60,7 +66,14 @@ try {
     ]) {
       await page.setViewportSize({ width, height })
       await page.evaluate(() => {
+        scene('hand')
+        jar.hold(RADIUS.length - 1, 0)
+        draw()
+        checkRings()
         scene('full')
+        jar.hold(4, 0.5 - RADIUS[4])
+        draw()
+        checkRings()
         if (longest > 20000 || textures > 12) throw Error('Shader exceeds limits')
         for (const x of [-0.5, 0.03, 0.5]) {
           if (Math.abs(picture.jarX(picture.onScreen(x, 0.345).x) - x) > 1e-6) throw Error('Aim drift')
@@ -81,9 +94,25 @@ try {
         picture.hear({ kind: 'float', on: true, seconds: 7, merges: 0 })
         step(58)
         draw(0.6)
+        checkRings()
         if (picture.onScreen(0, 1.64).y < 0 || picture.onScreen(0.54, -0.08).y > innerHeight) throw Error('Float frame')
       })
       await page.screenshot({ path: dir + '/sky-' + width + '.png', scale: 'css' })
+      await page.evaluate(() => {
+        draw()
+        const fixed = picture.onScreen(0.5, JAR.rim)
+        const j = jar.jellies
+        if (jar.grab(j.x[0], j.y[0]) < 0) throw Error('Float frame check needs a throw')
+        jar.drag(0.18, 1.58)
+        for (let i = 0; i < 15; i++) {
+          if (i === 3) jar.letGo()
+          step(4)
+          draw(4 / 60)
+          checkRings()
+          const moved = picture.onScreen(0.5, JAR.rim)
+          if (moved.x !== fixed.x || moved.y !== fixed.y) throw Error('Float moved the camera during a throw')
+        }
+      })
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -280,4 +309,47 @@ async function restore() {
   if (!juice.end || dry.some((c, i) => Math.abs(c - buf[i]) > 2))
     throw Error('Juice obscures dry hand after restore ' + dry + ' vs ' + buf)
   return 'Hand stays clear above a splash after context restore'
+}
+
+function guide(name) {
+  scene('hand')
+  if (name === 'spray') {
+    game.state.floats = 7
+    const juice = makeJuice(81)
+    const j = jar.jellies
+    jar.float(true)
+    juice.hear({ kind: 'merge', of: 7, x: 0, y: 1.41, slot: 0 }, j)
+    for (let i = 0; i < juice.end; i++) {
+      juice.x[i] = i % 2 ? 0.493 : -0.493
+      juice.y[i] = 1.31 + (i % 28) * 0.011
+    }
+    picture.draw(0.7, game, faces)
+    const canvas = document.querySelector('canvas')
+    const dry = canvas.toDataURL()
+    picture.draw(0, game, faces, juice)
+    if (!juice.end || canvas.toDataURL() !== dry) throw Error('Spray stuck to an invisible wall above the rim')
+    for (let i = 0; i < juice.end; i++) juice.x[i] *= (i % 28) / 28 + 0.08
+    picture.draw(0, game, faces, juice)
+    return
+  }
+  if (name === 'gold') {
+    const rows = []
+    for (let k = 0; k < 5; k++) rows.push([k, -0.19, 0.15 + 0.26 * k], [k, 0.19, 0.15 + 0.26 * k])
+    load(rows)
+    for (let k = 0; k < 5; k++) jar.jellies.guest[2 * k + 1] = 2
+    jar.hold(2, 0, 2)
+  } else {
+    load([[6, -0.205, 0.29], [5, 0.185, 0.29]])
+    const left = name === 'aim-left'
+    const hand = jar.hold(0, left ? -0.016 : 0.014, 1)
+    const slot = landing(jar.jellies, hand, {
+      set(x, y, radius) {
+        if (Math.sign(x) !== (left ? -1 : 1) || y < 0.35 || radius !== RADIUS[0])
+          throw Error('Landing mark missed the near shoulder')
+      },
+    })
+    if (slot !== (left ? 0 : 1)) throw Error('Wrong jelly lit in a gap')
+  }
+  faces.step(1 / 60, jar.jellies, 0)
+  draw()
 }

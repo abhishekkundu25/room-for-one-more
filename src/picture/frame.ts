@@ -1,4 +1,4 @@
-import { JAR, RADIUS, RING, type Jellies } from '../contract'
+import { JAR, RADIUS, type Jellies } from '../contract'
 
 const top = JAR.rim + 0.19 + RADIUS[4]
 const half = 0.58
@@ -25,17 +25,14 @@ export class Frame {
     this.y = (height + above - below) * 0.5 + (high - 0.11) * 0.5 * this.scale
   }
 
-  follow(j: Jellies, dt: number, still: boolean, air: number) {
+  follow(j: Jellies, dt: number, still: boolean, floating: boolean) {
     let left = half,
       right = half,
-      high = top + air * .075
-    for (let i = 0; i < j.end; i++) {
+      high = floating ? 1.66 : top
+    for (let i = 0; !floating && i < j.end; i++) {
       if (!j.id[i]) continue
       const radius = RADIUS[j.kind[i]]
       high = Math.max(high, j.y[i] + radius + 0.013)
-      if (air && j.place[i]) {
-        for (let p = i * RING * 2 + 1; p < (i + 1) * RING * 2; p += 2) high = Math.max(high, j.ring[p] + .013)
-      }
       if (j.place[i] === 3) {
         const space = radius + 0.07
         left = Math.max(left, space - j.x[i])
@@ -47,7 +44,7 @@ export class Frame {
       const ease = 1 - Math.exp(-dt * 14)
       if (left > half) left = this.left + ease * (left - this.left)
       if (right > half) right = this.right + ease * (right - this.right)
-      if (high < this.high) high = this.high + ease * (high - this.high)
+      if ((floating || high < this.high) && Math.abs(high - this.high) > .0001) high = this.high + ease * (high - this.high)
     }
     if (this.left !== left || this.right !== right || this.high !== high) {
       this.high = high

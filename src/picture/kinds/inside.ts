@@ -77,28 +77,26 @@ float ijGleam(vec2 p,float w) {
   return 1.-smoothstep(.022-w,.05+w,d);
 }
 // A fluted shell of gold leaf around the original flavour.
-vec3 ijGold(vec3 c, vec3 p, vec3 n, vec3 tint, float pixel, float time) {
+vec3 ijGold(vec3 c, vec3 p, vec3 n, float pixel, float time) {
   float r=length(p.xy);
   float w=.014+pixel*.63;
   float a=atan(p.y,p.x+.0001);
   float cut=cos(12.*a);
   float shade=.5+.5*cos(4.*a+.56*cut+1.5*n.y+.3*sin(time*1.6));
-  float light=dot(c,vec3(.4,.55,.05));
-  vec3 heart=pow(tint,vec3(.64+p.z*(.9+.38*n.y)))*(.17+1.06*light-.28*n.y);
-  heart+=sqrt(tint)*(.05+.16*smoothstep(.39,.67,r)+.13*max(0.,-n.y));
   vec3 leaf=mix(vec3(.53,.17,.006),vec3(1.32,.99,.26),shade);
   leaf*=.83+.19*cut;
-  float ring=1.-smoothstep(.0,.036+w,abs(r-.675));
-  vec3 foil=mix(heart,.21*c+.79*leaf,smoothstep(.67-w,.67+w,r));
+  float ring=1.-smoothstep(.0,.036+w,abs(r-.824));
+  vec3 foil=mix(c,.07*c+.93*leaf,smoothstep(.82-w,.82+w,r));
   foil+=vec3(1.,.86,.37)*ring*.72;
-  float flash=ijGleam(p.xy-vec2(.47,.52),w)+ijGleam((p.xy+vec2(.53,.42))*1.22,w);
+  float flash=ijGleam(p.xy-vec2(.56,.61),w)+ijGleam((p.xy+vec2(.64,.52))*1.22,w);
   foil+=vec3(1.,.92,.65)*flash*(1.2+.32*sin(time*2.8));
   return mix(c,foil,smoothstep(.16,.36,p.z));
 }
 vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float seed, float time) {
   float pixel = max(length(dFdx(p.xy)),length(dFdy(p.xy)));
   if (style < .5) return color;
-  if (style > 7.5) return ijGold(color,p,normal,tint,pixel,time);
+  bool gilded = style > 7.5;
+  if (gilded) style -= 8.;
   if (style > 6.5) return ijWild(color,p,normal,pixel,time);
   float depth = clamp(p.z,0.,1.);
   vec2 bend = normal.xy*depth;
@@ -140,6 +138,7 @@ vec3 insideJelly(vec3 color, vec3 p, vec3 normal, float style, vec3 tint, float 
     float milk = 1.-smoothstep(.025,.025+w,abs(y-.49));
     c = mix(c,tint,.52*cream+.41*milk+.23*(1.-smoothstep(-.55,-.45,y)));
   }
-  return mix(color,c,glass);
+  c = mix(color,c,glass);
+  return gilded ? ijGold(c,p,normal,pixel,time) : c;
 }
 `;

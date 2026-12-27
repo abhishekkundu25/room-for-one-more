@@ -1,6 +1,6 @@
 in vec2 world;
 uniform vec3 meter;
-uniform vec2 spark;
+uniform vec2 spark, beam;
 const vec3 honey=vec3(1.,.72,.46);
 const vec3 sky=vec3(.69,.82,1.);
 float sq(float x){return x*x;}
@@ -143,10 +143,6 @@ void main(){
   light+=warm*(.32*line(wall+.002,.002)+.21*line(wall+.013,.0016))*band;
   shade+=.39*line(base-.022,.007)*shell;
   shade+=.22*line(wall+.022,.005)*band;
-  vec2 mark=(p-aim.xy)/vec2(aim.z+.001,.011+aim.z*.04);
-  float landed=step(.001,aim.y);
-  float cue=mix(spot(mark)*.51+spot(mark*.36)*.116,spot(mark*vec2(1.13,.32))*.133,landed);
-  light+=vec3(1.,.85,.63)*cue*step(.001,aim.z);
   if(air>0.) light+=ribbon(p,bands[0],reach.x)+ribbon(p,bands[1],reach.y);
   if(wave.z<1.){
     float v=length(p-wave.xy)-.08-1.32*wave.z;
@@ -208,9 +204,24 @@ void main(){
   light+=warm*flare*.59*spot(vec2((x-.522)/.012,lip/.018));
   shade+=across*.55*line(rim+.002,.006);
 #ifdef FRONT
-  float behindRim=1.-.63*air*smoothstep(.55,.95,texture(neighbours,lightUV(p)).a)*gleam(rim/.03);
+  // Let the front lip pass over a face like tinted glass, even with a full meter.
+  float behindRim=1.-.88*smoothstep(.71,.99,texture(neighbours,lightUV(p)).a)*gleam(rim/.046);
   shade*=behindRim;
   light*=behindRim;
+  if(aim.z>0.){
+    vec2 q=p-aim.xy;
+    float axis=p.x-beam.x;
+    float rise=sqrt(max(0.,sq(aim.z)-sq(aim.x-beam.x)));
+    float height=q.y-rise;
+    vec3 gold=vec3(1.,.82,.5)*handAlpha();
+    float shaft=smoothstep(-.04,.04,height)*(1.-smoothstep(beam.y-.02,beam.y+.02,p.y));
+    light+=gold*shaft*(.16*line(axis,.003)+.081*gleam(axis/.016));
+    // The lower arc of the arriving drop runs down to the point of contact.
+    float curve=length(vec2(axis,height))-aim.z;
+    float arc=spot(q/(.016+.82*aim.z))*(1.-smoothstep(-.01,.02,height));
+    light+=gold*arc*(.65*line(curve,.003)+.18*gleam(curve/.017));
+    light+=vec3(1.,.94,.81)*handAlpha()*(.88*spot(q/.009)+.32*spot(q/.031));
+  }
 #endif
   outColor=vec4(c*(1.-shade)+light,
 #ifdef FRONT

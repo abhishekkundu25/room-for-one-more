@@ -1,6 +1,5 @@
 import { RADIUS, type Picture } from '../contract'
 import { splashes } from '../juice'
-import { landing } from '../faces/landing'
 import { LOOKS } from './kinds/looks'
 import { Frame } from './frame'
 import { Bodies } from './body'
@@ -84,8 +83,8 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       impact.value.x = calm ? 0 : floating ? Math.max(0, 1 - left / .19) : Math.max(0, 1 - impact.value.y * 5)
       impact.value.z = Math.exp(-(((impact.value.y - .23) / .122) ** 2))
       wave.value.z = calm ? 1 : Math.min(1, wave.value.z + dt * Math.max(.62, game.state.pace ?? 1))
-      frame.follow(j, dt, still.matches, air.value)
-      bodies.update(j, faces, dt, floating ? hover : -1)
+      frame.follow(j, dt, still.matches, floating)
+      bodies.update(j, faces, dt, floating ? hover : -1, aim.value, floating)
       for (let i = 0; i < 2; i++) {
         const band = j.bands?.[i], line = stage.uniforms.bands.value[i]
         if (floating && band && band.slot >= 0 && j.id[band.slot]) {
@@ -93,8 +92,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
           line.set(j.x[band.slot], j.y[band.slot], band.x, band.y)
         } else line.set(0, 0, 0, 0)
       }
-      landing(j, bodies.hand, aim.value)
-      if (floating) aim.value.set(0, 0, 0)
+      if (aim.value.z) stage.uniforms.beam.value.set(j.x[bodies.hand], j.y[bodies.hand] - aim.value.z)
       if (still.matches) {
         lean.value.set(0, 0)
         speed = 0

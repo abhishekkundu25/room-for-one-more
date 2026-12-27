@@ -24,6 +24,7 @@ uniform float time, pixel, rimY, air;
 uniform bool still;
 uniform vec3 aim, eclipse, impact, wave, radiance;
 uniform sampler2D lightMap, neighbours;
+float handAlpha(){return 1.-smoothstep(0.,.64,air);}
 vec2 lightUV(vec2 p){return (p-vec2(0.,.75))*.5+.5;}
 `
 const vertex = shared + `
@@ -65,7 +66,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     spark: {value: new Vector2()}, meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
     juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
-    frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},
+    frame: {value: new Vector4()}, lean: {value: new Vector2()}, beam: {value: new Vector2()}, aim: {value: new Vector3()},
     gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
   }
   function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {

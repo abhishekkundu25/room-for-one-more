@@ -55,7 +55,7 @@ void main() {
   shift=clamp(wave.yx,vec2(-.65),vec2(.65))*vec2(-.52,.34);
   vec2 p=origin.xy+ray*r*3.;
   if(readBody(6).w==0.){
-    tint*=1.-smoothstep(0.,.64,air);
+    tint*=handAlpha();
     p.y+=(still?0.:.21*air);
   }
   if(readBody(6).w==3.) p.y-=.052*(1.-smoothstep(.28,1.,origin.y));

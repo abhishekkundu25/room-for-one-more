@@ -16,6 +16,7 @@
   import { makeJuice } from '../src/juice'
   import { makeGame } from '../src/rules'
   import { makeJar } from '../src/jar'
+  import { landing } from '../src/faces/landing'
   import { makeFaces } from '../src/faces'
   import { makePicture } from '../src/picture'
   import { JAR, RADIUS, RING } from '../src/contract'
@@ -112,5 +113,16 @@
     }
     showPile(devicePixelRatio)
   }
-  Object.assign(window, { pile, makeJuice, game, faces, picture, jar, draw, step, load, scene, JAR, RADIUS })
+  function checkRings() {
+    const j = jar.jellies
+    for (let i = 0; i < j.end; i++) {
+      if (!j.id[i] || (game.state.floats && !j.place[i])) continue
+      for (let k = i * RING * 2; k < (i + 1) * RING * 2; k += 2) {
+        const { x, y } = picture.onScreen(j.ring[k], j.ring[k + 1])
+        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight)
+          throw Error('Clipped jelly ' + i + ' at ' + [x, y] + ' on ' + [innerWidth, innerHeight])
+      }
+    }
+  }
+  Object.assign(window, { checkRings, pile, landing, makeJuice, game, faces, picture, jar, draw, step, load, scene, JAR, RADIUS })
 </script>
