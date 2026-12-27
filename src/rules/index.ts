@@ -10,9 +10,12 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
 
   function draw() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const p = seed / 4294967296;
-    return p < .3 ? 0 : p < .55 ? 1 : p < .75 ? 2 : p < .9 ? 3 : 4;
+    seed = (seed + 0x9e3779b9) >>> 0;
+    let bits = Math.imul(seed ^ (seed >>> 16), 0x21f0aaad);
+    bits = Math.imul(bits ^ (bits >>> 15), 0x735a2d97);
+    const p = ((bits ^ (bits >>> 15)) >>> 0) / 4294967296;
+    if (state.drops < 5) return p < .52 ? 1 : 2;
+    return p < .24 ? 0 : p < .46 ? 1 : p < .66 ? 2 : p < .84 ? 3 : 4;
   }
 
   function ready() {
@@ -59,7 +62,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
         if (state.phase === "over") return;
         if (event.kind === "merge") {
           const { of, x, y, slot } = event;
-          const gain = (2 ** of) * ++chain;
+          const gain = (3 ** of) * ++chain;
           state.total += gain;
           heard({ kind: "score", gain, total: state.total, chain, x, y, of });
           if (slot !== -1) {
