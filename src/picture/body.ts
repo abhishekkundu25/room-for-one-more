@@ -25,7 +25,7 @@ export function dome() {
 }
 
 // Each row holds one body's material, expression and boundary. Only live rows are drawn.
-const stride = 8 + RING / 2
+const stride = 10 + RING / 2
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
@@ -37,6 +37,8 @@ export class Bodies {
     this.hand = -1
     this.count = 0
     const a = this.data
+    let youngest = 0
+    for (let i = 0; i < j.end; i++) youngest = Math.max(youngest, j.id[i])
     for (let i = 0; i < j.end; i++) {
       this.born[i] = Math.max(0, this.born[i] - dt * 3.8)
       if (!j.id[i]) continue
@@ -71,9 +73,17 @@ export class Bodies {
       a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
       a[p++] = j.melt[i]
       a[p++] = j.place[i]
-      a.set(LOOKS[Math.min(k + 1, LOOKS.length - 1)].tint, p)
+      const next = Math.min(k + 1, LOOKS.length - 1)
+      a.set(LOOKS[next].tint, p)
       p += 3
       a[p++] = this.born[i] ** 2
+      a.set(LOOKS[next].insideTint, p)
+      p += 3
+      a[p++] = styles.indexOf(LOOKS[next].inside)
+      a[p++] = RADIUS[k] / RADIUS[next]
+      a[p++] = LOOKS[next].cloud
+      a[p++] = (youngest + 1) * .618034 % 1
+      a[p++] = LOOKS[next].deep
       for (let n = i * RING * 2; n < (i + 1) * RING * 2; n++) a[p++] = j.ring[n]
     }
     this.texture.needsUpdate = true

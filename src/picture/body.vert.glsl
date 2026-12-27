@@ -1,12 +1,12 @@
 out vec3 normal;
 out vec3 local;
 out vec2 world;
-flat out vec4 dye, bits, mould, eyes, face, join, nextDye;
+flat out vec4 dye, bits, mould, eyes, face, join, nextDye, nextBits, nextShape;
 flat out vec3 body;
 
 vec2 point(int i) {
   int j = (i+24)%24;
-  vec4 pair = readBody(8+j/2);
+  vec4 pair = readBody(10+j/2);
   return (j%2==0 ? pair.xy : pair.zw) - body.xy;
 }
 
@@ -20,6 +20,8 @@ void main() {
   face=readBody(5);
   join=readBody(6);
   nextDye=readBody(7);
+  nextBits=readBody(8);
+  nextShape=readBody(9);
 
   // Uniform cubic B-spline. Restore the radius it removes from a regular 24-gon.
   int i=int(position.x);
@@ -44,7 +46,7 @@ void main() {
     vec2 axis=normalize(join.xy+vec2(1e-7));
     float toward=dot(ray,axis)/body.z;
     float neck=smoothstep(.02,.86,toward)*smoothstep(0.,.58,join.z);
-    world+=axis*neck*r*body.z*.31;
+    world+=axis*neck*r*body.z*.31*(1.-smoothstep(.55,.96,join.z));
     normal.xy-=axis*dot(normal.xy,axis)*neck;
   }
   if(join.w==3.) world.y-=.052*(1.-smoothstep(.28,1.,body.y));
