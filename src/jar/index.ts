@@ -16,7 +16,9 @@ const uy = Float64Array.from({ length: RING }, (_, i) => cos(i + 18));
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 type Hear = (event: JarEvent) => void;
 
-export const makeJar: MakeJar = (seed) => {
+export const makeJar: MakeJar = (seed) => solver(seed, 1);
+
+export function solver(seed: number, give: number): ReturnType<MakeJar> {
   const floats = () => new Float32Array(MOST);
   const id = new Int32Array(MOST),
     kind = new Int8Array(MOST),
@@ -124,7 +126,7 @@ export const makeJar: MakeJar = (seed) => {
     event.y = y[i];
     event.force = Math.min(1, speed / 4);
     heard(event);
-    const kick = Math.min(speed, 4) * 0.056 * frequency(radius[i]);
+    const kick = give * Math.min(speed, 4) * 0.056 * frequency(radius[i]);
     da[i] -= kick * (nx * nx - ny * ny);
     db[i] -= kick * 2 * nx * ny;
   }
@@ -146,7 +148,7 @@ export const makeJar: MakeJar = (seed) => {
     const old = rx[i];
     rx[i] = (old - angle * ry[i]) * inv;
     ry[i] = (ry[i] + angle * old) * inv;
-    spin[i] *= 0.973;
+    spin[i] *= 0.94;
     vx[i] *= 0.996;
     vy[i] -= 7 / HZ;
     if (pull && kind[i] < 5 && place[i] === 2 && mate[i] < 0) {
@@ -165,9 +167,14 @@ export const makeJar: MakeJar = (seed) => {
     } else strand[i] = 0;
     if (y[i] > rim && place[i] === 2 && mate[i] < 0) {
       // On the crown of the heap even a tiny lean runs downhill.
-      vx[i] += clamp(x[i] * 0.05, 0.012);
+      const height = y[i] - rim;
+      const lean = x[i] === 0 ? (id[i] % 2 ? -0.001 : 0.001) : x[i];
+      vx[i] = clamp(vx[i] + clamp(lean * (0.09 + height * height * 6), 0.016 + height * 0.18), 1.15);
     }
-    if (place[i] === 3) vx[i] *= 0.925;
+    if (place[i] === 3) {
+      vx[i] *= 0.94;
+      if (y[i] > rim && Math.abs(x[i]) < 0.5 + lip + r * 0.5) vx[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.21, Math.abs(vx[i]));
+    }
   }
 
   function support(i: number, nx: number, ny: number) {
@@ -185,7 +192,8 @@ export const makeJar: MakeJar = (seed) => {
     normal = column(),
     tangent = column(),
     weight = column(),
-    friction = column();
+    friction = column(),
+    softness = column();
   let count = 0;
   function contact(i: number, j: number, nx: number, ny: number, depth: number, mu: number, heard: Hear) {
     const speed = (vx[i] - (j < 0 ? 0 : vx[j])) * nx + (vy[i] - (j < 0 ? 0 : vy[j])) * ny;
@@ -203,9 +211,10 @@ export const makeJar: MakeJar = (seed) => {
     normalX[count] = nx;
     normalY[count] = ny;
     weight[count] = w;
+    softness[count] = joined ? 0.38 : give * 0.82 * clamp(Math.max(0.06, 1 - depth / (0.185 * (r + s))), 1);
     friction[count] = mu;
     normal[count] = tangent[count] = 0;
-    bias[count] = clamp(depth * HZ * 0.23, joined ? 1.6 : 0.68);
+    bias[count] = clamp(depth * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
     count++;
   }
 
@@ -217,7 +226,7 @@ export const makeJar: MakeJar = (seed) => {
       up = Math.max(0, y[i] - rim + lip);
     if (Math.abs(gap) < r * 1.6 + lip && up < r * 1.6 + lip) {
       const d = Math.sqrt(gap * gap + up * up) || 1e-9;
-      const nx = (side * gap) / d,
+      const nx = (side * (place[i] === 3 ? -Math.abs(gap) : gap)) / d,
         ny = -up / d;
       const depth = support(i, nx, ny) + lip - d;
       if (up && depth > 0) {
@@ -226,9 +235,9 @@ export const makeJar: MakeJar = (seed) => {
       }
       contact(i, -1, nx, ny, depth, up ? 0.11 : 0.03, heard);
     }
-    if (place[i] === 3) return;
+
     for (let j = i + 1; j < end; j++) {
-      if (!id[j] || !place[j] || place[j] === 3 || strand[j]) continue;
+      if (!id[j] || !place[j] || (place[i] === 3) !== (place[j] === 3) || strand[j]) continue;
       const dx = x[j] - x[i],
         dy = y[j] - y[i],
         sum = r + radius[j],
@@ -242,7 +251,7 @@ export const makeJar: MakeJar = (seed) => {
         nx = d ? dx / d : 0,
         ny = d ? dy / d : 1;
       let depth = support(i, nx, ny) + support(j, nx, ny) - d;
-      if (kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0) {
+      if (place[i] !== 3 && kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0) {
         if (depth < -0.001) touch[p] = 0;
         else if (++touch[p] >= 0.1 * HZ) {
           mate[i] = j;
@@ -255,11 +264,11 @@ export const makeJar: MakeJar = (seed) => {
         }
       }
       if (mate[i] === j) depth = sum * (0.95 - 0.45 * melt[i]) - d;
-      contact(i, j, nx, ny, depth, 0.32, heard);
+      contact(i, j, nx, ny, depth, Math.max(0.06, 0.32 - 1.8 * Math.max(0, y[i] - rim, y[j] - rim)), heard);
     }
   }
   function solve() {
-    for (let pass = 0; pass < 5; pass++)
+    for (let pass = 0; pass < (give === 1 ? 5 : 14); pass++)
       for (let k = 0; k < count; k++) {
         const i = left[k],
           j = right[k],
@@ -269,7 +278,7 @@ export const makeJar: MakeJar = (seed) => {
         const dx = vx[i] - (j < 0 ? 0 : vx[j]),
           dy = vy[i] - (j < 0 ? 0 : vy[j]);
         const joined = j >= 0 && mate[i] === j;
-        const change = (dx * nx + dy * ny + bias[k] - 0.85 * normal[k]) / 1.85;
+        const change = (dx * nx + dy * ny + bias[k] - softness[k] * normal[k]) / (1 + softness[k]);
         const impulse = joined ? change : Math.max(-normal[k], change);
         normal[k] += impulse;
         const slip = dy * nx - dx * ny + spin[i] * radius[i] + (j < 0 ? 0 : spin[j] * radius[j]);
@@ -337,10 +346,11 @@ export const makeJar: MakeJar = (seed) => {
         prev = v;
         movable = m;
       }
-      if (pass === 2 || slope === 0 || Math.abs(area - RING * r * r) < 0.0005 * r * r) break;
-      scale = Math.min(1.4, scale * (1 + (RING * r * r - area) / slope));
+      if (pass === 2 || Math.abs(area - RING * r * r) < 0.0005 * r * r) break;
+      // Near a jam, just one free ray can make the Newton slope vanish. Bound the relative correction.
+      scale = Math.max(0.58, Math.min(1.45, scale * (1 + (RING * r * r - area) / Math.max(slope, area))));
     }
-    swell[i] += (Math.min(0.22, scale - 1) - swell[i]) * 0.25;
+    swell[i] += (Math.min(0.24, scale - 1) - swell[i]) * 0.15;
     press[i] += (Math.min(1, squeeze * 3.5) - press[i]) * 0.19;
     neck[i] = Math.max(0, neck[i] - 0.055);
     for (let k = 0, p = start; k < RING; k++, p++) {
@@ -357,7 +367,7 @@ export const makeJar: MakeJar = (seed) => {
       }
       ring[2 * p] = sx;
       ring[2 * p + 1] = sy;
-      if (place[i] === 2) top = Math.max(top, sy);
+      if (place[i] === 2 && Math.abs(vy[i]) < 0.32 && Math.abs(vx[i]) < 0.32) top = Math.max(top, sy);
     }
   }
   function merge(i: number, j: number, heard: Hear) {
@@ -382,7 +392,7 @@ export const makeJar: MakeJar = (seed) => {
         const h = Math.abs(ux[k] * ex + uy[k] * ey);
         lobe[slot * RING + k] = h + Math.sqrt(Math.max(0.1 * r * r, r * r - ex * ex - ey * ey + h * h));
       }
-      const q = 0.2 / (ex * ex + ey * ey + 1e-9);
+      const q = (give * 0.2) / (ex * ex + ey * ey + 1e-9);
       a[slot] = q * (ex * ex - ey * ey);
       b[slot] = q * 2 * ex * ey;
     }
@@ -405,14 +415,24 @@ export const makeJar: MakeJar = (seed) => {
     for (let i = 0; i < end; i++)
       if (id[i] && place[i]) {
         const r = radius[i];
+        if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.025) spin[i] *= 0.6;
         x[i] += vx[i] / HZ;
         y[i] = Math.max(0.68 * r, y[i] + vy[i] / HZ);
-        if (place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim && mate[i] < 0) {
+        if (place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim) {
+          if (held >= 0) {
+            remove(held);
+            held = -1;
+          }
+          if (mate[i] >= 0) {
+            melt[mate[i]] = melt[i] = 0;
+            mate[mate[i]] = mate[i] = -1;
+          }
           place[i] = 3;
           const e = outEvent[i];
           e.side = x[i] < 0 ? -1 : 1;
           heard(e);
         }
+        if (place[i] === 3 && y[i] > rim) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5001, Math.abs(x[i]));
         if (y[i] <= rim) {
           if (place[i] === 3) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5 + 0.7 * r, Math.abs(x[i]));
           else x[i] = clamp(x[i], 0.5 - 0.7 * r);
@@ -426,9 +446,9 @@ export const makeJar: MakeJar = (seed) => {
       }
     for (let i = 0; i < end; i++) if (id[i] && place[i]) skin(i);
     for (let i = 0; i < end; i++)
-      if (id[i] && place[i] && place[i] !== 3 && !strand[i]) {
+      if (id[i] && place[i] && !strand[i]) {
         for (let j = i + 1; j < end; j++) {
-          if (!id[j] || !place[j] || place[j] === 3 || mate[i] === j || strand[j]) continue;
+          if (!id[j] || !place[j] || (place[i] === 3) !== (place[j] === 3) || mate[i] === j || strand[j]) continue;
           const dx = x[j] - x[i],
             dy = y[j] - y[i],
             sq = dx * dx + dy * dy;
@@ -452,15 +472,19 @@ export const makeJar: MakeJar = (seed) => {
             unrest,
             Math.abs(vx[i]),
             Math.abs(vy[i]),
-            Math.abs(spin[i]) * radius[i],
+            Math.abs(spin[i]) * radius[i] * 0.35,
             Math.abs(da[i]) * 8,
             Math.abs(db[i]) * 8,
           ),
         );
       }
     if (held >= 0) aim(x[held]);
-    if (unrest < 0.008 && !pull) still++;
-    else still = 0;
+    if (unrest < 0.032 && !pull) {
+      if (++still === 42) {
+        for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
+        unrest = 0;
+      }
+    } else still = 0;
   }
   return {
     jellies: {
@@ -542,4 +566,4 @@ export const makeJar: MakeJar = (seed) => {
       }
     },
   };
-};
+}
