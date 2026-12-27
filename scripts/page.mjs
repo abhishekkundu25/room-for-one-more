@@ -45,6 +45,16 @@ async function play(browser, name, width, height, touch) {
   assert.deepEqual(errors, []);
   assert.ok(await page.locator("#goal").isVisible());
   await shot("open");
+  if (!touch) {
+    for (const id of ["jar", "collection", "settings"]) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement.id), id);
+    }
+    await page.keyboard.press("Enter");
+    assert.ok(await page.locator("#drawer").isVisible());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+  }
   let seed = 8, drops = 0, over = false;
   while (!over && drops < 240) {
     seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -75,9 +85,12 @@ async function play(browser, name, width, height, touch) {
     await click("save");
     await (await download).saveAs(out + "/" + name + "-photo.png");
   }
-  if (touch) await click("again");
+  const before = performance.now();
+  if (touch) await page.locator("#again").tap({ force: true });
   else await page.keyboard.press("Enter");
   await advance(1);
+  const elapsed = Math.round(performance.now() - before);
+  assert.ok(elapsed < 1000);
   assert.equal(await page.locator("#score").textContent(), "0");
   assert.equal(await page.locator("#best").textContent(), String(score));
   assert.ok(!await page.locator("#end").isVisible());
@@ -101,7 +114,7 @@ async function play(browser, name, width, height, touch) {
     assert.equal(await page.locator("#" + id).getAttribute("aria-pressed"), expected);
   }
   assert.deepEqual(errors, []);
-  console.log(name, drops, "drops,", score, "points, replay and offline reload passed");
+  console.log(name, drops, "attempts,", score, "points, replay in", elapsed, "ms, offline reload passed");
   await page.context().close();
 }
 

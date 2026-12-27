@@ -84,6 +84,9 @@ svg { width: 23px; fill: none; stroke: currentColor; stroke-linecap: round; stro
   display: grid;
   place-content: center;
   justify-items: center;
+  text-align: center;
+  text-shadow: 0 1px 6px #0d0805;
+  box-sizing: border-box;
   background: linear-gradient(#110a0655, #130b08d9 50%, #110a0655);
 }
 #total { font-size: clamp(52px, 10vmin, 90px) }
@@ -117,7 +120,6 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   #points, #next { flex-direction: column; gap: 4px }
-
   dialog { max-height: 74dvh }
 }
 #found, #gains span {
@@ -126,20 +128,17 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
   align-items: center;
   pointer-events: none;
   translate: -50% -50%;
-  text-shadow: 0 1px 4px #140901, 0 1px 10px #140901;
+  text-shadow: 0 1px 2px #140901, 0 0 4px #140901, 0 1px 10px #140901;
 }
 #found { left: 50%; bottom: var(--bottom); translate: -50% 0; gap: 8px; font-size: 18px }
 
 #gains span { font-weight: 700; color: white }
-.photo { display: flex; gap: 20px; margin-top: 8px; color: var(--soft); font-size: 15px }
+.photo { display: flex; gap: 20px; margin-top: 8px; font-size: 15px }
 @media (orientation: landscape) {
   #found {
-    left: var(--left);
-    right: auto;
+    left: max(var(--left), 50vw - max(380px, 60vh));
     bottom: 36%;
     width: min(280px, 50vw - 31vh - var(--left) - 12px);
-    margin: 0;
-    text-align: left;
     translate: none;
   }
 }
@@ -165,13 +164,10 @@ h1 { margin: 0 0 18px; font-size: 20px; letter-spacing: -.02em }
 }
 
 body:has(#end:not([hidden])) header { visibility: hidden }
-#end { text-align: center; text-shadow: 0 1px 6px #0d0805 }
-.photo { color: var(--ink) }
 @media (orientation: portrait) {
   #end {
     align-content: stretch;
     grid-template-rows: auto 1fr auto auto;
-    box-sizing: border-box;
     padding: max(6dvh, var(--top)) 0 var(--bottom);
     background: linear-gradient(#0b0503aa, #10090638 35% 72%, #0b0503cc);
   }
@@ -180,9 +176,19 @@ body:has(#end:not([hidden])) header { visibility: hidden }
 }
 @media (min-aspect-ratio: 7/5) and (min-width: 690px) {
   #end {
-    box-sizing: border-box;
     padding-right: min(78vw, 66vh + 230px);
     background: linear-gradient(90deg, #0b0503aa, #10090638 43%);
   }
   #total { font-size: clamp(46px, 6vw, 80px) }
+}
+
+@media (orientation: portrait) and (min-width: 580px) {
+  #end { grid-template-rows: auto 1fr auto; grid-template-columns: auto auto; column-gap: 24px }
+  #total, #record { grid-column: span 2 }
+  .photo { align-self: center }
+}
+@media (max-width: 360px) {
+  #points { gap: 6px }
+  #score { font-size: 30px }
+  header, #goal { font-size: 13px }
 }

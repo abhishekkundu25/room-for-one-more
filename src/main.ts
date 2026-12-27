@@ -15,6 +15,9 @@ const keep: Keep = {
   get(key) { try { return localStorage.getItem("room." + key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem("room." + key, value); } catch { /* Private storage can be full. */ } },
 };
+// WebKit skips buttons with an implicit tab index when full keyboard access is off.
+for (const button of document.querySelectorAll("button")) button.tabIndex = 0;
+
 const el = (id: string) => document.getElementById(id)!;
 const canvas = el("jar") as HTMLCanvasElement;
 const drawer = el("drawer") as HTMLDialogElement, shelf = el("shelf") as HTMLDialogElement;
