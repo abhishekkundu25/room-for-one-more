@@ -16,8 +16,117 @@
   <meta property="og:image" content="https://abhishekkundu25.github.io/room-for-one-more/preview.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <title>Room for One More</title>
+  <style>
+    html { background: #0d0908 }
+    body:has(#wake) { margin: 0; overflow: hidden }
+    body:has(#wake:not(.ready)) > :not(#wake) { visibility: hidden }
+    @media (scripting: none) { #slow { display: none } }
+    #wake {
+      position: fixed; inset: 0; z-index: 10; touch-action: none;
+      color: #ffe9ce; font: 500 16px/1.5 ui-rounded, system-ui, sans-serif;
+      text-align: center; --size: clamp(88px, 22vmin, 144px);
+    }
+    #dawn {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 74vmin 60vmin at center, #281915, #110b0a 54%, #0d0908);
+    }
+    #pip, #pool {
+      position: absolute; top: 50%; left: 50%; width: var(--size);
+      aspect-ratio: 1; translate: -50% -50%;
+    }
+    #pool {
+      margin-top: calc(var(--size) * .48); width: calc(var(--size) * 2.6);
+      transform: scaleY(.18);
+      background: radial-gradient(ellipse, #130909 10%, #ffbc7150 22%, #ffa47813 44%, transparent 70%);
+    }
+    #glass {
+      position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+      background: radial-gradient(circle at 50% 72%, #ac8267, #67443b 40%, #231614 72%, #b18c79 88%);
+      box-shadow: 0 0 34px #ffb47319;
+      transform-origin: center bottom;
+    }
+    #light {
+      position: absolute; inset: -7% 0 0;
+      transform: translateY(100%); background: linear-gradient(transparent, currentColor 9%, currentColor 70%, white);
+    }
+    #glass svg, #twin { stroke: none; position: absolute; inset: 0; width: 100%; height: 100% }
+    #twin { border-radius: 50% }
+    #eyes { opacity: 0; transform-origin: center }
+    #wake p, #wake noscript {
+      position: absolute; inset: calc(50% + var(--size) * .84) 8px auto;
+      margin: 0; text-wrap: balance;
+    }
+    #slow { animation: warming 6s step-end both }
+    #wake a { color: inherit; text-underline-offset: 4px }
+    @keyframes warming { from { opacity: 0 } to { opacity: 1 } }
+    @media (prefers-reduced-motion: no-preference) {
+      #glass { animation: breathe 2.2s ease-in-out infinite }
+      @keyframes breathe { 50% { transform: scale(1.045,.932) } }
+      #light { transition: transform .24s ease-out }
+    }
+  </style>
 </head>
 <body>
+  <div id="wake" role="status" aria-label="Loading the game">
+    <div id="dawn"></div>
+    <div id="pool"></div>
+    <div id="pip">
+      <div id="glass">
+        <div id="light"></div>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <radialGradient id="belly" cx=".5" cy=".77" r=".76">
+              <stop stop-color="#fff2c4" stop-opacity=".32"/>
+              <stop offset=".35" stop-color="#3c1300" stop-opacity="0"/>
+              <stop offset=".8" stop-color="#100813" stop-opacity=".68"/>
+              <stop offset=".97" stop-color="#28110c" stop-opacity=".16"/>
+              <stop offset="1" stop-color="#fff1dd" stop-opacity=".55"/>
+            </radialGradient>
+            <radialGradient id="edge">
+              <stop offset=".65" stop-color="#fff2d8" stop-opacity="0"/>
+              <stop offset=".94" stop-color="#ffdbaf" stop-opacity=".26"/>
+              <stop offset="1" stop-color="#ffedcf" stop-opacity=".72"/>
+            </radialGradient>
+            <radialGradient id="glint">
+              <stop stop-color="white"/>
+              <stop offset=".27" stop-color="#fff9ef" stop-opacity=".85"/>
+              <stop offset="1" stop-color="#ffe7cf" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="50" fill="url(#belly)"/>
+          <circle cx="50" cy="50" r="50" fill="url(#edge)"/>
+          <g fill="url(#glint)">
+            <ellipse cx="28" cy="23" rx="12" ry="8" transform="rotate(-30 28 23)"/>
+            <circle cx="35" cy="17" r="2.5"/>
+            <ellipse cx="91" cy="40" rx="2.6" ry="14" transform="rotate(-13 91 40)" opacity=".65"/>
+            <ellipse cx="47" cy="95" rx="23" ry="3" opacity=".6"/>
+          </g>
+          <g id="sleep" stroke="#130b12" stroke-linecap="round" stroke-width="2.3" fill="none">
+            <path d="M31 52q5 5 10 0m18 0q5 5 10 0"/>
+          </g>
+          <g id="eyes" fill="#100913">
+            <ellipse cx="36" cy="52" rx="4.4" ry="5.8"/>
+            <ellipse cx="64" cy="52" rx="4.4" ry="5.8"/>
+            <circle cx="37" cy="50" r="1.1" fill="white"/>
+            <circle cx="65" cy="50" r="1.1" fill="white"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <p id="slow">Warming up the jelly</p>
+    <p id="retry" hidden>Couldn’t start the game. <a href="">Try again</a><br>Check your connection and enable WebGL 2.</p>
+    <noscript>Turn on JavaScript and reload to play.</noscript>
+  </div>
+  <script>
+    function failed() {
+      if (!document.getElementById("wake")) return;
+      document.getElementById("slow").hidden = true;
+      document.getElementById("retry").hidden = false;
+    }
+    addEventListener("error", e => {
+      if (e.target instanceof HTMLScriptElement || e instanceof ErrorEvent) failed();
+    }, true);
+  </script>
   <canvas id="jar" tabindex="0" aria-label="Move with the arrows and press space to drop a jelly. Press F or Up to use a star, then arrows to choose and space to throw." aria-describedby="goal"></canvas>
   <i id="aim" aria-hidden="true" hidden></i>
   <header>
@@ -80,6 +189,6 @@
     <h1 id="shelf-title">Shelf</h1>
     <div id="kinds"></div>
   </dialog>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module">import("/src/main.ts").catch(error => { failed(); console.error(error); });</script>
 </body>
 </html>

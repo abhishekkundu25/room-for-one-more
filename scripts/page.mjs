@@ -9,6 +9,10 @@ const url = "http://localhost:5740/";
 const only = process.argv.slice(2);
 const pick = name => !only.length || only.some(arg => name.includes(arg));
 
+async function ready(page) {
+  await page.waitForFunction(() => !document.getElementById("wake"), null, { polling: 20, timeout: 8000 });
+}
+
 // Advance a frame at a time. Inputs, game and renderer all run as shipped.
 function clock() {
   let next = 0, time = 0;
@@ -38,6 +42,7 @@ async function play(browser, name, width, height, touch) {
   page.setDefaultTimeout(4000);
   await page.addInitScript(clock);
   await page.goto(url);
+  await ready(page);
   const advance = n => page.evaluate(n => advance(n), n);
   const shot = tag => page.screenshot({ path: out + "/" + name + "-" + tag + ".png" });
   const click = id => page.locator("#" + id).click({ force: true });
@@ -136,6 +141,7 @@ async function play(browser, name, width, height, touch) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.context().setOffline(true);
   await page.reload();
+  await ready(page);
   await advance(2);
   await click("settings");
   for (const [id, expected] of [["today", "true"], ["music", "false"], ["sound", "false"]]) {
@@ -153,6 +159,7 @@ async function star(browser, name) {
   await page.addInitScript(clock);
   await page.addInitScript(() => { Math.random = () => .42; });
   await page.goto(url);
+  await ready(page);
   const advance = n => page.evaluate(n => advance(n), n);
   const button = page.locator("#star"), lesson = page.locator("#lesson");
   await advance(2);
@@ -235,6 +242,7 @@ async function revisit(browser, name) {
     Object.defineProperty(navigator, "vibrate", { value: () => { window.ticks++; return true; } });
   });
   await page.goto(url);
+  await ready(page);
   const advance = n => page.evaluate(n => advance(n), n);
   const tap = () => page.touchscreen.tap(195, 500);
   const click = id => page.locator("#" + id).click({ force: true });
@@ -249,6 +257,7 @@ async function revisit(browser, name) {
   assert.ok(!await page.locator("#next i.queued").isVisible());
   assert.equal(await score(), "0");
   await page.reload();
+  await ready(page);
   await advance(30);
   assert.notEqual(await score(), "0", "the queued tap should complete a pair after reload");
   assert.equal(await page.evaluate(() => window.ticks), 0);
@@ -256,6 +265,7 @@ async function revisit(browser, name) {
   await page.waitForTimeout(220);
   await page.screenshot({ path: out + "/" + name + "-direct.png" });
   await page.reload();
+  await ready(page);
   await advance(2);
   await tap();
   await advance(10);

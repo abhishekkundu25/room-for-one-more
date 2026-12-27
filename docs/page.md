@@ -50,3 +50,16 @@ Each merge shows its base points and multiplier. A line explains the first direc
 On a wide screen praise appears beside the glass. On phones the words take turns with completed feats if they need the same space. The next feat appears at the end. The gap to the best appears only from 60% of the best onwards. Reduced motion skips star rocking, stretching letters and flying gains.
 
 Run the two browser checks for the star against the build above with `node scripts/page.mjs star`. They use a repeatable game to earn a star, finish a drag on it, spend it by touch while a jelly falls, throw with keys, check the growing count and watch the sum enter the score. They also check the size of Next at 320 × 568. The input and replay tests run with `npx vitest run src/page/hand.test.ts src/page/pour.test.ts src/page/star.test.ts`.
+
+## Waking up
+
+The sleeping glass and the delayed hint are in the HTML. Light counts completed work, with one step each for the code and styles, sound setup, decoded portraits and first drawn frame, and ten for graphics preparation. These are milestones, not a time estimate. On the first visit the hop ends with the pixels and position of the real hand. Input or resizing ends it early. Repeat visits, restored games and reduced motion skip the hop.
+
+For the slow start and recovery checks, use the following build and preview, then run `node scripts/page-load.mjs` in another shell.
+
+```sh
+npx vite build --outDir .builds/22/site --emptyOutDir
+npx vite preview --outDir .builds/22/site --port 5920 --strictPort
+```
+
+The test holds back the main download until the hint appears. Chromium runs with sixfold CPU throttling. WebKit has no equivalent setting, so the test occupies its main thread for 50 ms out of every 60 ms during startup. Both checks save strips in `.builds/22/` and exercise reduced motion and retries after failed script requests and an unavailable WebGL context.

@@ -15,8 +15,10 @@ import { photo } from "./page/photo";
 import { pour, POUR_TIME } from "./page/pour";
 import { points } from "./page/points";
 import { focusRing } from "./page/focus";
+import { light, prepare, reveal } from "./page/wake";
 import { mini } from "./page/mini";
 
+light();
 const keep: Keep = {
   get(key) { try { return localStorage.getItem("room." + key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem("room." + key, value); } catch { /* Private storage can be full. */ } },
@@ -45,6 +47,9 @@ task.id = "task";
 const game = makeGame(makeJar, keep, () => new Date());
 const juice = makeJuice(0);
 const picture = makePicture(canvas), faces = makeFaces(), sound = makeSound(juice);
+light();
+picture.resize(innerWidth, innerHeight, devicePixelRatio);
+await prepare(picture, game.state.holds);
 const focus = focusRing(el("aim"), canvas, game, picture);
 const paused = () => drawer.open || shelf.open;
 const controls = hand(canvas, game, picture, () => start(game.state.mode), toggleSound, paused);
@@ -350,7 +355,9 @@ document.addEventListener("visibilitychange", () => {
 });
 resize();
 show();
-if (!document.hidden) frame = requestAnimationFrame(draw);
+draw(0);
+reveal(game, picture, canvas, !keep.get("woke"));
+keep.set("woke", "1");
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => { /* Play online if the cache is unavailable. */ });
