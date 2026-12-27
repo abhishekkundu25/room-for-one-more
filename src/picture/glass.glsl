@@ -12,6 +12,8 @@ float grain(vec2 p){
 }
 
 #ifndef FRONT
+uniform sampler2D juiceMap;
+uniform bool hasJuice;
 float dust(vec2 p) {
   vec2 grid=(p+time*vec2(-.004,.007))*4.5;
   vec2 cell=floor(grid);
@@ -35,6 +37,11 @@ vec3 room(vec2 p, vec4 glow) {
   float x=p.x/(1.-min(0.,y)*1.6);
   vec3 pool=texture(lightMap,lightUV(vec2(x,.07))).rgb;
   pool+=texture(lightMap,lightUV(vec2(x,.25))).rgb*.38;
+  if(hasJuice && abs(x)<.54 && y<.2){
+    vec2 base=vec2(x+.5,.009);
+    vec4 syrup=texture(juiceMap,base)+texture(juiceMap,base+vec2(.019,.006))+texture(juiceMap,base-vec2(.019,.003));
+    pool+=syrup.rgb*(.37/max(.68,syrup.a))*gleam(x*1.3)*(1.-smoothstep(.48,.54,abs(x)));
+  }
   vec3 table=vec3(.048,.041,.047)+honey*.14*gleam(x*1.9)*gleam(y*4.);
   table+=(.79*pool+.055*honey)*gleam(y*7.)*(.87+.11*stone);
   table+=honey*.17*line(abs(x)-.42,.016)*gleam(y*10.);

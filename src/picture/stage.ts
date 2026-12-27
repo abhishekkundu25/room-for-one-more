@@ -2,13 +2,15 @@ import {
   AdditiveBlending, BufferGeometry, Camera, GLSL3, Mesh,
   PlaneGeometry, RawShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
-import { JAR } from '../contract'
+import { JAR, type Juice } from '../contract'
 import { Bodies, dome } from './body'
 import { makeBeads, flight, water } from './beads'
 import type { Frame } from './frame'
 import { INSIDE } from './kinds/inside'
 import bodyVertex from './body.vert.glsl?raw'
 import bodyFragment from './body.frag.glsl?raw'
+import { makeFilm, current, mass, filmVertex } from './juice'
+import filmFragment from './juice.frag.glsl?raw'
 import glass from './glass.glsl?raw'
 
 const shared = `
@@ -42,7 +44,10 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   gpu.setClearAlpha(0)
   const camera = new Camera()
   const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
+  const plane = new PlaneGeometry(2, 2)
+  const film = makeFilm(plane, gpu.extensions.has('EXT_color_buffer_float') || gpu.extensions.has('EXT_color_buffer_half_float'))
   const uniforms = {
+    juiceMap: {value: film.field.texture}, hasJuice: {value: false},
     rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
     frame: {value: new Vector4()}, lean: {value: new Vector2()}, aim: {value: new Vector3()},
     gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
@@ -57,7 +62,11 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     return mesh
   }
 
-  const plane = new PlaneGeometry(2, 2)
+  const drops = mesh(film.geometry, current, mass)
+  drops.material.transparent = drops.material.premultipliedAlpha = true
+  drops.material.blending = AdditiveBlending
+  const liquid = mesh(plane, filmVertex, filmFragment)
+  liquid.material.transparent = liquid.material.premultipliedAlpha = true
   const halos = mesh(dome(1), '#define LIGHT\n' + bodyVertex, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
@@ -87,7 +96,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     resize(width: number, height: number, density: number) {
       gpu.setSize(Math.round(width * density), Math.round(height * density), false)
     },
-    paint(f: Frame) {
+    paint(f: Frame, juice?: Juice) {
       uniforms.gaze.value = bodies.spilled ? .38 : .22
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
@@ -96,16 +105,24 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.setRenderTarget(lights)
       gpu.clear()
       gpu.render(halos, camera)
+      uniforms.hasJuice.value = !!juice?.end
+      if (juice?.end) {
+        film.update(juice)
+        gpu.setRenderTarget(film.field)
+        gpu.clear()
+        gpu.render(drops, camera)
+      }
       gpu.setRenderTarget(null)
       gpu.clear()
       gpu.render(back, camera)
       gpu.render(jelly, camera)
+      if (juice?.end) gpu.render(liquid, camera)
       gpu.render(front, camera)
       if (beads.active(uniforms.time.value)) gpu.render(wet, camera)
     },
     dispose() {
-      for (const obj of [back, jelly, front, halos, wet]) obj.material.dispose()
-      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights]) buffer.dispose()
+      for (const obj of [back, jelly, front, halos, wet, drops, liquid]) obj.material.dispose()
+      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry]) buffer.dispose()
       gpu.dispose()
     },
   }

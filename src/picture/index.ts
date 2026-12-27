@@ -41,7 +41,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
     },
-    draw(dt, game, faces) {
+    draw(dt, game, faces, juice) {
       const j = game.jar.jellies
       if (dt > 0.025) late++
       if (dt > 0 && ++samples === 90) {
@@ -65,7 +65,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       const start = !game.state.drops && game.state.phase === 'ready'
       if (start) eclipse.value.z = 0
       if (start || still.matches) stage.beads.clear()
-      stage.paint(frame)
+      stage.paint(frame, juice)
     },
     dispose: stage.dispose,
   }
