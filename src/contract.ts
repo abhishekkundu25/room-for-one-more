@@ -224,21 +224,44 @@ export interface Look {
   readonly eyes: { readonly apart: number; readonly size: number; readonly up: number };
 }
 
-/** What a face does right now, from the face part, for the picture. All 0 to 1 but `lookX` and `lookY`, which are -1 to 1. */
+/** What the picture sees. Values run from 0 to 1 unless signed (-1 to 1). Missing values mean zero. */
 export interface Face {
   open: number;
   squint: number;
+  /** Signed, right and up positive. */
   lookX: number;
   lookY: number;
   /** Surprise: wide eyes. */
   wide: number;
+  /** Visibility. At rest there is no mouth. */
+  mouth?: number;
+  /** Signed, pout to grin. */
+  smile?: number;
+  /** From a line to a round O. */
+  gape?: number;
+  /** A flush in the light. */
+  warmth?: number;
+  /** Signed, worried (high inner corners) to angry (low inner corners). */
+  lid?: number;
+  /** Signed, viewer's left eye shut to viewer's right eye shut. */
+  wink?: number;
+  /** Signed, left to right. Only the picture leans. */
+  lean?: number;
+  /** Signed, squat to tall. */
+  puff?: number;
 }
+
+/** The album writes a single face. Times since opening and since the last poke are in seconds. */
+export type Portrait = (face: Face, kind: Kind, guest: Guest, seconds: number, pokedFor?: number) => void;
+
+export type Act = "giggle" | "yawn" | "sigh" | "gasp" | "hm" | "grumble" | "purr" | "ta-da";
 
 export interface Faces {
   /** One for each slot. */
   readonly now: readonly Face[];
   hear(event: GameEvent): void;
-  step(dt: number, jellies: Jellies, danger: number): void;
+  /** A voice cue only when a featured expression starts. */
+  step(dt: number, jellies: Jellies, danger: number, voice?: (slot: number, act: Act) => void): void;
 }
 
 export interface Picture {
