@@ -1,0 +1,8 @@
+# 06 The eleven and their eyes
+
+- [ ] `LOOKS`: eleven jellies, plain data. One must tell any two apart at a glance, small on a phone and also for people who do not see red and green apart: by colour, brightness, ridges and what is inside, not by colour alone. Together in one jar they look like a planned set, deep and clear like jewels and good to eat. Each has a short name that makes one smile.
+- [ ] What hangs inside (`seeds`, `bubbles`, `flakes`, `swirl`, `core`, `layers`): as shader functions in `src/picture/kinds/` that 03 calls, at a fixed cost for each pixel. Agree on the form with 03 on the first day.
+- [ ] `makeFaces`: sleeping when calm, breathing. Lids open when something moves near. Eyes follow the one in the hand, never all at the same moment. Squint when pressed, wide when something lands on them, both of a pair look at each other when they are about to melt, the new one opens its eyes with a blink. All look at the one that slides on the rim. After the end they look at the one that fell. Each kind has a temper of its own, by a few numbers in its data: the small ones are nervous, the largest hardly opens an eye.
+- [ ] It must be charming and quiet, never loud or cute for the sake of it. Eyes are two dark drops with one glint. No mouths, no brows.
+- [ ] `kinds.html`: all eleven side by side, large and in the size of a phone, and a jar where one can press each. Pictures of each mood for the report.
+- [ ] A test goes through all data: numbers within their limits, any two far enough apart in colour (also for red-green blindness) or in form, no memory made in `step`.
