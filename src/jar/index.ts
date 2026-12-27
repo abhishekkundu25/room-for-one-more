@@ -1,25 +1,69 @@
-import { JAR, MOST, RADIUS, RING, type JarEvent, type MakeJar } from "../contract.ts";
+import { JAR, MOST, RADIUS, RING, type JarEvent, type MakeJar, type JarSave } from "../contract.ts";
 
-const HZ = 120, rim = JAR.rim, span = RING * 2;
-const unit = [1, .965925826, .866025404, .707106781, .5, .258819045, 0, -.258819045, -.5, -.707106781, -.866025404, -.965925826];
-function cos(i: number) { return i % 24 < 12 ? unit[i % 12] : -unit[i % 12]; }
+const HZ = 120,
+  rim = JAR.rim,
+  lip = 0.014,
+  span = RING * 2;
+const unit = [
+  1, 0.965925826, 0.866025404, 0.707106781, 0.5, 0.258819045, 0, -0.258819045, -0.5, -0.707106781, -0.866025404,
+  -0.965925826,
+];
+function cos(i: number) {
+  return i % 24 < 12 ? unit[i % 12] : -unit[i % 12];
+}
+const ux = Float64Array.from({ length: RING }, (_, i) => cos(i));
+const uy = Float64Array.from({ length: RING }, (_, i) => cos(i + 18));
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+type Hear = (event: JarEvent) => void;
 
-export const makeJar: MakeJar = () => {
+export const makeJar: MakeJar = (seed) => {
   const floats = () => new Float32Array(MOST);
-  const id = new Int32Array(MOST), kind = new Int8Array(MOST), place = new Uint8Array(MOST);
-  const x = floats(), y = floats(), vx = floats(), vy = floats(), press = floats(), age = floats(), turn = floats();
-  const melt = floats(), mate = new Int16Array(MOST).fill(-1), ring = new Float32Array(MOST * span);
+  const id = new Int32Array(MOST),
+    kind = new Int8Array(MOST),
+    place = new Uint8Array(MOST);
+  const x = floats(),
+    y = floats(),
+    vx = floats(),
+    vy = floats(),
+    press = floats(),
+    age = floats(),
+    turn = floats();
+  const melt = floats(),
+    mate = new Int16Array(MOST).fill(-1),
+    ring = new Float32Array(MOST * span);
   const touch = new Uint8Array(MOST * MOST);
-  let end = 0, serial = 0, held = -1, ticks = 0, top = 0, unrest = 0;
-  let px = 0, py = 0, pull = 0, reach = 0;
-  function outline(i: number) {
-    const r = RADIUS[kind[i]];
-    for (let k = 0, p = i * span; k < RING; k++, p += 2) {
-      ring[p] = x[i] + r * cos(k);
-      ring[p + 1] = y[i] + r * cos(k + 18);
-    }
-  }
+  const radius = floats(),
+    spin = floats(),
+    rx = floats(),
+    ry = floats(),
+    last = floats();
+  const a = floats(),
+    b = floats(),
+    da = floats(),
+    db = floats(),
+    swell = floats();
+  const lobe = new Float32Array(MOST * RING),
+    neck = floats();
+  const limit = new Float32Array(MOST * RING),
+    raysX = new Float32Array(MOST * RING),
+    raysY = new Float32Array(MOST * RING);
+  let end = 0,
+    serial = 0,
+    held = -1,
+    ticks = 0,
+    top = 0,
+    unrest = 0,
+    still = 0;
+  let px = 0,
+    py = 0,
+    pull = 0,
+    reach = 0;
+  const strand = floats();
+  const landEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "land" as const, slot, x: 0, y: 0, force: 0 }));
+  const meltEvent = Array.from({ length: MOST }, (_, a) => ({ kind: "melt" as const, a, b: 0, x: 0, y: 0 }));
+  const mergeEvent = Array.from({ length: MOST }, () => ({ kind: "merge" as const, of: 0, slot: 0, x: 0, y: 0 }));
+  const outEvent = Array.from({ length: MOST }, (_, slot) => ({ kind: "out" as const, slot, side: 1 as 1 | -1 }));
+
   function remove(i: number) {
     id[i] = 0;
     if (mate[i] >= 0) {
@@ -31,125 +75,421 @@ export const makeJar: MakeJar = () => {
     for (let j = 0; j < i; j++) touch[j * MOST + i] = 0;
     while (end && !id[end - 1]) end--;
   }
+
   function birth(of: number, cx: number, cy: number, state: number) {
     const i = id.indexOf(0);
     if (i < 0) return -1;
     end = Math.max(end, i + 1);
     id[i] = ++serial;
     kind[i] = of;
+    radius[i] = RADIUS[of];
     x[i] = cx;
     y[i] = cy;
     place[i] = state;
     age[i] = vx[i] = vy[i] = press[i] = melt[i] = turn[i] = 0;
-    outline(i);
+    spin[i] = ry[i] = a[i] = b[i] = da[i] = db[i] = swell[i] = neck[i] = strand[i] = 0;
+    last[i] = -1;
+    rx[i] = 1;
     return i;
   }
+
   function aim(at: number) {
     if (held < 0) return;
-    const r = RADIUS[kind[held]];
-    x[held] = clamp(at, .5 - r);
-    y[held] = rim + .17;
-    outline(held);
+    const r = radius[held];
+    x[held] = clamp(at, 0.5 - r);
+    let height = rim + Math.max(0.17, r);
+    for (let j = 0; j < end; j++)
+      if (id[j] && place[j] && place[j] !== 3) {
+        const d = r + radius[j],
+          dx = x[held] - x[j];
+        if (d > Math.abs(dx)) height = Math.max(height, y[j] + Math.sqrt(d * d - dx * dx));
+      }
+    y[held] = height;
+    for (let k = 0, p = held * span; k < RING; k++, p += 2) {
+      ring[p] = x[held] + r * ux[k];
+      ring[p + 1] = height + r * uy[k];
+    }
   }
   function clear() {
     while (end) remove(end - 1);
     held = -1;
-    serial = ticks = unrest = top = pull = 0;
+    serial = ticks = unrest = top = pull = still = 0;
   }
-  type Hear = (e: JarEvent) => void;
-  function land(i: number, heard: Hear) {
-    if (place[i] !== 1) return;
-    place[i] = 2;
-    heard({kind:"land", slot:i, x:x[i], y:y[i], force:Math.min(1, Math.abs(vy[i]) / 4)});
+  function impact(i: number, nx: number, ny: number, speed: number, heard: Hear) {
+    if (place[i] !== 1 && (speed < 1.1 || age[i] - last[i] < 0.18)) return;
+    if (place[i] === 1) place[i] = 2;
+    last[i] = age[i];
+    const event = landEvent[i];
+    event.x = x[i];
+    event.y = y[i];
+    event.force = Math.min(1, speed / 4);
+    heard(event);
+    const kick = Math.min(speed, 4) * 0.056 * frequency(radius[i]);
+    da[i] -= kick * (nx * nx - ny * ny);
+    db[i] -= kick * 2 * nx * ny;
+  }
+
+  // The two components of a standing wave with two bulges, in world space.
+  function frequency(r: number) {
+    return 0.28 * Math.sqrt(0.1 / r);
+  }
+  function advance(i: number) {
+    const r = radius[i],
+      f = frequency(r);
+    da[i] = (da[i] - f * f * a[i]) * (1 - 0.39 * f);
+    db[i] = (db[i] - f * f * b[i]) * (1 - 0.39 * f);
+    a[i] = clamp(a[i] + da[i], 0.24);
+    b[i] = clamp(b[i] + db[i], 0.24);
+    const angle = clamp(spin[i] / HZ, 0.1);
+    turn[i] += angle;
+    const inv = 1 / Math.sqrt(1 + angle * angle);
+    const old = rx[i];
+    rx[i] = (old - angle * ry[i]) * inv;
+    ry[i] = (ry[i] + angle * old) * inv;
+    spin[i] *= 0.973;
+    vx[i] *= 0.996;
+    vy[i] -= 7 / HZ;
+    if (pull && kind[i] < 5 && place[i] === 2 && mate[i] < 0) {
+      const dx = px - x[i],
+        dy = py - y[i],
+        d = Math.sqrt(dx * dx + dy * dy);
+      if (d < reach || strand[i]) {
+        if (d < 0.028) {
+          remove(i);
+          return;
+        }
+        strand[i] = Math.min(1, strand[i] + pull * 0.075);
+        vx[i] = (dx / d) * (1.2 + 2 * strand[i]) * pull;
+        vy[i] = (dy / d) * (1.2 + 2 * strand[i]) * pull;
+      }
+    } else strand[i] = 0;
+    if (y[i] > rim && place[i] === 2 && mate[i] < 0) {
+      // On the crown of the heap even a tiny lean runs downhill.
+      vx[i] += clamp(x[i] * 0.05, 0.012);
+    }
+    if (place[i] === 3) vx[i] *= 0.925;
+  }
+
+  function support(i: number, nx: number, ny: number) {
+    return radius[i] * (1 + swell[i] + a[i] * (nx * nx - ny * ny) + 2 * b[i] * nx * ny);
+  }
+
+  // Sequential impulses. Each row stores the total normal and friction impulses for this tick.
+  const rows = (MOST * (MOST + 5)) / 2;
+  const left = new Int16Array(rows),
+    right = new Int16Array(rows);
+  const column = () => new Float64Array(rows);
+  const normalX = column(),
+    normalY = column(),
+    bias = column(),
+    normal = column(),
+    tangent = column(),
+    weight = column(),
+    friction = column();
+  let count = 0;
+  function contact(i: number, j: number, nx: number, ny: number, depth: number, mu: number, heard: Hear) {
+    const speed = (vx[i] - (j < 0 ? 0 : vx[j])) * nx + (vy[i] - (j < 0 ? 0 : vy[j])) * ny;
+    const joined = mate[i] >= 0 && mate[i] === j;
+    if (!joined && depth < 0 && depth + speed / HZ < 0) return;
+    const r = radius[i],
+      s = j < 0 ? 0 : radius[j],
+      w = j < 0 ? 1 : (s * s) / (r * r + s * s);
+    if (!joined && speed > 0) {
+      impact(i, nx, ny, speed * w, heard);
+      if (j >= 0) impact(j, nx, ny, speed * (1 - w), heard);
+    }
+    left[count] = i;
+    right[count] = j;
+    normalX[count] = nx;
+    normalY[count] = ny;
+    weight[count] = w;
+    friction[count] = mu;
+    normal[count] = tangent[count] = 0;
+    bias[count] = clamp(depth * HZ * 0.23, joined ? 1.6 : 0.68);
+    count++;
+  }
+
+  function gather(i: number, heard: Hear) {
+    const r = radius[i];
+    if (y[i] < r * 1.6) contact(i, -1, 0, -1, support(i, 0, -1) - y[i], 0.17, heard);
+    const side = x[i] < 0 ? -1 : 1,
+      gap = 0.5 + lip - Math.abs(x[i]),
+      up = Math.max(0, y[i] - rim + lip);
+    if (Math.abs(gap) < r * 1.6 + lip && up < r * 1.6 + lip) {
+      const d = Math.sqrt(gap * gap + up * up) || 1e-9;
+      const nx = (side * gap) / d,
+        ny = -up / d;
+      const depth = support(i, nx, ny) + lip - d;
+      if (up && depth > 0) {
+        vx[i] *= 0.955;
+        vy[i] *= 0.96;
+      }
+      contact(i, -1, nx, ny, depth, up ? 0.11 : 0.03, heard);
+    }
+    if (place[i] === 3) return;
+    for (let j = i + 1; j < end; j++) {
+      if (!id[j] || !place[j] || place[j] === 3 || strand[j]) continue;
+      const dx = x[j] - x[i],
+        dy = y[j] - y[i],
+        sum = r + radius[j],
+        square = dx * dx + dy * dy;
+      const p = i * MOST + j;
+      if (square > 2.56 * sum * sum && mate[i] !== j) {
+        touch[p] = 0;
+        continue;
+      }
+      const d = Math.sqrt(square),
+        nx = d ? dx / d : 0,
+        ny = d ? dy / d : 1;
+      let depth = support(i, nx, ny) + support(j, nx, ny) - d;
+      if (kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0) {
+        if (depth < -0.001) touch[p] = 0;
+        else if (++touch[p] >= 0.1 * HZ) {
+          mate[i] = j;
+          mate[j] = i;
+          const e = meltEvent[i];
+          e.b = j;
+          e.x = (x[i] + x[j]) / 2;
+          e.y = (y[i] + y[j]) / 2;
+          heard(e);
+        }
+      }
+      if (mate[i] === j) depth = sum * (0.95 - 0.45 * melt[i]) - d;
+      contact(i, j, nx, ny, depth, 0.32, heard);
+    }
+  }
+  function solve() {
+    for (let pass = 0; pass < 5; pass++)
+      for (let k = 0; k < count; k++) {
+        const i = left[k],
+          j = right[k],
+          nx = normalX[k],
+          ny = normalY[k],
+          w = weight[k];
+        const dx = vx[i] - (j < 0 ? 0 : vx[j]),
+          dy = vy[i] - (j < 0 ? 0 : vy[j]);
+        const joined = j >= 0 && mate[i] === j;
+        const change = (dx * nx + dy * ny + bias[k] - 0.85 * normal[k]) / 1.85;
+        const impulse = joined ? change : Math.max(-normal[k], change);
+        normal[k] += impulse;
+        const slip = dy * nx - dx * ny + spin[i] * radius[i] + (j < 0 ? 0 : spin[j] * radius[j]);
+        const drag = clamp(tangent[k] + slip * 0.62, Math.abs(normal[k]) * friction[k]) - tangent[k];
+        tangent[k] += drag;
+        const ix = nx * impulse - ny * drag,
+          iy = ny * impulse + nx * drag;
+        vx[i] -= w * ix;
+        vy[i] -= w * iy;
+        spin[i] -= (0.6 * w * drag) / radius[i];
+        if (j >= 0) {
+          vx[j] += (1 - w) * ix;
+          vy[j] += (1 - w) * iy;
+          spin[j] -= (0.6 * (1 - w) * drag) / radius[j];
+        }
+      }
+  }
+  function plane(i: number, nx: number, ny: number, d: number) {
+    const start = i * RING;
+    for (let p = start; p < start + RING; p++) {
+      const dot = nx * raysX[p] + ny * raysY[p];
+      if (dot * limit[p] > d && dot > 0) limit[p] = Math.max(0.001, d) / dot;
+    }
+  }
+  function skin(i: number) {
+    const r = radius[i];
+    for (let k = 0, p = i * RING; k < RING; k++, p++) {
+      raysX[p] = rx[i] * ux[k] - ry[i] * uy[k];
+      raysY[p] = ry[i] * ux[k] + rx[i] * uy[k];
+      limit[p] = r * 1.5;
+    }
+    if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
+    const side = x[i] < 0 ? -1 : 1,
+      gap = 0.5 + lip - Math.abs(x[i]),
+      up = Math.max(0, y[i] - rim + lip);
+    if (Math.abs(gap) < 1.5 * r + lip && up < 1.5 * r + lip) {
+      const d = Math.sqrt(gap * gap + up * up) || 1e-9;
+      plane(i, (side * gap) / d, -up / d, d - lip);
+    }
+  }
+  const free = new Float64Array(RING),
+    length = new Float64Array(RING);
+  function shape(i: number) {
+    const r = radius[i],
+      start = i * RING;
+    let scale = 1 + swell[i],
+      squeeze = 0;
+    for (let k = 0, p = start; k < RING; k++, p++) {
+      const nx = raysX[p],
+        ny = raysY[p];
+      const wave = r * (1 + a[i] * (nx * nx - ny * ny) + 2 * b[i] * nx * ny);
+      free[k] = neck[i] ? wave + (lobe[p] - wave) * neck[i] : wave;
+      squeeze = Math.max(squeeze, 1 - limit[p] / r);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      let area = 0,
+        slope = 0;
+      let prev = Math.min(limit[start + RING - 1], free[RING - 1] * scale),
+        movable = prev < limit[start + RING - 1] ? 1 : 0;
+      for (let k = 0, p = start; k < RING; k++, p++) {
+        const v = (length[k] = Math.min(limit[p], free[k] * scale)),
+          m = v < limit[p] ? 1 : 0;
+        area += v * prev;
+        slope += v * prev * (m + movable);
+        prev = v;
+        movable = m;
+      }
+      if (pass === 2 || slope === 0 || Math.abs(area - RING * r * r) < 0.0005 * r * r) break;
+      scale = Math.min(1.4, scale * (1 + (RING * r * r - area) / slope));
+    }
+    swell[i] += (Math.min(0.22, scale - 1) - swell[i]) * 0.25;
+    press[i] += (Math.min(1, squeeze * 3.5) - press[i]) * 0.19;
+    neck[i] = Math.max(0, neck[i] - 0.055);
+    for (let k = 0, p = start; k < RING; k++, p++) {
+      const dx = raysX[p] * length[k],
+        dy = raysY[p] * length[k];
+      let sx = x[i] + dx,
+        sy = y[i] + dy;
+      if (strand[i]) {
+        const t = strand[i],
+          dot = dx * (px - x[i]) + dy * (py - y[i]);
+        const u = Math.max(0, dot / (r * Math.max(0.01, Math.sqrt((px - x[i]) ** 2 + (py - y[i]) ** 2))));
+        sx = x[i] + dx * (1 - 0.84 * t) + (px - x[i]) * u * u * t * 0.8;
+        sy = y[i] + dy * (1 - 0.84 * t) + (py - y[i]) * u * u * t * 0.8;
+      }
+      ring[2 * p] = sx;
+      ring[2 * p + 1] = sy;
+      if (place[i] === 2) top = Math.max(top, sy);
+    }
+  }
+  function merge(i: number, j: number, heard: Hear) {
+    const cx = (x[i] + x[j]) / 2,
+      cy = (y[i] + y[j]) / 2,
+      of = kind[i];
+    const dx = (vx[i] + vx[j]) / 2,
+      dy = (vy[i] + vy[j]) / 2,
+      omega = (spin[i] + spin[j]) / 2;
+    const ex = (x[j] - x[i]) / 2,
+      ey = (y[j] - y[i]) / 2,
+      r = radius[i];
+    remove(i);
+    remove(j);
+    const slot = of + 1 < RADIUS.length ? birth(of + 1, cx, cy, 2) : -1;
+    if (slot >= 0) {
+      vx[slot] = dx;
+      vy[slot] = dy;
+      spin[slot] = omega;
+      neck[slot] = 1;
+      for (let k = 0; k < RING; k++) {
+        const h = Math.abs(ux[k] * ex + uy[k] * ey);
+        lobe[slot * RING + k] = h + Math.sqrt(Math.max(0.1 * r * r, r * r - ex * ex - ey * ey + h * h));
+      }
+      const q = 0.2 / (ex * ex + ey * ey + 1e-9);
+      a[slot] = q * (ex * ex - ey * ey);
+      b[slot] = q * 2 * ex * ey;
+    }
+    const e = mergeEvent[i];
+    e.slot = slot;
+    e.of = of;
+    e.x = cx;
+    e.y = cy;
+    heard(e);
   }
   function tick(heard: Hear) {
-    top = unrest = 0;
-    for (let i = 0; i < end; i++) {
-      if (!id[i]) continue;
-      age[i] += 1 / HZ;
-      if (i === held) continue;
-      if (pull && kind[i] < 5 && place[i] === 2) {
-        const dx = px - x[i], dy = py - y[i], d = Math.sqrt(dx*dx + dy*dy);
-        if (d < reach) {
-          if (d < .04) { remove(i); continue; }
-          vx[i] = 3 * pull * dx / d;
-          vy[i] = 3 * pull * dy / d;
-        }
+    top = unrest = count = 0;
+    for (let i = 0; i < end; i++)
+      if (id[i]) {
+        age[i] += 1 / HZ;
+        if (place[i]) advance(i);
       }
-      vy[i] -= 7 / HZ;
-      x[i] += vx[i] / HZ;
-      y[i] += vy[i] / HZ;
-    }
-    for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < end; i++) {
-        if (!id[i] || !place[i]) continue;
-        const r = RADIUS[kind[i]];
-        for (let j = i + 1; j < end && place[i] !== 3; j++) {
-          if (!id[j] || !place[j] || place[j] === 3) continue;
-          const dx = x[j]-x[i], dy = y[j]-y[i], s = RADIUS[kind[j]], p = i * MOST + j;
-          const d = Math.sqrt(dx*dx + dy*dy) || 1e-8;
-          if (d > r+s+.001) { touch[p] = 0; continue; }
-          land(i, heard);
-          land(j, heard);
-          if (!pass && kind[i] === kind[j] && mate[i] < 0 && mate[j] < 0 && ++touch[p] >= 12) {
-            mate[i] = j;
-            mate[j] = i;
-            heard({kind:"melt", a:i, b:j, x:(x[i]+x[j])/2, y:(y[i]+y[j])/2});
-          }
-          const nx = dx/d, ny = dy/d, w = s*s/(s*s+r*r);
-          const push = r+s-d - (mate[i] === j ? r*melt[i] : 0);
-          if (push <= 0 && mate[i] !== j) continue;
-          x[i] -= nx*push*w; y[i] -= ny*push*w;
-          x[j] += nx*push*(1-w); y[j] += ny*push*(1-w);
-          const speed = Math.max(0, (vx[i]-vx[j])*nx + (vy[i]-vy[j])*ny);
-          vx[i] -= nx*speed*w; vy[i] -= ny*speed*w;
-          vx[j] += nx*speed*(1-w); vy[j] += ny*speed*(1-w);
-        }
-        if (y[i] < r) {
-          land(i, heard);
-          y[i] = r; vy[i] = Math.max(0, vy[i]); vx[i] *= .92;
-        }
-        const side = x[i] < 0 ? -1 : 1;
-        if (place[i] !== 3 && Math.abs(x[i]) > .5 && y[i] > rim) {
+    for (let i = 0; i < end; i++) if (id[i] && place[i] && !strand[i]) gather(i, heard);
+    solve();
+    for (let i = 0; i < end; i++)
+      if (id[i] && place[i]) {
+        const r = radius[i];
+        x[i] += vx[i] / HZ;
+        y[i] = Math.max(0.68 * r, y[i] + vy[i] / HZ);
+        if (place[i] !== 3 && Math.abs(x[i]) > 0.5 && y[i] > rim && mate[i] < 0) {
           place[i] = 3;
-          heard({kind:"out", slot:i, side});
+          const e = outEvent[i];
+          e.side = x[i] < 0 ? -1 : 1;
+          heard(e);
         }
-        if (place[i] === 3) {
-          x[i] = side * Math.max(.5 + r, Math.abs(x[i]));
-          vx[i] *= .97;
-        } else if (y[i] <= rim && Math.abs(x[i]) > .5-r) {
-          x[i] = side*(.5-r);
-          vx[i] = side*Math.min(0, side*vx[i]);
+        if (y[i] <= rim) {
+          if (place[i] === 3) x[i] = (x[i] < 0 ? -1 : 1) * Math.max(0.5 + 0.7 * r, Math.abs(x[i]));
+          else x[i] = clamp(x[i], 0.5 - 0.7 * r);
         }
-      }
-    }
-    for (let i = 0; i < end; i++) {
-      if (!id[i] || i === held) continue;
-      const j = mate[i];
-      if (j > i) {
-        melt[j] = melt[i] += 1 / (.22 * HZ);
-        unrest = 1;
-        if (melt[i] >= 1) {
-          const cx = (x[i]+x[j])/2, cy = (y[i]+y[j])/2, of = kind[i];
-          const dx = (vx[i]+vx[j])/2, dy = (vy[i]+vy[j])/2;
-          remove(i); remove(j);
-          const slot = of+1 < RADIUS.length ? birth(of+1,cx,cy,2) : -1;
-          if (slot >= 0) { vx[slot] = dx; vy[slot] = dy; }
-          heard({kind:"merge", of, slot, x:cx, y:cy});
-          continue;
+        const j = mate[i];
+        if (j > i) {
+          melt[j] = melt[i] += 1 / (0.22 * HZ);
+          unrest = 1;
+          if (melt[i] >= 1) merge(i, j, heard);
         }
       }
-      outline(i);
-      unrest = Math.min(1, Math.max(unrest, Math.abs(vx[i]), Math.abs(vy[i])));
-      if (place[i] === 2) top = Math.max(top, y[i]+RADIUS[kind[i]]);
-    }
+    for (let i = 0; i < end; i++) if (id[i] && place[i]) skin(i);
+    for (let i = 0; i < end; i++)
+      if (id[i] && place[i] && place[i] !== 3 && !strand[i]) {
+        for (let j = i + 1; j < end; j++) {
+          if (!id[j] || !place[j] || place[j] === 3 || mate[i] === j || strand[j]) continue;
+          const dx = x[j] - x[i],
+            dy = y[j] - y[i],
+            sq = dx * dx + dy * dy;
+          if (sq > 2.25 * (radius[i] + radius[j]) ** 2) continue;
+          const d = Math.sqrt(sq) || 1e-9,
+            nx = dx / d,
+            ny = dy / d;
+          const h = support(i, nx, ny),
+            g = support(j, nx, ny);
+          const cut = (d * h) / (h + g);
+          plane(i, nx, ny, cut);
+          plane(j, -nx, -ny, d - cut);
+        }
+      }
+    for (let i = 0; i < end; i++)
+      if (id[i] && place[i]) {
+        shape(i);
+        unrest = Math.min(
+          1,
+          Math.max(
+            unrest,
+            Math.abs(vx[i]),
+            Math.abs(vy[i]),
+            Math.abs(spin[i]) * radius[i],
+            Math.abs(da[i]) * 8,
+            Math.abs(db[i]) * 8,
+          ),
+        );
+      }
+    if (held >= 0) aim(x[held]);
+    if (unrest < 0.008 && !pull) still++;
+    else still = 0;
   }
   return {
-    jellies: {get end() {return end;}, id, kind, x, y, vx, vy, turn, press, age, ring, place, mate, melt},
-    get top() {return top;}, get unrest() {return unrest;},
+    jellies: {
+      get end() {
+        return end;
+      },
+      id,
+      kind,
+      x,
+      y,
+      vx,
+      vy,
+      turn,
+      press,
+      age,
+      ring,
+      place,
+      mate,
+      melt,
+    },
+    get top() {
+      return top;
+    },
+    get unrest() {
+      return unrest;
+    },
     hold(of, at) {
       if (held >= 0) remove(held);
-      held = birth(of,at,rim+.17,0);
+      held = birth(of, at, rim + 0.17, 0);
       aim(at);
       return held;
     },
@@ -157,28 +497,48 @@ export const makeJar: MakeJar = () => {
     drop() {
       if (held < 0) return;
       place[held] = 1;
+      let h = Math.imul(seed ^ id[held], 0x9e3779b1);
+      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+      vx[held] = (0.028 * h) / 2147483648;
       held = -1;
       unrest = 1;
+      still = 0;
     },
     step(dt, heard) {
       ticks += dt * HZ;
-      while (ticks >= 1 - 1e-9) { ticks--; tick(heard); }
+      while (ticks >= 1 - 1e-9) {
+        ticks--;
+        if (still < 42) tick(heard);
+        else for (let i = 0; i < end; i++) if (id[i]) age[i] += 1 / HZ;
+      }
     },
-    pull(cx, cy, strength, radius) { px = cx; py = cy; pull = strength; reach = radius; },
+    pull(cx, cy, strength, radius) {
+      px = cx;
+      py = cy;
+      pull = strength;
+      reach = radius;
+      still = 0;
+    },
     clear,
     save() {
       const jellies = [];
-      for (let i = 0; i < end; i++) if (id[i] && place[i] && place[i] !== 3)
-        jellies.push({kind:kind[i], ring:Array.from(ring.subarray(i*span,(i+1)*span))});
-      return {version:1, jellies};
+      for (let i = 0; i < end; i++)
+        if (id[i] && place[i] && place[i] !== 3)
+          jellies.push({ kind: kind[i], ring: Array.from(ring.subarray(i * span, (i + 1) * span)) });
+      return { version: 1, jellies };
     },
-    load(from) {
+    load(from: JarSave) {
       clear();
       for (const jelly of from.jellies) {
-        let cx = 0, cy = 0;
-        for (let k = 0; k < span; k += 2) { cx += jelly.ring[k]; cy += jelly.ring[k+1]; }
-        birth(jelly.kind,cx/RING,cy/RING,2);
-        top = Math.max(top, cy/RING+RADIUS[jelly.kind]);
+        let cx = 0,
+          cy = 0;
+        for (let k = 0; k < span; k += 2) {
+          cx += jelly.ring[k];
+          cy += jelly.ring[k + 1];
+        }
+        const i = birth(jelly.kind, cx / RING, cy / RING, 2);
+        if (i >= 0) ring.set(jelly.ring, i * span);
+        top = Math.max(top, cy / RING + RADIUS[jelly.kind]);
       }
     },
   };
