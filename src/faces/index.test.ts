@@ -319,8 +319,8 @@ function place(j: Jellies, slot: number, x: number, y: number, kind = 0, width =
 
 test("a quiet pair keep looking through a slow blink while their neighbour sleeps", () => {
   const { j, advance, now } = scene(3);
-  place(j, 0, -.14, .2, 3);
-  place(j, 1, .14, .2, 3);
+  place(j, 0, -RADIUS[3] - .01, .2, 3);
+  place(j, 1, RADIUS[3] + .01, .2, 3);
   place(j, 2, -.14, .4);
   j.press[0] = 1;
   advance(200);
@@ -361,11 +361,11 @@ test("the two smallest clear skin gaps win, with no jelly in two pairs", () => {
 
 test("a sliver of another skin, a wide gap or moving bodies do not promise a match", () => {
   const { j, advance, now } = scene(5);
-  place(j, 0, -.14, .25, 3);
-  place(j, 1, .14, .25, 3);
-  place(j, 2, 0, .308);
-  place(j, 3, -.08, .8);
-  place(j, 4, .08, .8);
+  place(j, 0, -RADIUS[3] - .01, .25, 3);
+  place(j, 1, RADIUS[3] + .01, .25, 3);
+  place(j, 2, 0, .25 + RADIUS[0] - .003);
+  place(j, 3, -1.4 * RADIUS[0], .8);
+  place(j, 4, 1.4 * RADIUS[0], .8);
   advance(120);
   for (const f of now.slice(0, 5)) expect(f.open).toBeLessThan(.04);
   j.id[2] = 0;
@@ -383,8 +383,8 @@ test("a sliver of another skin, a wide gap or moving bodies do not promise a mat
 
 test("the rim and the spill still command both members of a quiet pair", () => {
   const { j, advance, now } = scene(3);
-  place(j, 0, -.14, .25, 3);
-  place(j, 1, .14, .25, 3);
+  place(j, 0, -RADIUS[3] - .01, .25, 3);
+  place(j, 1, RADIUS[3] + .01, .25, 3);
   place(j, 2, .46, JAR.rim);
   advance(90);
   expect(now[1].lookX).toBeLessThan(-.9);
@@ -396,6 +396,69 @@ test("the rim and the spill still command both members of a quiet pair", () => {
   for (const f of now.slice(0,2)) {
     expect(f.lookX).toBeGreaterThan(.8);
     expect(f.open).toBeGreaterThan(.95);
+  }
+});
+
+test("a jelly above the glass stays open under pressure, looks out and back, and relaxes below it", () => {
+  const { j, advance, now } = scene(4);
+  place(j, 0, -.05, JAR.rim - .48 * RADIUS[4], 4);
+  place(j, 1, .33, JAR.rim - .23 * RADIUS[5], 5);
+  place(j, 2, -.38, JAR.rim - .8 * RADIUS[2], 2);
+  place(j, 3, 0, .5, 3);
+  j.press.fill(1);
+  advance(210);
+  let outward = 0, inward = 0;
+  for (let k = 0; k < 360; k++) {
+    advance(1);
+    for (const i of [0, 1]) {
+      expect(now[i].open).toBeGreaterThan(.8);
+      expect(now[i].squint).toBeLessThan(.15);
+      expect(now[i].lookY).toBeLessThan(-.25);
+    }
+    expect(now[1].wide).toBeGreaterThan(now[0].wide);
+    if (now[1].lookX > .45) outward++;
+    if (now[1].lookX < -.7) inward++;
+    expect(now[2].open).toBeLessThan(.04);
+    expect(now[3].open).toBeLessThan(.04);
+  }
+  expect(outward).toBeGreaterThan(45);
+  expect(inward).toBeGreaterThan(45);
+  place(j, 1, .33, .65, 5);
+  place(j, 2, -JAR.width / 2 + .2 * RADIUS[2], j.y[2], 2);
+  advance(200);
+  expect(now[1].open).toBeLessThan(.04);
+  expect(now[2].open).toBeGreaterThan(.8);
+  expect(now[2].wide).toBeGreaterThan(now[0].wide);
+});
+
+test("only two already awake neighbours glance at a high jelly before real danger", () => {
+  const { j, advance, now } = scene(6);
+  place(j, 0, .23, JAR.rim - .02, 2);
+  place(j, 1, .23, 1.03, 1);
+  place(j, 2, .05, 1.13, 0);
+  place(j, 3, .4, 1.04, 3);
+  place(j, 4, -.36, .5, 4);
+  j.id[5] = 0;
+  advance(220);
+  for (let i = 1; i <= 4; i++) expect(now[i].open).toBeLessThan(.04);
+  j.id[5] = 6;
+  j.place[5] = 0;
+  j.y[5] = 1.6;
+  const glanced = new Set<number>();
+  for (let k = 0; k < 360; k++) {
+    j.x[5] = -.4 + .025 * Math.sin(k);
+    advance(1);
+    for (let i = 1; i <= 4; i++) {
+      const dx = j.x[0] - j.x[i], dy = j.y[0] - j.y[i];
+      if (now[i].open > .4 && now[i].lookX * dx + now[i].lookY * dy > .99 * Math.hypot(dx, dy)) glanced.add(i);
+    }
+  }
+  expect([...glanced].sort()).toEqual([1, 2]);
+  j.x[0] = .48;
+  advance(18, .9);
+  for (const i of [1,2,3,4,5]) {
+    expect(now[i].open).toBeGreaterThan(.95);
+    expect(now[i].lookX).toBeGreaterThan(.25);
   }
 });
 
