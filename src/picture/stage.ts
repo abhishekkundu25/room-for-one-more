@@ -43,7 +43,6 @@ void main(){
 export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const gpu = new WebGLRenderer({canvas, alpha: false, antialias: false})
   gpu.autoClear = false
-  gpu.setClearAlpha(0)
   const camera = new Camera()
   const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
   const clouds = new WebGLRenderTarget(1, 1, {depthBuffer: false})
@@ -127,6 +126,8 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
       jelly.geometry.instanceCount = halos.geometry.instanceCount = bodies.count
+      // Context restoration resets the clear alpha to one, which means a full field of juice.
+      gpu.setClearAlpha(0)
       gpu.setRenderTarget(lights)
       gpu.clear()
       gpu.render(halos, camera)

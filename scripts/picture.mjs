@@ -1,8 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
+import { sequence } from './picture-peak.mjs'
 import { chromium, webkit } from './silent.mjs'
 
-const dir = '.builds/08'
+const dir = '.builds/14'
 const outDir = dir + '/build'
 await build({ logLevel: 'warn', build: { outDir, rollupOptions: { input: 'scripts/picture.html' } } })
 const server = await preview({ build: { outDir }, preview: { port: 5730, strictPort: true, host: '127.0.0.1' } })
@@ -16,6 +17,7 @@ try {
     process.exitCode = 1
   })
   page.on('console', (m) => {
+    if (m.type() === 'error') process.exitCode = 1
     if (m.type() !== 'debug') console.log(m.text())
   })
   await page.addInitScript(() => {
@@ -73,6 +75,15 @@ try {
           throw Error('Frame')
       })
       await page.screenshot({ path: dir + '/' + width + '.png', scale: 'css' })
+      await page.evaluate(() => {
+        jar.float(true)
+        game.state.floats = 6
+        picture.hear({ kind: 'float', on: true, seconds: 7, merges: 0 })
+        step(58)
+        draw(0.6)
+        if (picture.onScreen(0, 1.64).y < 0 || picture.onScreen(0.54, -0.08).y > innerHeight) throw Error('Float frame')
+      })
+      await page.screenshot({ path: dir + '/sky-' + width + '.png', scale: 'css' })
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -97,9 +108,16 @@ try {
     })
   }
   if (process.argv.includes('motion')) {
-    for (const name of ['melt', 'small', 'out', 'secret', 'land', 'beads']) {
+    for (const name of ['melt', 'small', 'out', 'secret', 'land']) {
       const url = await page.evaluate(sheet, name)
       await writeFile(dir + '/' + name + '.png', Buffer.from(url.split(',')[1], 'base64'))
+    }
+  }
+  if (process.argv.includes('peak')) {
+    for (const name of ['ordinary', 'splash', 'float', 'great', 'bang', 'pool']) {
+      const images = await page.evaluate(sequence, name)
+      for (const [key, url] of Object.entries(images))
+        await writeFile(dir + '/' + key + '.png', Buffer.from(url.split(',')[1], 'base64'))
     }
   }
   if (process.argv.includes('bench')) {
@@ -116,10 +134,9 @@ function sheet(name) {
     src = document.querySelector('canvas')
   const out = name === 'out',
     secret = name === 'secret',
-    beads = name === 'beads',
     melt = name === 'melt'
-  const w = out ? 195 : beads ? 350 : 260,
-    h = out ? 422 : beads ? 270 : 160
+  const w = out ? 195 : 260,
+    h = out ? 422 : 160
   sheet.width = 4 * w
   sheet.height = 4 * h
   const ctx = sheet.getContext('2d')
@@ -150,20 +167,20 @@ function sheet(name) {
     ])
     step(5)
   }
-  if (name === 'land' || beads) {
+  if (name === 'land') {
     jar.clear()
     jar.hold(4, 0)
     jar.drop()
-    step(beads ? 37 : 33)
+    step(33)
   }
   for (let i = 0; i < 16; i++) {
     if (secret) picture.hear({ kind: 'secret', x: 0, y: 0.55, progress: (i + 1) / 16 })
-    const frames = out ? 10 : secret ? 3 : beads ? (i < 6 ? 2 : 11) : 1
+    const frames = out ? 10 : secret ? 3 : 1
     for (let k = 0; k < frames; k++) {
       step(1)
       draw()
     }
-    const p = picture.onScreen(0, secret ? 0.55 : beads ? 0.18 : name === 'small' ? 0.087 : r)
+    const p = picture.onScreen(0, secret ? 0.55 : name === 'small' ? 0.087 : r)
     if (out) {
       const j = jar.jellies
       const at = picture.onScreen(j.x[0], j.y[0])
@@ -172,7 +189,7 @@ function sheet(name) {
       if (Math.abs(picture.jarX(at.x) - j.x[0]) > 1e-6 || Math.abs((floor - at.y) / scale - j.y[0]) > 1e-6)
         throw Error('Press drift during spill')
       ctx.drawImage(src, (i % 4) * w, Math.floor(i / 4) * h, w, h)
-    } else if (name === 'small' || beads)
+    } else if (name === 'small')
       ctx.drawImage(src, 2 * p.x - w / 2, 2 * p.y - h / 2, w, h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
     else ctx.drawImage(src, 2 * p.x - w, 2 * p.y - h, 2 * w, 2 * h, (i % 4) * w, Math.floor(i / 4) * h, w, h)
   }
@@ -189,15 +206,31 @@ async function bench() {
     gpu = []
   scene('full')
   load(Array.from({ length: 60 }, (_, i) => [i % 3, ((i % 8) - 3.5) * 0.12, 0.08 + Math.floor(i / 8) * 0.15]))
-  draw()
+  const juice = makeJuice(81)
+  for (let i = 0; i < 24; i++) {
+    juice.hear(
+      { kind: 'merge', x: ((i % 5) - 2) * 0.162, y: 0.1 + Math.floor(i / 5) * 0.22, of: 7 + (i % 3), slot: 0 },
+      jar.jellies,
+    )
+  }
+  if (juice.end !== 600) throw Error('Peak load needs 600 drops')
+  game.state.floats = 6
+  jar.float(true)
+  jar.grab(-0.42, 0.08)
+  jar.drag(-0.14, 0.44)
+  jar.grab(0.42, 0.08, 1)
+  jar.drag(0.28, 0.7, 1)
+  if (jar.jellies.bands.some((b) => b.slot < 0)) throw Error('Peak load needs both grips')
+  const render = () => picture.draw(1 / 60, game, faces, juice)
+  for (let i = 0; i < 36; i++) render()
   finish()
   for (let batch = 0; batch < 11; batch++) {
     await new Promise((resolve) => requestAnimationFrame(resolve))
-    picture.hear({ kind: 'land', slot: 0, x: 0, y: 0.4, force: 1 })
+    picture.hear({ kind: 'merge', of: 7, slot: 0, x: 0, y: 0.4 })
     const query = timer && gl.createQuery()
     if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
     const start = performance.now()
-    for (let frame = 0; frame < 16; frame++) draw()
+    for (let frame = 0; frame < 16; frame++) render()
     if (query) gl.endQuery(timer.TIME_ELAPSED_EXT)
     finish()
     times.push(+((performance.now() - start) / 16).toFixed(2))
@@ -209,9 +242,10 @@ async function bench() {
       gl.deleteQuery(query)
     }
   }
+  if (longest > 20000 || textures > 12 || gl.getError() !== 0) throw Error('Peak rendering failure')
   gpu.sort((a, b) => a - b)
   times.sort((a, b) => a - b)
-  return { size: [canvas.width, canvas.height], longest, textures, gpu, times, error: gl.getError() }
+  return { size: [canvas.width, canvas.height], longest, textures, gpu, times }
 }
 
 async function restore() {
@@ -238,5 +272,12 @@ async function restore() {
   const p = picture.onScreen(0.04, JAR.rim + 0.17)
   gl.readPixels(Math.round(p.x * 2), canvas.height - Math.round(p.y * 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf)
   if (gl.getError() !== 0 || buf[0] < 100) throw Error('Hand missing after restore ' + buf)
-  return 'Hand visible after context restore'
+  const dry = buf.slice()
+  const juice = makeJuice(23)
+  juice.hear({ kind: 'merge', of: 7, x: 0, y: 0.24, slot: 0 }, jar.jellies)
+  picture.draw(0, game, faces, juice)
+  gl.readPixels(Math.round(p.x * 2), canvas.height - Math.round(p.y * 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf)
+  if (!juice.end || dry.some((c, i) => Math.abs(c - buf[i]) > 2))
+    throw Error('Juice obscures dry hand after restore ' + dry + ' vs ' + buf)
+  return 'Hand stays clear above a splash after context restore'
 }

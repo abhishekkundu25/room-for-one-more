@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { build, preview } from 'vite'
 import { chromium } from './silent.mjs'
 
-const outDir = '.builds/08/game'
+const outDir = '.builds/14/game'
 await build({ logLevel: 'warn', build: { outDir } })
 const files = [
   'index.html',
@@ -29,7 +29,7 @@ try {
   await page.goto('http://127.0.0.1:5730/')
   console.log(await page.evaluate(play))
   await page.waitForTimeout(450)
-  await page.screenshot({ path: '.builds/08/end.png', scale: 'css' })
+  await page.screenshot({ path: '.builds/14/end.png', scale: 'css' })
 } finally {
   await browser?.close()
   await server.close()
@@ -37,7 +37,8 @@ try {
 
 async function play() {
   const canvas = document.querySelector('#jar'),
-    end = document.querySelector('#end')
+    end = document.querySelector('#end'),
+    star = document.querySelector('#star')
   const gl = canvas.getContext('webgl2'),
     pixel = new Uint8Array(4)
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
@@ -50,17 +51,24 @@ async function play() {
     frames = 0,
     worst = 0,
     attempts = 0,
+    floats = 0,
     seed = 8,
     next = last
   while (end.hidden && last - first < 55000) {
     if (last >= next) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       canvas.dispatchEvent(
-        new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 720 + 490 * (seed / 2 ** 32 - 0.5) }),
+        new PointerEvent('pointermove', {
+          pointerType: 'mouse',
+          clientX: floats || last - first > 25000 ? 930 : 720 + 490 * (seed / 2 ** 32 - 0.5),
+        }),
       )
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+      if (!star.hidden && !floats) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))
+        floats++
+      } else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
       attempts++
-      next = last + 490
+      next = last + 340
     }
     const now = await frame()
     if (now - last > 25) late++
@@ -68,5 +76,5 @@ async function play() {
     last = now
     frames++
   }
-  return { first, frames, late, worst, attempts, over: !end.hidden, width: canvas.width }
+  return { first, frames, late, worst, attempts, floats, over: !end.hidden, width: canvas.width }
 }

@@ -13,6 +13,7 @@
 </style>
 <canvas></canvas>
 <script type="module">
+  import { makeJuice } from '../src/juice'
   import { makeGame } from '../src/rules'
   import { makeJar } from '../src/jar'
   import { makeFaces } from '../src/faces'
@@ -51,6 +52,7 @@
   function scene(name, density = 2) {
     picture.resize(innerWidth, innerHeight, density)
     jar.clear()
+    game.state.floats = game.state.juice = 0
     picture.draw(0, { jar, state: { phase: 'ready', drops: 0 } }, faces)
     if (name === 'full') {
       load([
@@ -110,5 +112,5 @@
     }
     showPile(devicePixelRatio)
   }
-  Object.assign(window, { pile, picture, jar, draw, step, load, scene, JAR, RADIUS })
+  Object.assign(window, { pile, makeJuice, game, faces, picture, jar, draw, step, load, scene, JAR, RADIUS })
 </script>
