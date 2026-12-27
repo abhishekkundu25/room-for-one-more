@@ -1,6 +1,8 @@
 import { RING, type Faces, type Game } from "../contract";
 
-// Only the picture sees the old pile. The real jar is ready for a drop straight away.
+export const POUR_TIME = .35;
+
+// Only the picture sees the old pile. The player can aim in the new jar right away.
 export function pour(game: Game, faces: Faces) {
   const live = game.jar.jellies;
   const pile = structuredClone(live);
@@ -22,7 +24,7 @@ export function pour(game: Game, faces: Faces) {
     scene, eyes,
     step(dt: number) {
       time += dt;
-      if (time >= .35 || live.end !== 1) return false;
+      if (time >= POUR_TIME || live.end !== 1) return false;
       for (let i = 0; i < pile.end; i++) {
         if (!pile.id[i] || i === hand) continue;
         const dy = (pile.vy[i] - 22 * dt) * dt;

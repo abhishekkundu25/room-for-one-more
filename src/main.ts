@@ -12,7 +12,7 @@ import { threePairs } from "./page/star";
 import { hand } from "./page/hand";
 import { clearAwards, complete, discover, gain, payout, praise } from "./page/awards";
 import { photo } from "./page/photo";
-import { pour } from "./page/pour";
+import { pour, POUR_TIME } from "./page/pour";
 import { points } from "./page/points";
 import { focusRing } from "./page/focus";
 import { mini } from "./page/mini";
@@ -51,6 +51,7 @@ const controls = hand(canvas, game, picture, () => start(game.state.mode), toggl
 
 const star = el("star"), lesson = el("lesson");
 el("bonus").textContent = "×" + STAR_BONUS;
+let taughtDirect = keep.get("direct") === "1";
 let learning = keep.get("floated") !== "1";
 let seen = Number(keep.get("stars") ?? (learning ? 0 : 1));
 function note(text: string, temporary = false) {
@@ -150,7 +151,7 @@ el("keep").onclick = () => drawer.close();
 el("today").onclick = () => changeMode("today");
 el("free").onclick = () => changeMode("free");
 el("new").onclick = () => start(game.state.mode);
-el("again").onclick = () => start(game.state.mode);
+el("again").onclick = () => start(game.state.mode, POUR_TIME);
 el("collection").onclick = () => {
   controls.cancel();
   el("kinds").replaceChildren(...LOOKS.map(({ name }, i) => {
@@ -209,9 +210,9 @@ function show() {
   el("best").textContent = points(game.state.best);
   preview(game.state.next);
 }
-function start(mode: Mode) {
+function start(mode: Mode, delay = 0) {
   drawer.close();
-  controls.reset();
+  controls.reset(delay);
   clearAwards();
   juice.clear();
   leaving = game.state.phase === "over" && !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -261,6 +262,11 @@ function hear(event: GameEvent) {
     if (ticks && touched) navigator.vibrate(8 + 2 * event.of);
     el("score").hidden = false;
     gain(event, picture, !!game.state.floats);
+    if (!taughtDirect && event.times === 3 && !game.state.floats) {
+      note("Straight onto its match: ×3", true);
+      taughtDirect = true;
+      keep.set("direct", "1");
+    }
     if (!el("goal").hidden) {
       el("goal").hidden = true;
       keep.set("learned", "1");
@@ -304,6 +310,7 @@ function draw(time: number) {
   if (!paused()) {
     controls.step(dt);
     game.step(dt, hear);
+    next.classList.toggle("queued", controls.queued);
     invite();
     faces.step(dt, game.jar.jellies, game.state.danger);
     juice.step(dt * (game.state.pace ?? 1), game.jar.jellies, !!game.state.floats);

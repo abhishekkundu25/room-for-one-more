@@ -2,9 +2,9 @@
 
 Move over the glass and click, touch anywhere and release, or aim with the left and right arrows and press Space. R starts again in the same mode. M toggles all sound. Tab reaches the jar, shelf and settings, then the actions available in each. Escape closes either drawer. The keyboard focus ring follows the jelly in hand. Free and Today start immediately until the second drop and after the game ends. Switching during a longer run asks before discarding it.
 
-A tap or Space while a jelly falls reserves the next drop at that spot for up to 600 ms. Another tap replaces it. A pause, restart, float or loss of focus cancels it. A merge after reloading a saved game can vibrate only after the first touch ends on this visit.
+A tap or Space while a jelly falls reserves the next drop at that spot for up to 600 ms. A gold ring around Next marks this one waiting drop. Another tap replaces it. A pause, restart, float or loss of focus cancels it. A merge after reloading a saved game can vibrate only after the first touch ends on this visit.
 
-Next uses the jar’s scale where it fits. On portrait phones the title gives way to a larger preview after the first drop. On tighter screens all five diameters shrink in the same proportion. A tap on Again starts the new game immediately. For 0.35 seconds the picture also shows the old pile falling away, unless reduced motion is on. Only the new game sees input and scores.
+Next uses the jar’s scale where it fits. On portrait phones the title gives way to a larger preview after the first drop. On tighter screens all five diameters shrink in the same proportion. A tap on Again starts the new game immediately. For 0.35 seconds you can aim but a second tap cannot drop the first jelly. The old pile falls away during this time unless reduced motion is on. Only the new game sees input and scores.
 
 The opening goal wraps between sentences on a narrow phone. The first score retires it. A discovery lasts one second and waits its turn if two arrive together. The game keeps going. Opening a drawer pauses play. A hidden tab cancels the frame request and starts again without counting the hidden time.
 
@@ -28,7 +28,7 @@ node scripts/page.mjs 768- 1440-
 node scripts/page.mjs revisit
 ```
 
-The revisit check queues two matching drops 200 ms apart, reloads while the second falls and checks the score and a simulated vibration device. It also tries both responses to the mode change. The script advances the browser frame callback in 50 ms steps to play whole games quickly. CSS animations, the audio device clock and system dialogs do not follow this clock. Use the runs for behaviour, not frame rate or judging chains from a still. Screenshots go to `.builds/04/`. The six-digit check changes the displayed total briefly after the game has finished. No test sends a file. The share method is replaced before the game loads.
+The revisit check queues two matching drops 200 ms apart, reloads while the second falls and checks the score and a simulated vibration device. It also checks that the direct hit lesson appears once across reloads and tries both responses to the mode change. The script advances the browser frame callback in 50 ms steps to play whole games quickly. CSS animations, the audio device clock and system dialogs do not follow this clock. Use the runs for behaviour, not frame rate or judging chains from a still. Screenshots go to `.builds/04/`. The six-digit check changes the displayed total briefly after the game has finished. No test sends a file. The share method is replaced before the game loads.
 
 Run `node scripts/page-art.mjs` after changes to colours or lighting. It uses the game renderer and the silent browser to print the portraits, home screen icons and preview in `public/`. Rebuild after printing.
 
@@ -45,7 +45,7 @@ Tap the star beside Next, or press F or Up. It works while a jelly falls. The st
 
 While floating, take a jelly with the mouse or use up to two fingers. The jar chooses the target for both the halo and the grab. Let go to throw. With keys, the ring starts near the centre. The arrows choose a neighbour and Space throws the selected jelly towards its nearest match, at most once every 0.45 seconds. A jelly with no match shivers. A throw can be blocked.
 
-Each merge shows its base points and multiplier. The full award includes any extra chain points. During a float the growing number counts merges. When gravity returns, the whole sum including any clear bonus moves into the score. With reduced motion the sum stays still and fades.
+Each merge shows its base points and multiplier. A line explains the first direct ×3 once. A third match in a float has its own ×3 and does not trigger that line. The full award includes any extra chain points. During a float the growing number counts merges. When gravity returns, the whole sum including any clear bonus moves into the score. With reduced motion the sum stays still and fades.
 
 On a wide screen praise appears beside the glass. On phones the words take turns with completed feats if they need the same space. The next feat appears at the end. The gap to the best appears only from 60% of the best onwards. Reduced motion skips star rocking, stretching letters and flying gains.
 

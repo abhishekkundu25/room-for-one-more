@@ -182,13 +182,15 @@ function taps() {
 }
 
 it.each([.1, .2, .3, .4])("keeps a tap %.1f s later in its own place even when the mouse moves", dt => {
-  const { canvas, game, finger, drops, tick, tap } = taps();
+  const { canvas, game, controls, finger, drops, tick, tap } = taps();
   tap(300);
   tick(dt);
   tap(250);
   canvas.onpointermove!({ ...finger, pointerType: "mouse" });
   expect(game.state.drops).toBe(1);
+  expect(controls.queued).toBe(true);
   tick(.45 - dt);
+  expect(controls.queued).toBe(false);
   expect(drops).toEqual([0, -.25]);
 });
 
@@ -209,6 +211,7 @@ it("remembers only the last tap, and drops nothing after a pause or expiry", () 
   tick(.1);
   tap(250);
   now.mockReturnValue(1601);
+  expect(controls.queued).toBe(false);
   tick(.35);
   now.mockRestore();
   expect(drops).toEqual([0, .25, 0]);
@@ -245,4 +248,20 @@ it("only counts a match involving a jelly picked up in this float", () => {
   expect(controls.hit(0, 1)).toBe(true);
   controls.land();
   expect(controls.hit(0, 1)).toBe(false);
+});
+
+it("lets the first jelly move during replay but ignores a second tap on Again", () => {
+  const { game, controls, tick, tap, drops } = taps();
+  const aim = vi.spyOn(game, "aim");
+  controls.reset(.35);
+  tick(.06);
+  tap(250);
+  expect(aim).toHaveBeenLastCalledWith(-.25);
+  tick(.28);
+  tap(350);
+  expect(game.state.drops).toBe(0);
+  tick(.01);
+  tap(325);
+  tick(.7);
+  expect(drops).toEqual([.125]);
 });

@@ -3,7 +3,7 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
-  let queuedX = 0, expires = 0, landing = 0;
+  let queuedX = 0, expires = 0, landing = 0, replay = 0;
   const thrown = new Set<number>();
   const keys = arrows(game.jar);
   const fingers = [-1, -1];
@@ -31,7 +31,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     last = at;
   }
   function drop() {
-    if (landing > 1e-9) return;
+    if (landing > 1e-9 || replay > 1e-9) return;
     if (game.state.phase === "falling") {
       queuedX = x;
       expires = performance.now() + 600;
@@ -192,15 +192,22 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   return {
     cancel, float, ready,
     get hover() { return hover; },
+    get queued() { return expires > 0 && performance.now() < expires; },
     hit(a: number, b: number) { return thrown.has(j.id[a]) || thrown.has(j.id[b]); },
     land() {
       cancel();
       thrown.clear();
       landing = .4;
     },
-    reset() { cancel(); thrown.clear(); landing = x = 0; },
+    reset(delay = 0) {
+      cancel();
+      thrown.clear();
+      landing = x = 0;
+      replay = delay;
+    },
     step(dt: number) {
       landing = Math.max(0, landing - dt);
+      replay = Math.max(0, replay - dt);
       const selected = keys.step(dt);
       if (game.state.floats) point(selected);
       if (direction) aim(x + direction * dt * .8);

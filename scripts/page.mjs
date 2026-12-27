@@ -15,9 +15,9 @@ function clock() {
   const frames = new Map();
   window.requestAnimationFrame = f => { frames.set(++next, f); return next; };
   window.cancelAnimationFrame = id => frames.delete(id);
-  window.advance = count => {
+  window.advance = (count, ms = 50) => {
     for (let i = 0; i < count; i++) {
-      time += 50;
+      time += ms;
       const callbacks = [...frames.values()];
       frames.clear();
       for (const f of callbacks) f(time);
@@ -102,13 +102,20 @@ async function play(browser, name, width, height, touch) {
     await click("save");
     await (await download).saveAs(out + "/" + name + "-photo.png");
   }
+  const again = await page.locator("#again").boundingBox();
   const before = performance.now();
   if (touch) await page.locator("#again").tap({ force: true });
   else await page.keyboard.press("Enter");
   await advance(1);
   const elapsed = Math.round(performance.now() - before);
   assert.ok(elapsed < 1000);
-  if (touch) assert.equal(await page.locator("#jar").evaluate(el => getComputedStyle(el).outlineStyle), "none");
+  if (touch) {
+    assert.equal(await page.locator("#jar").evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    await page.evaluate(() => advance(1, 10));
+    await page.touchscreen.tap(again.x + again.width / 2, again.y + again.height / 2);
+    await advance(14);
+    assert.ok(await page.locator("#name:not(.melt)").isVisible(), "tapping Again twice must leave the first jelly in hand");
+  }
   assert.equal(await page.locator("#score").textContent(), "0");
   assert.equal(await page.locator("#best").textContent(), score);
   assert.ok(!await page.locator("#end").isVisible());
@@ -150,7 +157,7 @@ async function star(browser, name) {
   const button = page.locator("#star"), lesson = page.locator("#lesson");
   await advance(2);
   let drops = 0;
-  while (!await lesson.isVisible() && drops < 90) {
+  while (!await page.getByText("Tap the star: everything floats", { exact: true }).isVisible() && drops < 90) {
     await page.touchscreen.tap(100 + 95 * (drops++ % 3), 550);
     if (await advance(12)) break;
   }
@@ -236,17 +243,26 @@ async function revisit(browser, name) {
   await tap();
   await advance(4);
   await tap();
-  await advance(5);
+  await advance(1);
+  assert.ok(await page.locator("#next i.queued").isVisible());
+  await advance(4);
+  assert.ok(!await page.locator("#next i.queued").isVisible());
   assert.equal(await score(), "0");
   await page.reload();
   await advance(30);
   assert.notEqual(await score(), "0", "the queued tap should complete a pair after reload");
   assert.equal(await page.evaluate(() => window.ticks), 0);
+  assert.equal(await page.locator("#lesson").innerText(), "Straight onto its match: ×3");
+  await page.waitForTimeout(220);
+  await page.screenshot({ path: out + "/" + name + "-direct.png" });
+  await page.reload();
+  await advance(2);
   await tap();
   await advance(10);
   await tap();
   await advance(32);
   assert.ok(await page.evaluate(() => window.ticks > 0), "first touch enables vibration");
+  assert.ok(!await page.locator("#lesson").isVisible(), "the direct hit lesson is only shown once");
   const before = await score();
   await click("settings");
   await click("today");

@@ -350,6 +350,12 @@ body:has(#end:not([hidden])) header { visibility: hidden }
 
 #next { position: relative }
 #next i { width: var(--preview) }
+#next i.queued {
+  border-radius: 50%;
+  outline: 3px solid #ffdf98;
+  outline-offset: 3px;
+  box-shadow: 0 0 18px #ffae5499;
+}
 @media (orientation: landscape) and (min-height: 481px) {
   header { align-items: flex-start }
   #next { min-height: 60px }
