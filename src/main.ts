@@ -148,6 +148,7 @@ function changeMode(mode: Mode) {
 }
 el("settings").onclick = () => {
   controls.cancel();
+  game.save?.();
   const today = game.state.mode === "today";
   el("options").hidden = false;
   el("switch").hidden = true;
@@ -164,6 +165,7 @@ el("again").onclick = () => start(game.state.mode, POUR_TIME);
 let album: ReturnType<typeof makeAlbum> | undefined;
 el("collection").onclick = () => {
   controls.cancel();
+  game.save?.();
   album ??= makeAlbum(shelf, game.state, picture, () => picture.draw(0, game, faces, juice), resume);
   album.open();
 };
@@ -375,6 +377,7 @@ window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   cancelAnimationFrame(frame);
   controls.cancel();
+  if (document.hidden) game.save?.();
   last = frame = 0;
   sound.mute(document.hidden || muted);
   for (const animation of document.getAnimations()) {
@@ -383,6 +386,7 @@ document.addEventListener("visibilitychange", () => {
   }
   resume();
 });
+window.addEventListener("pagehide", () => game.save?.());
 resize();
 show();
 draw(0);

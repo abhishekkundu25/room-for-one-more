@@ -60,7 +60,8 @@ async function album(browser, name) {
   await shot("resume");
   await page.locator("#score").waitFor({ state: "visible" });
   assert.equal(JSON.parse(await saved()).run.drops, 2);
-  assert.ok(JSON.parse(await saved()).run.total > 0);
+  // Points gather for two seconds before they are written.
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("room.game")).run.total > 0, null, { timeout: 2500 });
 
   // Show the same album a returning player with every discovery sees.
   await page.evaluate(() => {

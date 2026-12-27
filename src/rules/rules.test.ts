@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { makeJar } from "../jar/index.ts";
-import { JAR, RADIUS, RING, type GameEvent, type JarEvent, type Keep, type MakeJar } from "../contract.ts";
+import { JAR, RADIUS, RING, type Game, type GameEvent, type JarEvent, type Keep, type MakeGame, type MakeJar } from "../contract.ts";
 import { flat } from "./flat.ts";
-import { makeGame } from "./index.ts";
+import { makeGame as make } from "./index.ts";
 
 function memory(): Keep {
   const entries = new Map<string, string>();
   return { get: name => entries.get(name) ?? null, set: (name, value) => entries.set(name, value) };
 }
+
+// A page that closes writes what is still waiting. Opening the next one on the same storage closes the last.
+const pages = new WeakMap<Keep, Game>();
+const makeGame: MakeGame = (jar, keep, now) => {
+  pages.get(keep)?.save?.();
+  const game = make(jar, keep, now);
+  pages.set(keep, game);
+  return game;
+};
 
 const today = () => new Date(2026, 11, 27);
 const ignore = () => {};
@@ -146,6 +155,25 @@ describe("what stays", () => {
     game.drop();
     expect(makeGame(flat, keep, today).state.drops).toBe(1);
     expect(keep.get("game-v1")).toBe(old);
+  });
+
+  it("writes a chain once in two seconds, and what is left as soon as the page closes", () => {
+    let writes = 0;
+    const keep = memory(), run = scene({ get: keep.get, set(name, value) { writes++; keep.set(name, value); } });
+    const total = () => JSON.parse(keep.get("game")!).run.total;
+    run.game.drop();
+    run.step(.45);
+    writes = 0;
+    for (let i = 0; i < 60; i++) run.step(1 / 60, merge(0));
+    expect(writes).toBe(0);
+    expect(total()).toBe(0);
+    run.game.save?.();
+    expect(writes).toBe(1);
+    expect(total()).toBe(run.game.state.total);
+    run.game.save?.();
+    expect(writes).toBe(1);
+    for (let i = 0; i < 150; i++) run.step(1 / 60, merge(0));
+    expect(writes).toBe(2);
   });
 
   it("does not duplicate a dropped jelly on reload", () => {
@@ -495,6 +523,7 @@ describe("the star", () => {
   it("recovers completed goals from the shelf and unfinished game in an older save", () => {
     const keep = memory(), a = scene(keep);
     a.step(.1, merge(1), merge(1), merge(6));
+    a.game.save?.();
     const old = JSON.parse(keep.get("game")!);
     delete old.records;
     delete old.feats;

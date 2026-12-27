@@ -59,7 +59,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   const grab = jar.grab?.bind(jar);
   if (grab) jar.grab = (x, y, finger) => {
     const slot = grab(x, y, finger);
-    if (slot >= 0 && grace) { grace = 0; save(); }
+    if (slot >= 0 && grace) { grace = 0; unsaved = true; }
     return slot;
   };
   let visit = 0, hand: Guest = 0, gold = 0;
@@ -67,8 +67,12 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   let held = -1, dropped = -1, aim = 0, direct = false;
   let secret = 0, cx = 0, cy = 0;
   let heard: (event: GameEvent) => void;
+  // A chain or a float changes something many times a second, and each time the whole jar is written.
+  let unsaved = false, sinceSave = Infinity;
 
   function save() {
+    unsaved = false;
+    sinceSave = 0;
     const { mode, best, total, drops, holds, next } = state;
     const run = out < 0 ? {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
@@ -283,6 +287,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   }
 
   function advance(dt: number) {
+    sinceSave += dt;
     goals.step(dt, heard);
     if (state.phase === "over") {
       jar.step(dt, heard);
@@ -299,8 +304,6 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     silence = Math.max(0, silence - dt);
     jar.step(elapsed, listen);
     let changed = before !== state.total;
-    const remaining = Math.ceil(state.floats);
-    const readingBefore = Math.ceil(grace);
     const clear = state.floats > 0 && !pairs(jar);
     if (clear) {
       grace = 0;
@@ -320,7 +323,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       else if (merges) word(merges === 1 ? "One merge!" : merges + " merges!", 0, .75, 3);
       ground = chain = 0;
     }
-    if (Math.ceil(state.floats) !== remaining || Math.ceil(grace) !== readingBefore) changed = true;
+    if (state.floats) changed = true;
     if (praise && (pause -= elapsed) <= 0 && !jar.jellies.mate.some((mate, i) => mate >= 0 && jar.jellies.id[i])) {
       finishWord(heard);
     }
@@ -363,7 +366,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       changed = true;
     }
     if (settle > 0 && (settle -= dt) <= 0) changed = true;
-    if (changed) save();
+    if (changed) unsaved = true;
+    if (unsaved && sinceSave >= 2) save();
   }
 
   if (saved?.run) {
@@ -373,6 +377,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
 
   return {
     jar, state, start, float,
+    save() { if (unsaved) save(); },
     aim(at) {
       if (out >= 0 || !Number.isFinite(at)) return;
       x = Math.max(-.5, Math.min(.5, at));

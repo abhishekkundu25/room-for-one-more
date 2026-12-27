@@ -193,6 +193,8 @@ export interface State {
   readonly feat?: { readonly text: string; readonly done: number; readonly of: number } | null;
 }
 export interface Game {
+  /** Keeps what has not been written yet. For a page that may not come back. */
+  save?(): void;
   /** Uses the star. Does nothing without one. */
   float?(): void;
 }
