@@ -127,29 +127,30 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     event.y = y[i];
     event.force = Math.min(1, speed / 4);
     heard(event);
-    const kick = give * Math.min(speed, 4) * 0.056 * frequency(radius[i]);
+    const kick = give * Math.min(speed, 4) * 0.119 * frequency(radius[i]);
     da[i] -= kick * (nx * nx - ny * ny);
     db[i] -= kick * 2 * nx * ny;
   }
 
   // The two components of a standing wave with two bulges, in world space.
   function frequency(r: number) {
-    return 0.28 * Math.sqrt(0.1 / r);
+    return 0.335 * Math.sqrt(0.1 / r);
   }
   function advance(i: number) {
     if (joinedArea[i]) {
       const t = Math.min(1, age[i] / 0.35);
       const rest = RADIUS[kind[i]];
-      radius[i] = Math.sqrt(joinedArea[i] + (rest * rest - joinedArea[i]) * t * t * (3 - 2 * t));
+      const pulse = 1 + give * 0.082 * 16 * t * t * (1 - t) * (1 - t);
+      radius[i] = pulse * Math.sqrt(joinedArea[i] + (rest * rest - joinedArea[i]) * t * t * (3 - 2 * t));
       if (t === 1) joinedArea[i] = 0;
     }
     const r = radius[i],
       f = frequency(r);
-    const sag = place[i] === 1 ? 0 : Math.min(0.065, r * r * 1.2) * give;
-    da[i] = (da[i] - f * f * (a[i] - sag)) * (1 - 0.39 * f);
-    db[i] = (db[i] - f * f * b[i]) * (1 - 0.39 * f);
-    a[i] = clamp(a[i] + da[i], 0.24);
-    b[i] = clamp(b[i] + db[i], 0.24);
+    const sag = place[i] === 1 ? -0.085 * give : Math.min(0.065, r * r * 1.2) * give;
+    da[i] = (da[i] - f * f * (a[i] - sag)) * (1 - 0.192 * f);
+    db[i] = (db[i] - f * f * b[i]) * (1 - 0.192 * f);
+    a[i] = clamp(a[i] + da[i], 0.4);
+    b[i] = clamp(b[i] + db[i], 0.4);
     const angle = clamp(spin[i] / HZ, 0.1);
     turn[i] += angle;
     const inv = 1 / Math.sqrt(1 + angle * angle);
@@ -159,6 +160,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     spin[i] *= 0.94;
     vx[i] *= 0.996;
     vy[i] -= 7 / HZ;
+    if (y[i] < 1.25 * r && age[i] - last[i] > 0.025 && age[i] - last[i] < 0.075 && da[i] < 0) vy[i] += give * 0.19;
     if (pull && kind[i] < 5 && place[i] === 2 && mate[i] < 0) {
       const dx = px - x[i],
         dy = py - y[i],
@@ -234,9 +236,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (j >= 0) impact(j, nx, ny, speed * (1 - w), heard);
     }
     weight[k] = w;
-    const load = give * (j < 0 && ny === -1 ? Math.min(0.145, r * 0.6) * r : Math.min(0.06, r * s * 1.5) * (r + s));
+    const load = give * (j < 0 && ny === -1 ? Math.min(0.145, r * 0.6) * r : 0.087 * (r + s));
     const dent = joined || depth < 0 ? depth : Math.max(depth * 0.03, depth - load);
-    softness[k] = joined ? 0.38 : give * 0.82 * clamp(Math.max(0.06, 1 - dent / (0.185 * (r + s))), 1);
+    softness[k] = joined ? 0.38 : give * 1.04 * clamp(Math.max(0.06, 1 - dent / (0.195 * (r + s))), 1);
 
     normal[k] = tangent[k] = 0;
     bias[k] = clamp(dent * HZ * (joined ? 0.23 : 0.55 - 0.32 * give), joined ? 1.6 : 0.68);
@@ -351,12 +353,14 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function shape(i: number) {
     const r = radius[i],
       start = i * RING;
+    const amp = a[i] * a[i] + b[i] * b[i];
     let scale = 1 + swell[i],
       squeeze = 0;
     for (let k = 0, p = start; k < RING; k++, p++) {
       const nx = raysX[p],
         ny = raysY[p];
-      const wave = r * (1 + a[i] * (nx * nx - ny * ny) + 2 * b[i] * nx * ny);
+      const strain = a[i] * (nx * nx - ny * ny) + 2 * b[i] * nx * ny;
+      const wave = (r * (1 - amp)) / Math.sqrt(1 + amp - 2 * strain);
       free[k] = neck[i] ? wave + (lobe[p] - wave) * neck[i] : wave;
       squeeze = Math.max(squeeze, 1 - limit[p] / r);
     }
@@ -377,9 +381,9 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       // Near a jam, just one free ray can make the Newton slope vanish. Bound the relative correction.
       scale = Math.max(0.58, Math.min(1.45, scale * (1 + (RING * r * r - area) / Math.max(slope, area))));
     }
-    swell[i] += (Math.min(0.24, scale - 1) - swell[i]) * 0.15;
+    swell[i] += (Math.min(0.245, scale - 1) - swell[i]) * 0.15;
     press[i] += (Math.min(1, squeeze * 3.5) - press[i]) * 0.19;
-    neck[i] = Math.max(0, neck[i] - 0.055);
+    neck[i] = Math.max(0, neck[i] - 0.045);
     for (let k = 0, p = start; k < RING; k++, p++) {
       const dx = raysX[p] * length[k],
         dy = raysY[p] * length[k];
@@ -449,7 +453,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       joinedArea[slot] = (area + lobe[start] * lobe[start + RING - 1]) / RING;
       radius[slot] = Math.sqrt(joinedArea[slot]);
       spin[slot] = (r * r * omega + orbit) / joinedArea[slot];
-      const q = (give * 0.2) / (ex * ex + ey * ey + 1e-9);
+      const q = (give * 0.31) / (ex * ex + ey * ey + 1e-9);
       a[slot] = q * (ex * ex - ey * ey);
       b[slot] = q * 2 * ex * ey;
     }
