@@ -491,6 +491,7 @@ test("a full jar keeps the same faces and stays within a heap probe's noise afte
     }
   }
 });
+
 test("a minute at rest leaves at least seven in ten asleep and gives different characters turns", () => {
   const { j, now, advance } = scene(11);
   for (let i = 0; i < 11; i++) place(j, i, (i % 4 - 1.5) * .21, .2 + Math.floor(i / 4) * .3, i);
@@ -572,4 +573,36 @@ test("a squeeze draws a glare, then lets the same jelly doze under the weight", 
   advance(105);
   expect(now[0].mouth).toBe(0);
   expect(now[0].open).toBeLessThan(.05);
+});
+
+test("Cloud Nine briefly draws quiet looks in a float, until a finger takes over", () => {
+  const { j, faces, now, advance } = scene(3);
+  place(j, 0, -.29, .5, 10);
+  place(j, 1, .24, .5, 2);
+  place(j, 2, .26, .79, 1);
+  faces.hear({ kind: "float", on: true, seconds: 7, merges: 0 });
+  advance(66);
+  expect(now[0].smile).toBeGreaterThan(.5);
+  expect(now[1].lookX).toBeLessThan(-.9);
+  expect(now[2].lookX).toBeLessThan(-.7);
+  Object.assign(j.bands[0], { slot: 1, x: .43, y: .5 });
+  advance(12);
+  expect(now[0].mouth).toBe(0);
+  expect(now[1].lookX).toBeGreaterThan(.9);
+});
+
+test("Gold notices its last chance and loses the expression when it turns ordinary", () => {
+  const { j, faces, now, advance } = scene(2);
+  j.guest[1] = 2;
+  advance(5);
+  for (let k = 0; k < 8; k++) {
+    faces.hear({ kind: "drop", of: 0, x: 0 });
+    advance(15);
+  }
+  advance(47);
+  expect(now[1].lid).toBeLessThan(-.9);
+  expect(now[1].smile).toBeLessThan(-.7);
+  j.guest[1] = 0;
+  advance(1);
+  expect(now[1].mouth).toBe(0);
 });

@@ -1,5 +1,5 @@
 import { KINDS, type Portrait } from "../../contract";
-import { clear, play, prepare, type Character } from "../expression";
+import { clear, play, prepare } from "../expression";
 import { pip } from "./pip";
 import { fizz } from "./fizz";
 import { sunny } from "./sunny";
@@ -18,7 +18,7 @@ const characters = [
   pip, fizz, sunny, velvet, minty, blush, honeycomb, blueMoon, sprout, jam, cloudNine, wild, gold,
 ];
 
-export const cast: readonly Character[] = characters.map(c => ({
+export const cast = characters.map(c => ({
   ...c, idle: prepare(c.idle), drop: prepare(c.drop), squeeze: prepare(c.squeeze),
   twin: prepare(c.twin), float: prepare(c.float),
   friend: c.friend && { kind: c.friend.kind, scene: prepare(c.friend.scene) },
@@ -37,12 +37,12 @@ export const portrait: Portrait = (face, kind, guest, seconds, pokedFor = Infini
   const rest = who.rest;
   face.open = rest.open * Math.min(1, Math.abs(time - 3.6) / who.blink, seconds * 6);
   face.squint = 0;
-  face.wide = rest.wide ?? 0;
-  face.lookX = rest.lookX ?? 0;
-  face.lookY = rest.lookY ?? 0;
-  face.lid = rest.lid ?? 0;
-  face.wink = rest.wink ?? 0;
-  if (pokedFor < who.squeeze[who.squeeze.length - 1][0] + .25) {
+  face.wide = rest.wide;
+  face.lookX = rest.lookX;
+  face.lookY = rest.lookY;
+  face.lid = rest.lid;
+  face.wink = rest.wink;
+  if (pokedFor < who.squeeze[who.squeeze.length - 1].time) {
     album.scene = who.squeeze;
     album.time = pokedFor;
   } else if (pokedFor > time) {

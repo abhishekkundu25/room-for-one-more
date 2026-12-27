@@ -88,7 +88,8 @@ export function makeFaces(): Faces {
   return {
     now,
     hear(event) {
-      if (event.kind === "float") {
+      if (event.kind === "drop") director.drop();
+      else if (event.kind === "float") {
         floating = event.on;
         bang = floating ? 0 : .15;
         flight.fill(0);
@@ -170,8 +171,11 @@ export function makeFaces(): Faces {
       handId = hand < 0 ? 0 : j.id[hand];
       if (aim) handX = j.x[hand];
       const watch = floating ? (thrown >= 0 ? thrown : rider) : fallen >= 0 ? fallen : rim;
+      const cloud = floating && watch < 0 ? director.cloud(j) : -1;
       if (floating && watch < 0) {
-        for (let i = 0; i < j.end; i++) if (j.id[i] && j.mate[i] < 0) matches[i] = match(j, i);
+        for (let i = 0; i < j.end; i++) {
+          if (j.id[i] && j.mate[i] < 0) matches[i] = cloud >= 0 ? cloud : match(j, i);
+        }
       }
       partner.fill(-1);
       if (!floating && !bang && watch < 0) {
@@ -300,6 +304,7 @@ export function makeFaces(): Faces {
         const ripple = wave[i] < .30 && wave[i] > .235 && mate < 0 && !finger && !born[i];
         const blink = bang > 0 || ripple || brace[i] > 0 || born[i] > .34 || (born[i] < .21 && born[i] > .135);
         let lift = floating || staring || finger ? 1 : alert ? Math.max(look.lift, face.wide) : .018 * (1 + breath);
+        if (cloud >= 0 && !held && mate < 0) lift = .67;
         if (peeking) lift = .84 + .25 * edge[i];
         if (paired) {
           const blinkTime = (rest[i] + 2 * phase) % (4 + 1.5 * phase);
