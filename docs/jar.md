@@ -21,8 +21,23 @@ The jar is one unit wide. A tick is 1/120 s. The jar carries fractional ticks fo
 
 Events are borrowed for the callback. Copy one before retaining it. Keep the entire save for exact continuation. A list of rings alone loads a static scene.
 
-## Checks on this Mac
+## Before float
 
-- `npx vitest run src/jar/index.test.ts` checks ten behaviours. `node scripts/jar-air.ts` integrates occupied area below y = 0.55 in 20 matched 16-body piles. Empty space fell from 13.82% at ac1e6e8 to 9.73% at 200924e. All settled without merges.
+- `node scripts/jar-air.ts` integrates occupied area below y = 0.55 in 20 matched 16-body piles. Empty space fell from 13.82% at ac1e6e8 to 9.73% at 200924e. All settled without merges.
 - Run `node scripts/jar-rough.ts N 100` with N equal to 0, 1 and 2. At 200924e all 300 games of 150 drops passed. The test continues after spills, clearing fallen bodies on the next hold. Across 1,010,916 observations at 20–144 Hz, no inversion, crossing, leak, non-finite number, spike or shot was observed. All slept within 6.35 s after the final drop.
 - `node scripts/jar-browser.mjs` compares all array bytes and events at 20, 60 and 144 Hz. Chromium and WebKit matched. Each timing used three runs of 1,600 frames on a build, 60 active bodies, a wave reaching 52 at once. Median / p99 in ms were 0.1 / 0.2 in Chromium and 0.3 / 1.1 at 4× CPU slowdown. WebKit's 1 ms clock gave <1 / 1 both normally and with four jars together. WebKit offered no CPU throttle. Chromium heap growth over control was zero in 59 of 60 warmed 16-frame samples and 2,348 bytes once. This cannot prove zero allocations in all engines.
+
+## Float and juice
+
+The pile parts for 0.70 s, then circulates below y = 1.60. Each of two fingers pulls a soft band at up to 4.8 widths/s, less under pressure. A throw gets 0.6 s of help approaching a match. Nine contact passes keep fast throws apart. On return the sides stay closed for at least 2 s and until unrest falls below 0.15. Saves include the bands and guests.
+
+Under gravity a jelly squeezed on both sides over a hollow can narrow its shoulders after 0.2 s. It needs clear space under the middle and gets one attempt until it moves again. In the reconstructed arch, the orange holds for about a second, slips into the hollow by three seconds and lets the blues meet. A rounded fingertip spreads a poke across the skin.
+
+Juice takes 60 steps/s in its own 600 slots. Nearby drops share velocity and pull into threads. They slide over the actual rings without pushing back. The shallow pool lifts with the jar and drains within five seconds. Picture and sound can use `splashes(event, floating)`. The meter fills independently.
+
+### Checks on this Mac
+
+- `npx vitest run src/jar/index.test.ts src/juice/index.test.ts` passed 20 tests. At 521567c, adding `--float` to the three rough runs above gave 45,000 drops, 1,322 floats, 49,837 drags and 2,266,479 observations. No faults, shots from low down or spills during protection. All piles slept within 6.25 s after the last drop.
+- `node scripts/jar-throws.ts` tried each direction from the same save in 25 jars of 25. A flick reached the intended mate from at least one end for 339/375 pairs within 0.6 width and 558/1,061 overall. Other jellies intercept long throws. In 1,449/2,122 throws the thrown jelly found a match.
+- `node scripts/jar-juice.ts` counted each merge in isolation in ten complete careful games. Of 1,198 merges, 114 splashed (9.52%). Kind 7 and up accounted for 46, timely gold for another 32 and fourth merges outside float for 36. Fifteen splashes occurred during float.
+- `node scripts/jar-browser.mjs --float` matched jar bytes and events at all three rates in Chromium 161 and WebKit 27.2. Three built runs of 1,600 frames each used 60 moving jellies, two fingers and 600 drops. No merges occurred during timing. Chromium median / p99 in ms was 0.1 / 0.2 for the jar and 0.1–0.2 / 0.3 for juice. At 4× slowdown these rose to 0.5 / 1.1 and 0.7 / 1.2–1.3. Juice missed 0.5 ms under slowdown. WebKit averaged 0.108–0.128 ms for juice. Its 1 ms clock cannot resolve a 0.5 ms p99. All 60 warmed eight-frame Chromium samples showed zero heap growth over control for both steps together. This covers steady motion only.
