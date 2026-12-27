@@ -89,6 +89,40 @@ export interface Jar {
   save(): JarSave;
   load(from: JarSave): void;
 }
+/** Additions of phase 3, "the peak". All optional until every part has them. */
+export interface Jar {
+  /** Gravity goes or comes back. While it is gone everything drifts, stays inside the glass, and nothing can fall out. */
+  float?(on: boolean): void;
+  /** Takes hold of the jelly at or near a place, and gives its slot or -1. */
+  grab?(x: number, y: number): number;
+  /** Pulls it along on a soft band. */
+  drag?(x: number, y: number): void;
+  /** Lets go. It keeps the speed that it has, so it can be thrown. */
+  letGo?(): void;
+}
+/** 0: ordinary. 1: "wild" melts with the first jelly it touches, whatever that is. 2: "gold" pays a lot when it melts. */
+export type Guest = 0 | 1 | 2;
+export interface Jellies {
+  readonly guest?: Uint8Array;
+}
+
+/** Loose juice in the jar: many small drops that run between the jellies and gather on the floor. Only the eye needs it. */
+export interface Juice {
+  /** Drops from 0 to here are in use. */
+  readonly end: number;
+  readonly x: Float32Array;
+  readonly y: Float32Array;
+  readonly vx: Float32Array;
+  readonly vy: Float32Array;
+  readonly radius: Float32Array;
+  /** The kind of jelly that it came from, for its colour. */
+  readonly kind: Int8Array;
+  hear(event: GameEvent, jellies: Jellies): void;
+  step(dt: number, jellies: Jellies, floats: boolean): void;
+  clear(): void;
+}
+export type MakeJuice = (seed: number) => Juice;
+
 export type JarSave = { readonly version: 1; readonly jellies: readonly { readonly kind: Kind; readonly ring: readonly number[] }[] };
 export type MakeJar = (seed: number) => Jar;
 
@@ -106,6 +140,16 @@ export type GameEvent =
   /** It gets close: 0 is calm, 1 is right before it is over. Told when it changes by a tenth. */
   | { readonly kind: "danger"; readonly level: number }
   | { readonly kind: "over"; readonly total: number; readonly best: number; readonly isBest: boolean; readonly largest: Kind; readonly slot: number }
+  /** How full the meter of juice is, from 0 to 1. */
+  | { readonly kind: "juice"; readonly level: number }
+  /** The meter is full: from now on the player may let everything float, whenever they like. */
+  | { readonly kind: "star" }
+  /** Gravity goes, for so many seconds, or comes back. `merges` is what was made in it. */
+  | { readonly kind: "float"; readonly on: boolean; readonly seconds: number; readonly merges: number }
+  /** A word of praise at a place. `size` is 1 to 3. */
+  | { readonly kind: "word"; readonly text: string; readonly x: number; readonly y: number; readonly size: number }
+  /** A small feat is done for the first time. */
+  | { readonly kind: "feat"; readonly id: string; readonly text: string }
   /** What happens at the very top of the ladder, in steps from 0 to 1. */
   | { readonly kind: "secret"; readonly x: number; readonly y: number; readonly progress: number };
 
@@ -120,6 +164,22 @@ export interface State {
   readonly danger: number;
   /** For each kind, how often this player has ever made it. 0: still unknown. */
   readonly made: readonly number[];
+}
+
+/** Additions of phase 3. */
+export interface State {
+  readonly juice?: number;
+  readonly hasStar?: boolean;
+  /** Seconds that are left without gravity, 0 when there is gravity. */
+  readonly floats?: number;
+  /** How fast time runs, 1 as a rule, less for a moment at something great. The rules use it inside `step`; sound and picture may follow it. */
+  readonly pace?: number;
+  /** The small feat that is next, and how many are done. */
+  readonly feat?: { readonly text: string; readonly done: number; readonly of: number } | null;
+}
+export interface Game {
+  /** Uses the star. Does nothing without one. */
+  float?(): void;
 }
 
 export interface Game {
