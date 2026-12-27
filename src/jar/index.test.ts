@@ -334,3 +334,50 @@ it("remembers wild and gold in the hand and pile and clears the guest on expiry 
       }
     }
 });
+
+it("flows off a small shoulder above an empty hollow before going to sleep", () => {
+  const jar = makeJar(1);
+  // The left arch from the second playtest. The orange sits between glass and a little blue.
+  const pile = [
+    [6, -0.322, 0.855],
+    [1, -0.15, 0.698],
+    [1, -0.43, 1.07],
+    [0, -0.05, 0.78],
+    [9, 0.052, 0.484],
+    [0, 0.185, 0.761],
+    [2, 0.34, 0.76],
+    [1, 0.427, 0.602],
+    [2, 0.41, 0.451],
+    [3, 0.385, 0.26],
+    [1, 0.33, 0.081],
+    [0, 0.445, 0.063],
+    [4, 0.107, 0.15],
+    [2, -0.399, 0.101],
+    [0, -0.442, 0.22],
+  ];
+  jar.load({ version: 1, jellies: pile.map(([kind, x, y]) => circle(kind, x, y)) });
+  jar.step(0.8, quiet);
+  expect(jar.jellies.y[0]).toBeGreaterThan(0.76);
+  const copy = makeJar(1);
+  copy.load(JSON.parse(JSON.stringify(jar.save())));
+  jar.step(2.2, quiet);
+  copy.step(2.2, quiet);
+  expect(jar.jellies.y[0]).toBeLessThan(0.45);
+  expect(jar.jellies.ring).toEqual(copy.jellies.ring);
+  jar.step(5, quiet);
+  expect(jar.unrest).toBe(0);
+});
+
+it("rounds the base of a fingertip dent on the largest jelly", () => {
+  const jar = makeJar(1),
+    r = RADIUS[10];
+  jar.load({ version: 1, jellies: [circle(10, 0, r)] });
+  jar.step(2, quiet);
+  jar.poke!(0, r * 1.5, 1);
+  jar.step(0.2, quiet);
+  const j = jar.jellies;
+  const depth = j.ring[13] - j.y[0];
+  expect(depth).toBeLessThan(0.45 * r);
+  // A shallow rise over the first two neighbouring rays gives the bottom a rounded arc.
+  for (const p of [9, 17]) expect(j.ring[p] - j.ring[13]).toBeLessThan(0.1 * r);
+});

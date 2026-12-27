@@ -75,7 +75,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     { slot: -1, x: 0, y: 0 },
     { slot: -1, x: 0, y: 0 },
   ];
-  const flight = new Uint8Array(MOST);
+  const flight = new Uint8Array(MOST),
+    creep = new Uint8Array(MOST);
   let opening = 0,
     floating = false,
     safe = 0;
@@ -97,7 +98,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         vy[i] = on
           ? room * (0.2 + (1.32 * y[i]) / height) + 0.12 * uy[angle] + 0.09 - Math.max(0, y[i] - 1.35) * 1.4
           : -0.85;
-        launch[i] = flight[i] = 0;
+        creep[i] = launch[i] = flight[i] = 0;
         da[i] += (on ? -0.16 : 0.2) * frequency(radius[i]);
         pulse(i, 0.52);
       }
@@ -171,7 +172,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
     if (bands[0].slot === i) bands[0].slot = -1;
     if (bands[1].slot === i) bands[1].slot = -1;
-    flight[i] = guest[i] = 0;
+    creep[i] = flight[i] = guest[i] = 0;
     id[i] = 0;
     if (mate[i] >= 0) {
       melt[mate[i]] = 0;
@@ -272,6 +273,22 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   function frequency(r: number) {
     return 0.335 * Math.sqrt(0.1 / r);
   }
+  // A bridge can carry weight for a moment. If there is clear space below its
+  // middle, let its shoulders flow past the two supports before it can sleep.
+  function bridge(i: number) {
+    const r = radius[i];
+    if (y[i] < 1.25 * r || Math.abs(vx[i]) > 0.12 || Math.abs(vy[i]) > 0.16 || press[i] < 0.14) return false;
+    const clearance = (0.5 - Math.abs(x[i]) < 1.2 * r ? 0.32 : 0.59) * r;
+    for (let k = 0; k < end; k++) {
+      if (!id[k] || !place[k] || k === i || place[k] === 3) continue;
+      const below = y[i] - y[k];
+      if (below > 0 && below < radius[k] + 1.55 * r && Math.abs(x[i] - x[k]) < radius[k] + clearance) return false;
+    }
+    return true;
+  }
+  function yieldSide(i: number) {
+    return Math.max(0, Math.min(1, (creep[i] - 24) / 104, (254 - creep[i]) / 42));
+  }
   function advance(i: number) {
     if (joinedArea[i]) {
       const t = Math.min(1, age[i] / 0.35);
@@ -282,7 +299,17 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
     const r = radius[i],
       f = frequency(r);
-    const sag = floating ? 0 : place[i] === 1 ? -0.085 * give : Math.min(0.057, r * r * 1.2) * give;
+    // One slow squeeze per obstruction. A trapped spring pumping every few seconds
+    // would keep a genuinely full jar awake.
+    if (give && !floating && place[i] === 2 && mate[i] < 0) {
+      if (creep[i] === 254) {
+        if (Math.abs(vy[i]) > 0.5) creep[i] = 0;
+      } else if (creep[i] >= 24 || bridge(i)) {
+        creep[i]++;
+        level.unrest = Math.max(level.unrest, 0.055);
+      } else creep[i] = 0;
+    } else creep[i] = 0;
+    const sag = floating ? 0 : place[i] === 1 ? -0.085 * give : Math.min(0.057, r * r * 1.2) * give - 0.21 * yieldSide(i);
     da[i] = (da[i] - f * f * (a[i] - sag)) * (1 - 0.192 * f);
     db[i] = (db[i] - f * f * b[i]) * (1 - 0.192 * f);
     a[i] = clamp(a[i] + da[i], 0.4);
@@ -471,6 +498,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         nx = d ? dx / d : 0,
         ny = d ? dy / d : 1;
       let depth = support(i, nx, ny) + support(j, nx, ny) - d;
+      const flow = creep[i] || creep[j] ? Math.max(yieldSide(i), yieldSide(j)) : 0;
+      if (flow && Math.abs(nx) > 0.38) {
+        const side = Math.max(ny < 0.2 ? r * yieldSide(i) : 0, ny > -0.2 ? radius[j] * yieldSide(j) : 0);
+        depth -= Math.min(0.42 * sum, 0.58 * side);
+      }
       const guided =
         floating &&
         (flight[i] || flight[j] || bands[0].slot === i || bands[0].slot === j || bands[1].slot === i || bands[1].slot === j);
@@ -529,7 +561,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         }
       }
       if (mate[i] === j) depth = sum * (0.95 - 0.45 * melt[i]) - d;
-      contact(i, j, nx, ny, depth, Math.max(0.06, 0.32 - 1.8 * Math.max(0, y[i] - rim, y[j] - rim)), heard);
+      const mu = Math.max(0.06, 0.32 - 1.8 * Math.max(0, y[i] - rim, y[j] - rim));
+      contact(i, j, nx, ny, depth, mu * (1 - 0.9 * flow), heard);
     }
   }
   function solve() {
@@ -576,7 +609,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       limit[p] = Math.min(r * 1.5, RADIUS[kind[i]] * 1.75);
       if (poke[i]) {
         const dot = Math.max(0, raysX[p] * bendX[i] + raysY[p] * bendY[i]);
-        limit[p] = Math.min(limit[p], (r * (1.5 - poke[i] * (0.99 + 0.34 * dot ** 8))) / Math.max(0.01, dot));
+        limit[p] = Math.min(limit[p], (r * (1.5 - poke[i] * (0.91 + 0.282 * dot * dot))) / Math.max(0.01, dot));
       }
     }
     if (y[i] < 1.5 * r) plane(i, 0, -1, y[i]);
@@ -879,6 +912,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     bendY,
     guest,
     flight,
+    creep,
   ];
   function save() {
     const jellies = [];
@@ -940,6 +974,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         (body.motion.length !== 24 &&
           body.motion.length !== 30 &&
           body.motion.length !== 31 &&
+          body.motion.length !== 32 &&
           body.motion.length !== columns.length) ||
         !body.motion.every(Number.isFinite)
       )
