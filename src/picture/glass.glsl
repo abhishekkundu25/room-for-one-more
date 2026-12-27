@@ -1,0 +1,98 @@
+in vec2 world;
+uniform vec3 aim;
+const vec3 honey=vec3(1.,.72,.46);
+const vec3 sky=vec3(.69,.82,1.);
+float sq(float x){return x*x;}
+float gleam(float x){return exp(-x*x);}
+float spot(vec2 p){return exp(-dot(p,p));}
+float line(float x,float w){
+  return gleam(x/max(pixel,w))*min(1.,w/pixel);
+}
+float grain(vec2 p){
+  return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
+}
+
+#ifndef FRONT
+vec3 room(vec2 p, vec4 glow) {
+  vec2 lamp=(p-vec2(-.12,.52))*vec2(1.95,1.54);
+  vec3 wall=vec3(.024,.02,.031)+vec3(.22,.129,.072)*spot(lamp);
+  wall+=vec3(.11,.078,.044)*spot(lamp*2.)+glow.rgb*.18;
+  wall+=sky*.039*spot((p-vec2(.36,1.16))*vec2(2.,3.));
+  vec3 hash=fract(floor(p.xyx*vec3(520.,1100.,520.))*vec3(.1031,.103,.0973));
+  hash+=dot(hash,hash.yzx+33.33);
+  float stone=fract((hash.x+hash.y)*hash.z)-.5;
+  float y=p.y+.054;
+  float x=p.x/(1.-min(0.,y)*1.6);
+  vec3 pool=texture(lightMap,lightUV(vec2(x,.07))).rgb;
+  pool+=texture(lightMap,lightUV(vec2(x,.25))).rgb*.38;
+  vec3 table=vec3(.048,.041,.047)+honey*.14*gleam(x*1.9)*gleam(y*4.);
+  table+=(.58*pool+.055*honey)*gleam(y*7.)*(.87+.11*stone);
+  table+=honey*.17*line(abs(x)-.42,.016)*gleam(y*10.);
+  table*=1.-.86*spot(vec2(p.x*1.92,y*22.));
+  table+=(.022+.14*table)*stone;
+  vec3 c=mix(table,wall,smoothstep(.07,.145,p.y));
+  return c+.009*(grain(gl_FragCoord.xy)-.5);
+}
+#endif
+
+void main(){
+  vec2 p=world;
+  float x=abs(p.x);
+  float side=sign(p.x);
+  float bow=sqrt(max(0.,1.-sq(x/.534)));
+  vec4 glow=texture(lightMap,lightUV(p));
+  vec3 warm=mix(honey,sky,smoothstep(-.44,.27,p.x));
+  float low=-.043-.035*bow;
+  float foot=low+.025;
+  float turn=max(0.,.003-p.y);
+  float wall=length(vec2(max(0.,x-.468),turn))-.052;
+  float band=smoothstep(low,low+.019,p.y)*(1.-smoothstep(1.237,1.258,p.y));
+  float shell=1.-smoothstep(-pixel,pixel,x-.48-.04*smoothstep(-.056,-.014,p.y));
+  float lip=(p.y-1.25);
+  vec3 light=vec3(0.);
+#ifdef FRONT
+  vec3 c=vec3(0.);
+  float shade=0.;
+  float rim=lip+.033*bow;
+  float base=p.y-low;
+  float strip=x+side*lean.x*bow;
+  float reflection=.013*gleam((strip-.385)/.07)+.064*gleam((strip-.445)/.021);
+  reflection+=.37*line(strip-.46,.0024)+.09*line(strip-.466,.0015);
+  reflection*=.27+.73*gleam((p.y-.87)/.52);
+  light+=warm*reflection*band;
+  light+=warm*band*gleam((p.y-.99)/.23)*(.13*line(strip-.439,.012)+.07*line(strip-.419,.004));
+  light+=warm*.035*gleam((strip-.414)/.027)*band;
+  light+=warm*(.62*line(base-.008,.0023)+.21*line(base-.014,.002))*shell;
+  light+=(.16*warm+.66*glow.rgb)*line(p.y-foot-.016,.005)*shell;
+  light+=warm*(.32*line(wall+.002,.002)+.21*line(wall+.013,.0016))*band;
+  shade+=.39*line(base-.022,.007)*shell;
+  shade+=.22*line(wall+.022,.005)*band;
+#else
+  vec3 c=room(p,glow);
+  float rim=lip-.033*bow;
+  float shade=0.;
+  float vessel=band*shell;
+  c+=vessel*(.018*sky+glow.rgb*.18);
+  c+=vessel*honey*.11*spot((p-vec2(-.05,.3))*vec2(2.9,2.7));
+  c+=vessel*(.092*warm+.28*glow.rgb)*gleam((wall+.024)/.052);
+  c*=1.-.63*gleam((wall+.011)/.008)*band;
+  light+=(.54*warm+.46*glow.rgb)*line(wall+.019,.003)*band;
+  light+=warm*(.53*line(wall,.003)+.26*line(wall+.009,.002))*band;
+  light+=shell*(.19*warm+.53*glow.rgb)*line(p.y+.005,.004);
+  light+=shell*(.13*warm+.66*glow.rgb)*line(p.y-.013*bow,.008);
+  light+=shell*(.31*warm+glow.rgb)*line(p.y-foot,.016);
+  light+=vec3(1.,.85,.63)*spot((p-aim.xy)/vec2(aim.z+.001,.011))*step(.001,aim.z)*.58;
+#endif
+  float across=1.-smoothstep(.528,.535,x);
+  float flare=.29+.61*gleam((x-.419)/.067)+.38*gleam((p.x+.22)/.095);
+  light+=warm*across*flare*(.99*line(rim-.008,.0026)+.23*line(rim,.009)+.66*line(rim+.008,.002));
+  light+=warm*flare*.59*spot(vec2((x-.522)/.012,lip/.018));
+  shade+=across*.55*line(rim+.002,.006);
+  outColor=vec4(c*(1.-shade)+light,
+#ifdef FRONT
+    shade
+#else
+    1.
+#endif
+  );
+}

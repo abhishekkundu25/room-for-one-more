@@ -1,0 +1,78 @@
+import { DataTexture, Float32BufferAttribute, FloatType, InstancedBufferGeometry, RGBAFormat } from 'three'
+import { MOST, RADIUS, RING, type Faces, type Jellies } from '../contract'
+import { LOOKS } from './kinds/looks'
+
+const steps = RING * 4
+const styles = ['none', 'seeds', 'bubbles', 'flakes', 'swirl', 'core', 'layers']
+
+export function dome() {
+  const vertices = [], indices = []
+  for (let band = 0; band <= 12; band++) {
+    const angle = band * Math.PI / 24
+    for (let i = 0; i < steps; i++) {
+      vertices.push(i / 4, Math.sin(angle), Math.cos(angle))
+      const a = band * steps + i, b = band * steps + (i + 1) % steps
+      if (band) {
+        indices.push(a - steps, a, b)
+        if (band > 1) indices.push(a - steps, b, b - steps)
+      }
+    }
+  }
+  const geometry = new InstancedBufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  return geometry
+}
+
+// Each row holds one body's material, expression and boundary. Only live rows are drawn.
+const stride = 8 + RING / 2
+export class Bodies {
+  readonly data = new Float32Array(MOST * stride * 4)
+  readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
+  hand = -1
+  count = 0
+
+  update(j: Jellies, faces: Faces) {
+    this.hand = -1
+    this.count = 0
+    const a = this.data
+    for (let i = 0; i < j.end; i++) {
+      if (!j.id[i]) continue
+      if (!j.place[i]) this.hand = i
+      const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
+      let p = this.count++ * stride * 4
+      a[p++] = j.x[i]
+      a[p++] = j.y[i]
+      a[p++] = RADIUS[k]
+      a[p++] = j.press[i]
+      a.set(look.tint, p)
+      p += 3
+      a[p++] = look.cloud
+      a.set(look.insideTint, p)
+      p += 3
+      a[p++] = styles.indexOf(look.inside)
+      a[p++] = look.ridges
+      a[p++] = look.deep
+      a[p++] = j.id[i] * .618034 % 1
+      a[p++] = j.turn[i]
+      a[p++] = look.eyes.apart * .5
+      a[p++] = look.eyes.size
+      a[p++] = look.eyes.up
+      a[p++] = face.wide
+      a[p++] = face.lookX
+      a[p++] = face.lookY
+      a[p++] = face.open
+      a[p++] = face.squint
+      const mate = j.mate[i]
+      a[p++] = mate < 0 ? 0 : j.x[mate] - j.x[i]
+      a[p++] = mate < 0 ? 0 : j.y[mate] - j.y[i]
+      a[p++] = j.melt[i]
+      a[p++] = j.place[i]
+      a.set(LOOKS[Math.min(k + 1, LOOKS.length - 1)].tint, p)
+      p += 3
+      a[p++] = j.age[i]
+      for (let n = i * RING * 2; n < (i + 1) * RING * 2; n++) a[p++] = j.ring[n]
+    }
+    this.texture.needsUpdate = true
+  }
+}
