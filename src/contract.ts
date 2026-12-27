@@ -146,8 +146,8 @@ export type GameEvent =
   | JarEvent
   | { readonly kind: "ready"; readonly holds: Kind; readonly next: Kind }
   | { readonly kind: "drop"; readonly of: Kind; readonly x: number }
-  /** `chain` is 1 for the first merge after a drop, and goes up with each one that follows from it. */
-  | { readonly kind: "score"; readonly gain: number; readonly total: number; readonly chain: number; readonly x: number; readonly y: number; readonly of: Kind }
+  /** `chain` is 1 for the first merge after a drop, and goes up with each one that follows from it. `times` is the multiplier on this merge. */
+  | { readonly kind: "score"; readonly gain: number; readonly times?: number; readonly total: number; readonly chain: number; readonly x: number; readonly y: number; readonly of: Kind }
   /** The first of its kind ever made by this player. */
   | { readonly kind: "found"; readonly of: Kind; readonly slot: number }
   /** It gets close: 0 is calm, 1 is right before it is over. Told when it changes by a tenth. */
@@ -157,8 +157,8 @@ export type GameEvent =
   | { readonly kind: "juice"; readonly level: number }
   /** The meter is full: from now on the player may let everything float, whenever they like. */
   | { readonly kind: "star" }
-  /** Gravity goes, for so many seconds, or comes back. `merges` is what was made in it. */
-  | { readonly kind: "float"; readonly on: boolean; readonly seconds: number; readonly merges: number }
+  /** Gravity goes, for so many seconds, or comes back. `merges` counts the matches. On return `gain` includes the whole float and any clear bonus. */
+  | { readonly kind: "float"; readonly on: boolean; readonly seconds: number; readonly merges: number; readonly gain?: number }
   /** A word of praise at a place. `size` is 1 to 3. */
   | { readonly kind: "word"; readonly text: string; readonly x: number; readonly y: number; readonly size: number }
   /** A small feat is done for the first time. */
