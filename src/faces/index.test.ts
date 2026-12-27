@@ -5,12 +5,13 @@ import { makeFaces } from "./index";
 
 function scene(end: number) {
   const floats = () => new Float32Array(MOST);
-  const j: Jellies = {
+  const j = {
     end, id: Int32Array.from({length: MOST}, (_,i) => i < end ? i+1 : 0),
+    poke: floats(), shiver: floats(), fingerX: 0, fingerY: 0,
     kind: new Int8Array(MOST), ring: new Float32Array(MOST * RING * 2),
     x: floats(), y: floats(), vx: floats(), vy: floats(), turn: floats(), age: floats(),
     press: floats(), melt: floats(), mate: new Int16Array(MOST).fill(-1), place: new Uint8Array(MOST).fill(2),
-  };
+  } satisfies Jellies;
   const faces = makeFaces();
   function advance(frames: number, danger = 0) {
     for (let n = 0; n < frames; n++) {
@@ -122,6 +123,94 @@ test("everyone looks past the hand to the rim and down at the fallen one", () =>
   expect(now[3].open).toBeGreaterThan(.95);
   expect(now[3].squint).toBeLessThan(.1);
   expect(now[1].lookX).toBeLessThan(-.5);
+});
+
+test("the hand looks at first contact, trails a flick, then swings back", () => {
+  const { j, advance, now } = scene(2);
+  j.place[0] = 0;
+  j.y[0] = 1.4;
+  j.x[0] = -.3;
+  advance(30);
+  expect(now[0].lookY).toBeLessThan(-.94);
+  expect(Math.abs(now[0].lookX)).toBeLessThan(.01);
+  j.x[0] = .2;
+  advance(1);
+  expect(now[0].lookX).toBeLessThan(-.2);
+  advance(6);
+  expect(now[0].lookX).toBeGreaterThan(.01);
+  j.ring.set([.16, 1.24], RING * 2);
+  advance(30);
+  expect(now[0].lookX).toBeLessThan(-.2);
+  expect(now[0].lookY).toBeLessThan(-.8);
+});
+
+test.each(["floor", "pile"])("squeezes shut before hitting the %s, then reopens", surface => {
+  const { j, advance, now, faces } = scene(2);
+  const top = surface === "floor" ? 0 : .5;
+  j.ring.set([0, top], RING * 2);
+  j.place[0] = 1;
+  j.y[0] = top + RADIUS[0] + .4;
+  j.vy[0] = -2;
+  advance(5);
+  expect(now[0].open).toBeGreaterThan(.9);
+  for (let n = 4; n > 0; n--) {
+    j.y[0] = top + RADIUS[0] + 2 * n / 60;
+    advance(1);
+  }
+  expect(now[0].open).toBeLessThan(.1);
+  j.place[0] = 2;
+  j.vy[0] = 0;
+  faces.hear({ kind: "land", slot: 0, x: 0, y: j.y[0], force: .9 });
+  advance(10);
+  expect(now[0].open).toBeGreaterThan(.9);
+});
+
+test("only the poked jelly squints and follows the finger, then resumes watching the spill", () => {
+  const { j, advance, now } = scene(3);
+  j.x.set([0, -.3, .6]);
+  j.y.set([.55, .5, .07]);
+  j.place[2] = 3;
+  advance(25);
+  j.press[0] = j.poke[0] = 1;
+  j.fingerX = -.04;
+  j.fingerY = .59;
+  advance(5);
+  expect(now[0].squint).toBeGreaterThan(.8);
+  expect(now[1].squint).toBeLessThan(.1);
+  advance(14);
+  expect(now[0].lookX).toBeLessThan(-.5);
+  expect(now[0].lookY).toBeGreaterThan(.5);
+  expect(now[0].squint).toBeLessThan(.4);
+  j.fingerX = .04;
+  advance(10);
+  expect(now[0].lookX).toBeGreaterThan(.5);
+  j.press[0] = j.poke[0] = 0;
+  advance(4);
+  expect(now[0].lookY).toBeGreaterThan(.4);
+  advance(35);
+  expect(now[0].lookY).toBeLessThan(-.5);
+});
+
+test("a passing shiver blinks each pair of eyes once in order and lets them sleep", () => {
+  const { j, advance, now } = scene(4);
+  j.place[3] = 0;
+  j.y[3] = 1.4;
+  advance(28);
+  const closed = [-1, -1, -1];
+  for (let frame = 0; frame < 36; frame++) {
+    if (frame % 3 === 0 && frame < 9) j.shiver[frame / 3] = .65 ** (1 + frame / 3);
+    advance(1);
+    for (let i = 0; i < 3; i++) {
+      if (now[i].open < .16 && closed[i] < 0) closed[i] = frame;
+      if (frame > 18) expect(now[i].open).toBeGreaterThan(.8);
+    }
+  }
+  expect(closed[0]).toBeGreaterThanOrEqual(0);
+  expect(closed[1]).toBeGreaterThan(closed[0]);
+  expect(closed[2]).toBeGreaterThan(closed[1]);
+  j.shiver.fill(0);
+  advance(260);
+  expect(now[0].open).toBeLessThan(.04);
 });
 
 test("a full jar keeps the same faces and stays within a heap probe's noise after warmup", () => {
