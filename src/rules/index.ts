@@ -45,6 +45,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   const state: { -readonly [K in keyof State]-?: State[K] } = {
     mode: saved?.mode ?? "free", phase: "ready", holds: 0, next: 0, total: 0, best: saved?.best ?? 0,
     drops: 0, danger: 0, made, juice: 0, hasStar: false, floats: 0, pace: 1, get feat() { return goals.current; },
+    get guestsSeen() { return lessons; },
   };
   const events: GameEvent[] = [];
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;

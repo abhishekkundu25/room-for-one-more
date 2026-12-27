@@ -558,6 +558,7 @@ describe("visitors", () => {
         game.step(.45, e => { if (e.kind === "ready" && e.lesson) lessons.push(e.lesson); });
       }
     }
+    expect(makeGame(flat, keep, () => new Date(2026, 0, 13)).state.guestsSeen).toBe(3);
     expect(lessons.sort()).toEqual(["Gold: melt it soon for x10", "This one melts with anything"]);
   });
 
@@ -575,6 +576,7 @@ describe("visitors", () => {
       game.step(.45, ignore);
       expect(j.guest!.some(Boolean)).toBe(false);
     }
+    expect(game.state.guestsSeen).toBe(0);
     game.start("today");
     let seen = -1;
     for (let n = 1; n <= 20; n++) {
@@ -587,6 +589,8 @@ describe("visitors", () => {
     expect(seen).toBeGreaterThanOrEqual(0);
     const copy = makeGame(still, keep, () => new Date(2026, 11, 23));
     const guests = copy.jar.jellies.guest!;
+    expect(game.state.guestsSeen).toBe(2);
+    expect(copy.state.guestsSeen).toBe(2);
     expect(guests[seen]).toBe(j.guest![seen]);
     expect(guests[seen]).toBe(2);
     for (let n = 0; n <= 8; n++) {

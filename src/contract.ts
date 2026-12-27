@@ -177,6 +177,8 @@ export interface State {
   readonly danger: number;
   /** For each kind, how often this player has ever made it. 0: still unknown. */
   readonly made: readonly number[];
+  /** Guests that have reached the hand, across games. Bit 1 for Wild, 2 for Gold. */
+  readonly guestsSeen?: number;
 }
 
 /** Additions of phase 3. */
