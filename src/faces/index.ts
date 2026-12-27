@@ -306,3 +306,5 @@ export function makeFaces(): Faces {
     },
   };
 }
+
+export { portrait } from "./characters";
