@@ -142,7 +142,7 @@ export function makeFaces(): Faces {
         if (finger) {
           dx = fingerX[i] - j.x[i];
           dy = fingerY[i] - j.y[i];
-        } else if (alert && target >= 0 && target !== i && (watch >= 0 || j.place[i] !== 1)) {
+        } else if (alert && target >= 0 && target !== i && j.place[i] !== 1) {
           dx = j.x[target] - j.x[i];
           dy = j.y[target] - j.y[i];
         } else if (i === fallen) {
@@ -158,13 +158,13 @@ export function makeFaces(): Faces {
         // A deep dent brings the skin right up to the eyes. Save the full
         // glance for when the finger lifts and there is room to move.
         const reach = finger ? 1 - .22 * pressure : 1;
-        const length = Math.max(finger ? .26 * radius : .09, Math.sqrt(dx * dx + dy * dy)) / reach;
+        const scale = reach / Math.max(finger ? .26 * radius : .09, Math.sqrt(dx * dx + dy * dy));
         const follow = 1 - Math.exp(-dt / (urgent ? .038 : notice));
         const breath = Math.sin(j.age[i] * (2.3 - .08 * j.kind[i]) + phase * 6.28);
         const time = dt * (42 - j.kind[i] * 1.5);
-        face.lookX = horizontal.step(i, j.x[i], radius, time, dx / length, follow);
+        face.lookX = horizontal.step(i, j.x[i], radius, time, dx * scale, follow);
         face.lookY = vertical.step(i, j.y[i], j.place[i] === 1 ? 12 * radius : radius, time,
-          alert ? dy / length : .083 * breath, follow);
+          alert ? dy * scale : .083 * breath, follow);
         const surprise = staring ? .44 : 0;
         face.wide = Math.max(hit[i], face.wide - dt * 3.6, Math.min(surprise, face.wide + dt * 4));
         const flinch = poked && touch[i] < .13;

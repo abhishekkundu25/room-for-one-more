@@ -144,9 +144,14 @@ test("the hand looks at first contact, trails a flick, then swings back", () => 
   expect(now[0].lookY).toBeLessThan(-.8);
 });
 
-test.each(["floor", "pile"])("squeezes shut before hitting the %s, then reopens", surface => {
-  const { j, advance, now, faces } = scene(2);
+test.each(["floor", "pile", "pile near a spill"])("squeezes shut before hitting the %s, then reopens", surface => {
+  const { j, advance, now, faces } = scene(3);
   const top = surface === "floor" ? 0 : .5;
+  const danger = surface === "pile near a spill" ? .9 : 0;
+  if (danger) {
+    j.x[2] = .46;
+    j.y[2] = JAR.rim;
+  }
   j.ring.set([0, top], RING * 2);
   j.place[0] = 1;
   j.y[0] = top + RADIUS[0] + .4;
@@ -155,13 +160,16 @@ test.each(["floor", "pile"])("squeezes shut before hitting the %s, then reopens"
   expect(now[0].open).toBeGreaterThan(.9);
   for (let n = 4; n > 0; n--) {
     j.y[0] = top + RADIUS[0] + 2 * n / 60;
-    advance(1);
+    advance(1, danger);
   }
   expect(now[0].open).toBeLessThan(.1);
   j.place[0] = 2;
   j.vy[0] = 0;
   faces.hear({ kind: "land", slot: 0, x: 0, y: j.y[0], force: .9 });
-  advance(10);
+  j.shiver[0] = .9;
+  advance(7);
+  expect(now[0].open).toBeGreaterThan(.8);
+  advance(3);
   expect(now[0].open).toBeGreaterThan(.9);
 });
 
