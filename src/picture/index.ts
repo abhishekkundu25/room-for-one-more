@@ -4,6 +4,7 @@ import { LOOKS } from './kinds/looks'
 import { Frame } from './frame'
 import { Bodies } from './body'
 import { makeStage } from './stage'
+import { pace } from './pace'
 
 export function makePicture(canvas: HTMLCanvasElement): Picture {
   const frame = new Frame()
@@ -16,17 +17,18 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
   let poured = false,
     duration = 0,
     speed = 0,
-    density = 1,
-    late = 0,
-    samples = 0,
+    full = 1,
+    held = 0,
+    waited = 0,
     asleep = false
+  const quality = pace()
 
   function resize(width: number, height: number, ratio: number) {
     frame.fit(width, height)
     // Bound the buffer on big displays to the measured laptop workload.
-    density = Math.min(ratio, Math.sqrt(5_200_000 / (width * height)))
-    stage.resize(width, height, density)
-    late = samples = 0
+    full = Math.min(ratio, Math.sqrt(5_200_000 / (width * height)))
+    quality.rest()
+    stage.resize(width, height, full * quality.share)
   }
   return {
     get calm() {
@@ -79,12 +81,12 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     },
     draw(dt, game, faces, juice, hover = -1) {
       const j = game.jar.jellies
-      // A calm jar is drawn less often on purpose.
-      if (dt > 0.025 && !asleep) late++
-      if (dt > 0 && !asleep && ++samples === 90) {
-        if (late >= 9 && density > 1) resize(frame.width, frame.height, Math.max(1, density * 0.75))
-        late = samples = 0
-      }
+      // A calm jar is drawn less often on purpose. Change the sharpness only while the hand is still or empty.
+      const at = bodies.hand < 0 ? -1 : j.x[bodies.hand]
+      waited = at === held ? waited + dt : 0
+      held = at
+      const steady = !game.state.floats && !air.value && (at === -1 || waited > .1)
+      if (dt && !asleep && quality.took(dt, steady, full)) stage.resize(frame.width, frame.height, full * quality.share)
       const left = game.state.floats ?? 0
       const floating = left > 0
       const start = !game.state.drops && game.state.phase === 'ready'

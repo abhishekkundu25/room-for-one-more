@@ -7,7 +7,7 @@ import { serve } from "./perf-serve.mjs";
 const [old, now, ...rest] = process.argv.slice(2);
 const option = (name, usual) => rest.find(a => a.startsWith(name + "="))?.split("=")[1] ?? usual;
 const only = option("only")?.split(","), rounds = Number(option("rounds", 7));
-const sizes = { phone: [390, 844, 3], desk: [1440, 900, 2] };
+const sizes = { phone: [390, 844, Number(option("density", 3))], desk: [1440, 900, 2] };
 const server = await serve();
 const browser = await (rest.includes("webkit") ? webkit : chromium).launch();
 const middle = list => list.toSorted((a, b) => a - b)[list.length >> 1];

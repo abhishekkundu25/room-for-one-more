@@ -196,9 +196,9 @@ try {
     await page.evaluate(() => {
       const canvas = document.querySelector('canvas')
       const width = canvas.width
-      // A calm jar is drawn less often on purpose, so keep the hand moving.
+      // A calm jar is drawn less often on purpose, so keep something moving. The hand has to be still.
       for (let i = 0; i < 90; i++) {
-        jar.aim(i % 2 ? 0.2 : -0.2)
+        jar.jellies.ring[0] += i % 2 ? 0.01 : -0.01
         draw(1 / 30)
       }
       if (canvas.width >= width) throw Error('Slow frames did not lower resolution')
