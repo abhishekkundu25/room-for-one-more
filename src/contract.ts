@@ -240,7 +240,8 @@ export interface Faces {
 export interface Picture {
   hear(event: GameEvent): void;
   resize(width: number, height: number, density: number): void;
-  draw(dt: number, game: Game, faces: Faces, juice?: Juice): void;
+  /** During a float, hover is the slot the mouse would grab, or -1 for none. */
+  draw(dt: number, game: Game, faces: Faces, juice?: Juice, hover?: number): void;
   /** Where a place on the screen is in the jar, in CSS pixels. */
   jarX(clientX: number): number;
   /** And the other way, for words that rise from a merge. */
