@@ -353,6 +353,8 @@ async function restore() {
   const gl = canvas.getContext('webgl2')
   const ext = gl.getExtension('WEBGL_lose_context')
   if (!ext) return 'No WEBGL_lose_context'
+  draw(0)
+  const before = canvas.toDataURL()
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(Error('Context stayed lost')), 3500)
     canvas.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 100), { once: true })
@@ -365,8 +367,11 @@ async function restore() {
       { once: true },
     )
     ext.loseContext()
+    // A picture asked for while there is no context is skipped.
+    draw(0)
   })
-  draw()
+  draw(0)
+  if (canvas.toDataURL() !== before) throw Error('Another picture after restore')
   const buf = new Uint8Array(4)
   const p = picture.onScreen(0.04, JAR.rim + 0.17)
   gl.readPixels(Math.round(p.x * 2), canvas.height - Math.round(p.y * 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf)

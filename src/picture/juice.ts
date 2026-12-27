@@ -1,29 +1,35 @@
-import { HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, type PlaneGeometry, UnsignedByteType, WebGLRenderTarget } from 'three'
 import type { Juice } from '../contract'
 import { LOOKS } from './kinds/looks'
+import type { Attribute, Gpu, Shape } from './gl'
 
-export function makeFilm(plane: PlaneGeometry, halfFloat: boolean) {
-  const field = new WebGLRenderTarget(640, 1088, {
-    depthBuffer: false, type: halfFloat ? HalfFloatType : UnsignedByteType,
-  })
-  const geometry = new InstancedBufferGeometry()
-  geometry.setIndex(plane.index)
-  geometry.setAttribute('position', plane.getAttribute('position'))
-  const stream = new InstancedBufferAttribute(new Float32Array(600 * 4), 4)
-  const dye = new InstancedBufferAttribute(new Float32Array(600 * 4), 4)
-  geometry.setAttribute('stream', stream)
-  geometry.setAttribute('dye', dye)
+const most = 600
+
+export function makeFilm(plane: Shape, gpu: Gpu) {
+  const { gl } = gpu
+  const field = gpu.target([gpu.texture({
+    name: 'juiceMap', width: 640, height: 1088,
+    format: gpu.halfFloat ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE],
+  })])
+  const stream: Attribute = { name: 'stream', size: 4, data: new Float32Array(most * 4), each: true }
+  const dye: Attribute = { name: 'dye', size: 4, data: new Float32Array(most * 4), each: true }
+  /** Tells how many drops there are. */
   function update(juice: Juice) {
-    const n = Math.min(juice.end, stream.count)
-    for (let i = 0; i < n; i++) {
-      stream.setXYZW(i, juice.x[i], juice.y[i], juice.vx[i], juice.vy[i])
+    const n = Math.min(juice.end, most), a = stream.data, b = dye.data
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      a[p] = juice.x[i]
+      a[p + 1] = juice.y[i]
+      a[p + 2] = juice.vx[i]
+      a[p + 3] = juice.vy[i]
       const tint = LOOKS[juice.kind[i]].tint
-      dye.setXYZW(i, tint[0], tint[1], tint[2], juice.radius[i])
+      b[p] = tint[0]
+      b[p + 1] = tint[1]
+      b[p + 2] = tint[2]
+      b[p + 3] = juice.radius[i]
     }
-    geometry.instanceCount = n
-    stream.needsUpdate = dye.needsUpdate = true
+    stream.dirty = dye.dirty = true
+    return n
   }
-  return { field, geometry, update }
+  return { field, shape: { index: plane.index, attributes: [...plane.attributes, stream, dye] }, update }
 }
 
 // Add mass and coloured mass into the same field, stretching along the current.

@@ -1,33 +1,31 @@
-import { InstancedBufferAttribute, InstancedBufferGeometry, type PlaneGeometry } from 'three'
 import { JAR } from '../contract'
+import type { Attribute, Shape } from './gl'
 
 const capacity = 24
 
-export function makeBeads(plane: PlaneGeometry) {
-  const geometry = new InstancedBufferGeometry()
-  geometry.setIndex(plane.index)
-  geometry.setAttribute('position', plane.getAttribute('position'))
-  const drops = new InstancedBufferAttribute(new Float32Array(4 * capacity), 4)
-  geometry.setAttribute('drop', drops)
-  geometry.instanceCount = 0
-  let next = 0, last = 0
+export function makeBeads(plane: Shape) {
+  const drops: Attribute = { name: 'drop', size: 4, data: new Float32Array(4 * capacity), each: true }
+  let next = 0, last = 0, count = 0
   return {
-    geometry,
-    splash(x: number, y: number, count: number, time: number) {
+    shape: { index: plane.index, attributes: [...plane.attributes, drops] },
+    get count() {
+      return count
+    },
+    splash(x: number, y: number, more: number, time: number) {
       if (Math.abs(x) > .5 || y > JAR.rim) return
       last = time
-      for (let i = 0; i < count; i++) {
-        drops.setXYZW(next, x, y, time, (next + 1) * .618034 % 1)
+      for (let i = 0; i < more; i++) {
+        drops.data.set([x, y, time, (next + 1) * .618034 % 1], 4 * next)
         next = (next + 1) % capacity
       }
-      geometry.instanceCount = Math.min(capacity, geometry.instanceCount + count)
-      drops.needsUpdate = true
+      count = Math.min(capacity, count + more)
+      drops.dirty = true
     },
     clear() {
-      geometry.instanceCount = next = 0
+      count = next = 0
     },
     active(time: number) {
-      return geometry.instanceCount > 0 && time < last + 2
+      return count > 0 && time < last + 2
     },
   }
 }

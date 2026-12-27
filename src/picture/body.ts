@@ -1,12 +1,12 @@
-import { DataTexture, Float32BufferAttribute, FloatType, InstancedBufferGeometry, RGBAFormat, type Vector3 } from 'three'
 import { MOST, RADIUS, RING, type Faces, type Jellies } from '../contract'
 import { landing } from '../faces/landing'
 import { GOLD, LOOKS, WILD } from './kinds/looks'
+import type { Shape, Vec } from './gl'
 
 const styles = ['none', 'seeds', 'bubbles', 'flakes', 'swirl', 'core', 'layers']
 
 // Rings of points from the pole to the edge. Each ring has as many as the one inside it, or twice as many.
-export function dome(rings: number[]) {
+export function dome(rings: number[]): Shape {
   const vertices: number[] = [], indices: number[] = []
   let first = 0
   rings.forEach((count, band) => {
@@ -21,32 +21,30 @@ export function dome(rings: number[]) {
     }
     first = start
   })
-  const geometry = new InstancedBufferGeometry()
-  geometry.setIndex(indices)
-  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  return geometry
+  return { attributes: [{ name: 'position', size: 3, data: new Float32Array(vertices) }], index: new Uint16Array(indices) }
 }
 
 // Each row holds one body's material, expression and boundary. Only live rows are drawn.
-const stride = 12 + RING / 2
+export const stride = 12 + RING / 2
 // The numbers in a row that the soft light depends on: place, colour, melting, waves and the ring.
 const lights = Array.from({ length: stride * 4 }, (_, k) => k < 7 && k !== 3 || k > 25 && k < 32 || k > 39 && k < 44 || k > 47)
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
-  readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
   readonly born = new Float32Array(MOST)
   spilled = false
   hand = -1
   count = 0
   /** Seconds since a skin moved or a face last acted. Glances and blinks do not count. */
   quiet = 0
+  /** The rows are not on the graphics chip yet. */
+  fresh = true
   /** The soft light has to be drawn again. */
   glow = true
   private readonly before = new Float32Array(this.data.length)
   private readonly lit = new Float32Array(this.data.length)
   private rows = 0
 
-  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vector3, floating: boolean, portrait = false) {
+  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vec, floating: boolean, portrait = false) {
     this.spilled = false
     this.hand = -1
     this.count = 0
@@ -171,7 +169,7 @@ export class Bodies {
       // A tenth of a pixel is not worth a new light. Compare with what was lit, so that small steps add up.
       if (lights[k] && Math.abs(data[i] - lit[i]) > .0001) this.glow = true
     }
-    if (changed) this.texture.needsUpdate = true
+    if (changed) this.fresh = true
     if (this.glow) lit.set(data)
     if (dt) this.quiet = moved ? 0 : this.quiet + dt
   }

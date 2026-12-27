@@ -75,7 +75,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
         bodies.born[event.slot] = 1
         if (poured && event.of >= 7) {
           wave.value.set(event.x, event.y, 0)
-          radiance.value.fromArray(LOOKS[event.of + 1].tint)
+          radiance.value.set(...LOOKS[event.of + 1].tint)
         }
       }
       if (event.kind === 'secret') eclipse.value.set(event.x, event.y, event.progress)
@@ -113,7 +113,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       for (let i = 0; i < 2; i++) {
         const band = j.bands?.[i], line = stage.uniforms.bands.value[i]
         if (floating && band && band.slot >= 0 && j.id[band.slot]) {
-          stage.uniforms.reach.value.setComponent(i, RADIUS[j.kind[band.slot]])
+          stage.uniforms.reach.value[i ? 'y' : 'x'] = RADIUS[j.kind[band.slot]]
           line.set(j.x[band.slot], j.y[band.slot], band.x, band.y)
         } else line.set(0, 0, 0, 0)
       }

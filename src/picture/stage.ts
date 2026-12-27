@@ -1,9 +1,6 @@
-import {
-  AdditiveBlending, BufferGeometry, Camera, DataTexture, GLSL3, LinearFilter, Mesh, RedFormat, RepeatWrapping,
-  PlaneGeometry, RawShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
-} from 'three'
-import { JAR, type Juice } from '../contract'
-import { Bodies, dome } from './body'
+import { JAR, MOST, type Juice } from '../contract'
+import { Bodies, dome, stride } from './body'
+import { makeGpu, Vec, type Blend, type Shape, type Target } from './gl'
 import { makeBeads, flight, water } from './beads'
 import { Frame } from './frame'
 import { makeJar } from '../jar'
@@ -53,48 +50,38 @@ void main(){
 }`
 
 export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
-  const gpu = new WebGLRenderer({canvas, alpha: false, antialias: false})
-  gpu.autoClear = false
-  const camera = new Camera()
-  const lights = new WebGLRenderTarget(384, 384, {depthBuffer: false, count: 2})
-  const clouds = new WebGLRenderTarget(1, 1, {depthBuffer: false})
-  const plane = new PlaneGeometry(2, 2)
-  const film = makeFilm(plane, gpu.extensions.has('EXT_color_buffer_float') || gpu.extensions.has('EXT_color_buffer_half_float'))
+  const vec = (x = 0, y = 0, z = 0, w = 0) => ({ value: new Vec(x, y, z, w) })
+  const uniforms = {
+    impact: vec(0, 1), wave: vec(0, 0, 1), radiance: vec(), reach: vec(), bands: { value: [new Vec(), new Vec()] },
+    spark: vec(), meter: vec(), air: { value: 0 }, still: { value: false }, hasJuice: { value: false },
+    frame: vec(), lean: vec(), beam: vec(), aim: vec(), box: vec(), album: vec(), gaze: { value: .22 },
+    time: { value: 0 }, pixel: { value: 0 }, rimY: { value: JAR.rim as number }, eclipse: vec(),
+  }
+  const gpu = makeGpu(canvas, uniforms), { gl } = gpu
+  const colour = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE] as const
+  const soft = { width: 384, height: 384, format: colour }
+  const lights = gpu.target([gpu.texture({ name: 'lightMap', ...soft }), gpu.texture({ name: 'neighbours', ...soft })])
+  const clouds = gpu.target([gpu.texture({ name: 'clouds', width: 1, height: 1, format: colour })])
+  const rows = gpu.texture({
+    name: 'rows', width: stride, height: MOST, format: [gl.RGBA32F, gl.RGBA, gl.FLOAT], data: bodies.data, near: true,
+  })
+  const plane: Shape = {
+    attributes: [{ name: 'position', size: 3, data: new Float32Array([-1, 1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0]) }],
+    index: new Uint16Array([0, 2, 1, 2, 3, 1]),
+  }
+  const film = makeFilm(plane, gpu)
   const noise = new Uint8Array(256 * 256)
   let seed = 13
   for (let i = 0; i < noise.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     noise[i] = seed >>> 24
   }
-  const mist = new DataTexture(noise, 256, 256, RedFormat)
-  mist.magFilter = mist.minFilter = LinearFilter
-  mist.wrapS = mist.wrapT = RepeatWrapping
-  mist.needsUpdate = true
-  const uniforms = {
-    impact: {value: new Vector3(0,1,0)}, wave: {value: new Vector3(0,0,1)}, radiance: {value: new Vector3()},
-    reach: {value: new Vector2()}, bands: {value: [new Vector4(0,0,0,0), new Vector4(0,0,0,0)]},
-    clouds: {value: clouds.texture},
-    spark: {value: new Vector2()}, meter: {value: new Vector3()}, mist: {value: mist}, air: {value: 0}, still: {value: false},
-    juiceMap: {value: film.field.texture}, hasJuice: {value: false},
-    rows: {value: bodies.texture}, lightMap: {value: lights.texture}, neighbours: {value: lights.textures[1]},
-    frame: {value: new Vector4()}, lean: {value: new Vector2()}, beam: {value: new Vector2()}, aim: {value: new Vector3()},
-    box: {value: new Vector4()}, album: {value: new Vector3()}, gaze: {value: .22}, time: {value: 0}, pixel: {value: 0}, rimY: {value: JAR.rim}, eclipse: {value: new Vector3()},
-  }
-  function mesh<G extends BufferGeometry>(geometry: G, vs: string, fs: string) {
-    const material = new RawShaderMaterial({
-      glslVersion: GLSL3, vertexShader: vertex + vs, fragmentShader: fragment + fs,
-      uniforms, depthTest: false, depthWrite: false,
-    })
-    const mesh = new Mesh(geometry, material)
-    mesh.frustumCulled = false
-    return mesh
-  }
+  gpu.texture({ name: 'mist', width: 256, height: 256, format: [gl.R8, gl.RED, gl.UNSIGNED_BYTE], data: noise, repeat: true })
+  const mesh = (shape: Shape, vs: string, fs: string, blend?: Blend, depth?: boolean) =>
+    gpu.pass(shape, vertex + vs, fragment + fs, blend, depth)
 
-  const drops = mesh(film.geometry, current, mass)
-  drops.material.transparent = drops.material.premultipliedAlpha = true
-  drops.material.blending = AdditiveBlending
-  const liquid = mesh(plane, filmVertex, filmFragment)
-  liquid.material.transparent = liquid.material.premultipliedAlpha = true
+  const drops = mesh(film.shape, current, mass, 'add')
+  const liquid = mesh(plane, filmVertex, filmFragment, 'premultiplied')
   const halos = mesh(dome([96, 96]), '#define LIGHT\n' + bodyVertex, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
@@ -110,22 +97,15 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       }
       float edge=1.-smoothstep(.62,1.52,d);
       silhouettes=vec4(tint,1.)*edge;
-    }`)
-  halos.material.transparent = true
-  halos.material.blending = AdditiveBlending
-  halos.material.premultipliedAlpha = true
+    }`, 'add')
   const beads = makeBeads(plane)
-  const wet = mesh(beads.geometry, flight, water)
-  wet.material.transparent = wet.material.premultipliedAlpha = true
+  const wet = mesh(beads.shape, flight, water, 'premultiplied')
   // Only the broad clouds use a smaller buffer. Pinpoints of light stay sharp.
   const sky = mesh(plane, screen, '#define CLOUDS\n' + night)
   const back = mesh(plane, screen, night + glass)
-  const front = mesh(plane, pane, '#define FRONT\n' + glass)
-  front.material.transparent = front.material.premultipliedAlpha = true
+  const front = mesh(plane, pane, '#define FRONT\n' + glass, 'premultiplied')
   // The edge needs the points, the middle does not. Slivers of a pixel cost more than what they show.
-  const jelly = mesh(dome([24, 24, 24, 48, 48, 48, 96, 96, 96]), bodyVertex, INSIDE + bodyFragment)
-  jelly.material.transparent = true
-  jelly.material.depthTest = jelly.material.depthWrite = true
+  const jelly = mesh(dome([24, 24, 24, 48, 48, 48, 96, 96, 96]), bodyVertex, INSIDE + bodyFragment, 'over', true)
 
   // The strength of the sky under which the soft light was drawn. A lost context loses the light.
   let lit = -1
@@ -166,12 +146,12 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       const advance = () => told(++done / (passes.length + 2))
       told(0)
       await Promise.all(passes.map(async pass => {
-        await gpu.compileAsync(pass, camera)
+        await gpu.ready(pass)
         advance()
       }))
 
       // Exercise the real render targets, vertex arrays and blends, including the rare passes.
-      const target = new WebGLRenderTarget(96, 160)
+      const target = gpu.target([gpu.texture({ name: 'trial', width: 96, height: 160, format: colour })], true)
       const frame = new Frame()
       frame.fit(390, 844)
       const jar = makeJar(1), juice = makeJuice(1)
@@ -185,12 +165,11 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       beads.splash(0, .5, 4, -.1)
       try {
         this.paint(frame, juice, target)
-        const finished = gpu.readRenderTargetPixelsAsync(target, 0, 0, 1, 1, new Uint8Array(4))
+        const finished = gpu.finished()
         advance()
         await finished
       } finally {
-        gpu.setRenderTarget(null)
-        target.dispose()
+        gpu.drop(target)
         uniforms.air.value = 0
         uniforms.wave.value.z = 1
         beads.clear()
@@ -198,8 +177,10 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       advance()
     },
     resize(width: number, height: number, density: number) {
-      clouds.setSize(Math.ceil(width * density / 4), Math.ceil(height * density / 4))
-      gpu.setSize(Math.round(width * density), Math.round(height * density), false)
+      gpu.resize(clouds, Math.ceil(width * density / 4), Math.ceil(height * density / 4))
+      const w = Math.round(width * density), h = Math.round(height * density)
+      if (canvas.width !== w) canvas.width = w
+      if (canvas.height !== h) canvas.height = h
     },
     portrait(f: Frame, seconds: number) {
       const { album, time, lean, air, impact, wave } = uniforms
@@ -209,7 +190,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       lean.value.set(0, 0)
       air.value = impact.value.z = 0
       wave.value.z = 1
-      album.value.fromArray(bodies.data)
+      album.value.set(bodies.data[0], bodies.data[1], bodies.data[2])
       this.paint(f)
       album.value.z = 0
       time.value = t
@@ -218,45 +199,41 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       impact.value.z = bang
       wave.value.z = ring
     },
-    paint(f: Frame, juice?: Juice, target: WebGLRenderTarget | null = null) {
+    paint(f: Frame, juice?: Juice, target: Target | null = null) {
       uniforms.gaze.value = bodies.spilled ? .38 : .22 + .09 * uniforms.air.value
       uniforms.frame.value.set((f.width / 2 - f.x) / f.scale, (f.y - f.height / 2) / f.scale,
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
       fitPane()
-      jelly.geometry.instanceCount = halos.geometry.instanceCount = bodies.count
-      // Context restoration resets the clear alpha to one, which means a full field of juice.
-      gpu.setClearAlpha(0)
-      if (bodies.glow || lit !== uniforms.air.value) {
-        gpu.setRenderTarget(lights)
-        gpu.clear()
-        gpu.render(halos, camera)
+      jelly.count = halos.count = bodies.count
+      const glow = bodies.glow || lit !== uniforms.air.value
+      // Begin a new pass before sending anything, or the chip has to interrupt the last one and take it up again.
+      gpu.into(glow ? lights : target)
+      if (bodies.fresh) gpu.refill(rows, bodies.count)
+      bodies.fresh = false
+      if (glow) {
+        gpu.draw(halos)
         lit = uniforms.air.value
       }
       uniforms.hasJuice.value = !!juice?.end
       if (juice?.end) {
-        film.update(juice)
-        gpu.setRenderTarget(film.field)
-        gpu.clear()
-        gpu.render(drops, camera)
+        drops.count = film.update(juice)
+        gpu.into(film.field)
+        gpu.draw(drops)
       }
       if (uniforms.air.value > 0) {
-        gpu.setRenderTarget(clouds)
-        gpu.render(sky, camera)
+        gpu.into(clouds, false)
+        gpu.draw(sky)
       }
-      gpu.setRenderTarget(target)
-      gpu.clear()
-      gpu.render(back, camera)
-      gpu.render(jelly, camera)
+      gpu.into(target)
+      gpu.draw(back)
+      gpu.draw(jelly)
       if (uniforms.album.value.z > 0) return
-      if (juice?.end) gpu.render(liquid, camera)
-      gpu.render(front, camera)
-      if (beads.active(uniforms.time.value)) gpu.render(wet, camera)
+      if (juice?.end) gpu.draw(liquid)
+      gpu.draw(front)
+      wet.count = beads.count
+      if (beads.active(uniforms.time.value)) gpu.draw(wet)
     },
-    dispose() {
-      for (const obj of passes) obj.material.dispose()
-      for (const buffer of [jelly.geometry, halos.geometry, beads.geometry, plane, bodies.texture, lights, film.field, film.geometry, mist, clouds]) buffer.dispose()
-      gpu.dispose()
-    },
+    dispose: gpu.dispose,
   }
 }
