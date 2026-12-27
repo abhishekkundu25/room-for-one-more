@@ -3,6 +3,7 @@ out vec2 uv;
 flat out vec3 tint;
 #else
 flat out vec3 body;
+flat out vec4 motion;
 out vec2 contour;
 out vec3 normal;
 out vec3 local;
@@ -13,7 +14,7 @@ vec3 origin;
 
 vec2 point(int i) {
   int j = (i+24)%24;
-  vec4 pair = readBody(10+j/2);
+  vec4 pair = readBody(11+j/2);
   return (j%2==0 ? pair.xy : pair.zw) - origin.xy;
 }
 
@@ -31,6 +32,7 @@ void main() {
   nextDye=readBody(7);
   nextBits=readBody(8);
   nextShape=readBody(9);
+  motion=readBody(10);
 #endif
 
   // Uniform cubic B-spline. Restore the radius it removes from a regular 24-gon.
@@ -44,6 +46,8 @@ void main() {
   float melt=readBody(6).z;
   tint=mix(readBody(1).rgb,next.rgb,smoothstep(.23,.95,melt));
   tint*=1.+.51*next.w-.13*melt*melt;
+  vec4 wave=readBody(10);
+  tint*=1.+.18*wave.w+.08*wave.z;
   vec2 p=origin.xy+ray*r*3.;
   if(readBody(6).w==3.) p.y-=.052*(1.-smoothstep(.28,1.,origin.y));
   gl_Position=vec4(lightUV(p)*2.-1.,0.,1.);

@@ -25,7 +25,7 @@ export function dome(bands = 12) {
 }
 
 // Each row holds one body's material, expression and boundary. Only live rows are drawn.
-const stride = 10 + RING / 2
+const stride = 11 + RING / 2
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
@@ -48,7 +48,8 @@ export class Bodies {
       if (!j.place[i]) this.hand = i
       if (j.place[i] === 3) this.spilled = true
       const k = j.kind[i], look = LOOKS[k], face = faces.now[i]
-      let p = this.count++ * stride * 4
+      const row = this.count++ * stride * 4
+      let p = row
       if (j.place[i] === 0) {
         // The ring trails the hand. Only the landing light follows the true aim.
         let x = 0, y = 0
@@ -98,7 +99,22 @@ export class Bodies {
       a[p++] = LOOKS[next].cloud
       a[p++] = (youngest + 1) * .618034 % 1
       a[p++] = LOOKS[next].deep
-      for (let n = i * RING * 2; n < (i + 1) * RING * 2; n++) a[p++] = j.ring[n]
+      // The second moments follow the stretch and tilt of the actual skin.
+      const motion = p
+      p += 4
+      let stretch = 0, tilt = 0
+      for (let n = i * RING * 2; n < (i + 1) * RING * 2; n += 2) {
+        a[p++] = j.ring[n]
+        a[p++] = j.ring[n + 1]
+        const x = j.ring[n] - a[row], y = j.ring[n + 1] - a[row + 1]
+        stretch += x*x - y*y
+        tilt += 2*x*y
+      }
+      const area = RING * RADIUS[k] ** 2
+      a[motion] = stretch / area
+      a[motion + 1] = tilt / area
+      a[motion + 2] = j.poke?.[i] ?? 0
+      a[motion + 3] = j.shiver?.[i] ?? 0
     }
     this.texture.needsUpdate = true
   }

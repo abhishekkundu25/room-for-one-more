@@ -1,4 +1,5 @@
 in vec2 contour;
+flat in vec4 motion;
 in vec3 normal;
 in vec3 local;
 in vec2 world;
@@ -10,10 +11,10 @@ float spot(vec2 p){ return exp(-dot(p,p)); }
 uniform float gaze;
 vec3 eye(vec3 color, vec2 p, vec3 n) {
   // Follow the bulge, but stay upright as the mould rolls.
-  p+=.09*(n.xy-p);
-  p-=face.xy*gaze+vec2(0.,eyes.z);
+  p+=.09*(n.xy-p)*(1.-motion.z);
+  p-=face.xy*gaze*(1.-.58*motion.z)+vec2(0.,eyes.z);
   float side=p.x<0. ? -1. : 1.;
-  p.x-=side*eyes.x*(1.-.09*abs(face.x));
+  p.x-=side*eyes.x*(1.-.09*abs(face.x)-.17*motion.z);
   p.x/=1.-.18*max(side*face.x,0.);
   p.y+=side*face.x*face.y*.033;
   float size=max(eyes.y*(1.+.28*eyes.w),1.48*pixel/body.z);
@@ -63,6 +64,8 @@ void main() {
     z=max(n.z,0.);
   }
   float path=mix(local.z,joint.z,fuse)*(1.15+.34*n.y);
+  float squeeze=smoothstep(.09,.64,motion.x);
+  path*=1.-.21*squeeze;
   vec3 trans=pow(max(syrup,vec3(.002)),vec3(.45+path));
   // One lamp behind the jar. A deep pile filters it on the way down.
   vec2 source=vec2(-.17,.68)-center;
@@ -73,6 +76,8 @@ void main() {
   float floorLight=exp(-max(0.,world.y)*13.);
   float light=1.-.115*cover+.09*lamp+.09*side+.055*floorLight;
   vec2 focus=vec2(.07-.27*source.x,-.52-.10*source.y);
+  vec2 sway=clamp(motion.yx,vec2(-.64),vec2(.64));
+  focus+=vec2(-.38,.29)*sway*(1.-fuse);
   float through=spot((lightUVs-focus)*vec2(1.23,2.15));
   float edge=pow(max(0.,1.-z),4.);
   float cloud=mix(dye.w,nextShape.y,fuse);
@@ -109,6 +114,7 @@ void main() {
   windowUV.y-=.86*windowUV.x*windowUV.x;
   windowUV.x*=1.-.75*windowUV.y;
   float blur=.018+mix(mould.y,nextShape.w,fuse)*.41+pixel/body.z*.55;
+  blur*=1.-.32*squeeze;
   float cut=mix(mould.z,nextShape.z,fuse);
   vec2 box=abs(windowUV)-vec2(.135+.084*cut,.081+.026*(1.-cut));
   float pane=1.-smoothstep(-blur,blur,max(box.x,box.y));
@@ -124,7 +130,8 @@ void main() {
   c*=light*(1.-.145*cover*(1.-syrup));
   c+=through*through*(.14*sqrt(syrup)+.07*syrup);
   c+=syrup*(side*.055+floorLight*.12);
-  c+=spec*(1.-.51*c);
+  c+=syrup*(.17*squeeze+.16*motion.w+.11*motion.z)*through;
+  c+=spec*(1.-.51*c)*(1.+.21*squeeze);
   c=mix(c,.34*syrup+.18*bounce,(1.-smoothstep(.12,.44,z))*.79);
   // A thinner path near the exit gives a band of more concentrated light.
   float facing=dot(n.xy,normalize(source+vec2(.0001)));
@@ -141,7 +148,7 @@ void main() {
   float mark=spot((world-aim.xy)/(.006+.62*aim.z));
   c+=vec3(1.,.86,.64)*mark*(1.-smoothstep(.11,.51,local.z))*.83*step(.001,aim.y);
   vec2 upright=mat2(co,s,-s,co)*local.xy;
-  c=mix(eye(c,mix(q,upright,.58),n),c,smoothstep(.67,.99,melt));
+  c=mix(eye(c,mix(q,upright,.58*(1.-motion.z)),n),c,smoothstep(.67,.99,melt));
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   outColor=vec4(c,aa);
 }
