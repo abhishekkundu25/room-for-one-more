@@ -1,4 +1,4 @@
-import { JAR, RADIUS, type GameEvent, type Jellies, type Picture } from "../contract";
+import { JAR, RADIUS, type GameEvent, type Jellies, type Picture, type State } from "../contract";
 import { LOOKS } from "../picture/kinds/looks";
 import { lettering } from "./name";
 import { points } from "./points";
@@ -29,25 +29,95 @@ export function discover(kind: number) {
   if (queue.push(kind) === 1) announce();
 }
 
-export function gain(event: Extract<GameEvent, {kind: "score"}>, picture: Picture) {
+function count(merges: number) {
+  document.getElementById("count")?.remove();
+  const word = lettering("×" + merges, "count");
+  word.style.setProperty("--rise", Math.min(merges - 1, 7) * 1.3 + "vmin");
+  gains.append(word);
+  if (!still.matches) word.animate([
+    { transform: "scale(.8, .65)" },
+    { transform: "scale(1.16, 1.25)", offset: .32 },
+    { transform: "scale(1.06, .93)", offset: .65 },
+    { transform: "none" },
+  ], 350);
+  return word;
+}
+
+export function payout(event: Extract<GameEvent, {kind: "float"}>, state: State) {
+  if (event.on) {
+    if (event.merges) count(event.merges);
+    return;
+  }
+  const counter = document.getElementById("count");
+  const from = counter?.getBoundingClientRect();
+  counter?.remove();
+  if (!event.gain) {
+    score.textContent = points(state.total);
+    return;
+  }
+  for (const gain of gains.querySelectorAll(":scope > span")) gain.remove();
+  const sum = lettering("+" + points(event.gain), "sum");
+  gains.append(sum);
+  if (sum.offsetWidth > innerWidth * .8) {
+    sum.style.fontSize = parseFloat(getComputedStyle(sum).fontSize) * innerWidth * .8 / sum.offsetWidth + "px";
+  }
+  const to = score.getBoundingClientRect();
+  const at = (box: DOMRect, size: number) => {
+    const x = box.x + box.width / 2 - innerWidth / 2;
+    const y = box.y + box.height / 2 - innerHeight * .36;
+    return `translate(${x}px,${y}px) scale(${size})`;
+  };
+  const flight = sum.animate(still.matches ? [
+    { opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 },
+  ] : [
+    { transform: from ? at(from, .35) : "scale(.35)", easing: "ease-out" },
+    { transform: "scale(1.07, 1.16)", offset: .21 },
+    { transform: "scale(1.05, .94)", offset: .30 },
+    { transform: "none", offset: .41 },
+    { transform: "none", offset: .69, easing: "ease-in" },
+    { transform: at(to, .25), opacity: 1, offset: .97 },
+    { transform: at(to, .22), opacity: 0 },
+  ], 1350);
+  flight.onfinish = () => {
+    if (!sum.isConnected) return;
+    sum.remove();
+    score.textContent = points(state.total);
+    if (!still.matches) score.animate([{ scale: "1.22 .83" }, { scale: ".96 1.1" }, { scale: "1" }], 320);
+  };
+}
+
+export function gain(event: Extract<GameEvent, {kind: "score"}>, picture: Picture, floating: boolean) {
+  if (!floating && !document.getElementById("sum")) score.textContent = points(event.total);
   const point = picture.onScreen(event.x, event.y);
-  const target = score.getBoundingClientRect();
+  const target = (floating ? count(event.chain) : score).getBoundingClientRect();
   const dy = target.top + target.height / 2 - point.y;
   const word = document.createElement("span");
-  word.textContent = "+" + points(event.gain);
+  const times = event.times ?? 1;
+  word.textContent = "+" + points(event.base ?? event.gain);
+  if (times > 1) {
+    const multiple = document.createElement("b");
+    multiple.textContent = " ×" + times;
+    word.append(multiple);
+  }
   word.style.top = point.y + "px";
-  word.style.fontSize = 21 + 4 * Math.min(4, event.chain - 1) + "px";
+  word.style.fontSize = 21 + (floating ? 1.5 : 4) * Math.min(4, event.chain - 1) + "px";
   gains.append(word);
   const edge = word.offsetWidth / 2 + 4;
   const x = Math.max(edge, Math.min(innerWidth - edge, point.x));
   word.style.left = x + "px";
+  // A fast second match in the same spot takes over the first label.
+  for (const previous of gains.querySelectorAll(":scope > span")) {
+    if (previous === word) continue;
+    const box = previous.getBoundingClientRect();
+    if (box.right > x - edge && box.left < x + edge && box.bottom > point.y - word.offsetHeight && box.top < point.y + word.offsetHeight / 2) previous.remove();
+  }
   const dx = target.left + target.width / 2 - x;
   const animation = word.animate(still.matches ? [{ opacity: 1 }, { opacity: 0 }] : [
     { transform: "translateY(0)", opacity: 0 },
     { transform: "translateY(-12px)", opacity: 1, offset: .12 },
     { transform: "translateY(-36px)", opacity: 1, offset: .52, easing: "ease-in" },
     { transform: `translate(${dx}px,${dy}px) scale(.45)`, opacity: 0 },
-  ], 830);
+  ], floating ? 650 : 830);
   animation.onfinish = () => word.remove();
 }
 
@@ -65,6 +135,13 @@ export function complete(text: string) {
 }
 
 export function praise(event: Extract<GameEvent, {kind: "word"}>, picture: Picture, j: Jellies) {
+  const sum = document.getElementById("sum");
+  if (sum && !sum.querySelector("strong")) {
+    const caption = document.createElement("strong");
+    caption.textContent = event.text;
+    sum.append(caption);
+    return;
+  }
   document.getElementById("praise")?.remove();
   const word = lettering(event.text, "praise");
   gains.append(word);

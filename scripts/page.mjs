@@ -155,6 +155,17 @@ async function star(browser, name) {
     if (await advance(12)) break;
   }
   await page.waitForTimeout(1100);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForFunction(() => document.querySelector("#jar").width === 320, null, { polling: 20 });
+  await advance(1);
+  const preview = await page.evaluate(() => {
+    const diameter = parseFloat(document.body.style.getPropertyValue("--diameter"));
+    const width = document.querySelector("#next i").offsetWidth;
+    return { diameter, width };
+  });
+  assert.ok(Math.abs(preview.width - preview.diameter) < 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.querySelector("#jar").width === 390, null, { polling: 20 });
   const box = await button.boundingBox();
   assert.ok(box && box.width >= 56 && box.height >= 56);
   assert.equal(await lesson.textContent(), "Tap the star: everything floats");
@@ -171,12 +182,36 @@ async function star(browser, name) {
   await advance(3);
   assert.ok(!await button.isVisible());
   assert.equal(await lesson.textContent(), "Throw two alike together");
+  const score = async () => Number((await page.locator("#score").textContent()).replaceAll(",", ""));
+  const before = await score();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Space");
   await advance(14);
   await page.waitForTimeout(350);
   await page.screenshot({ path: out + "/" + name + ".png" });
-  await advance(255);
+  assert.ok(await page.locator("#count").isVisible());
+  const first = await page.locator("#count").boundingBox();
+  let grew = false, multiplied = false;
+  const directions = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+  for (let i = 0; i < 27 && await page.locator("#next.away").count(); i++) {
+    await page.keyboard.press(directions[i % directions.length]);
+    await page.keyboard.press("Space");
+    await advance(10);
+    const height = await page.evaluate(() => document.querySelector("#count")?.offsetHeight);
+    if (height > first.height) grew = true;
+    if (await page.locator("#gains > span b").count()) multiplied = true;
+    if (i === 3) {
+      await page.waitForTimeout(230);
+      await page.screenshot({ path: out + "/" + name + "-count.png" });
+    }
+  }
+  assert.ok(grew && multiplied);
+  assert.ok(await page.locator("#sum").isVisible());
+  assert.equal(await score(), before);
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: out + "/" + name + "-sum.png" });
+  await page.waitForFunction(() => !document.querySelector("#sum"), null, { polling: 30, timeout: 2500 });
+  assert.ok(await score() > before);
   assert.ok(!await lesson.isVisible());
   assert.ok(!await page.locator("#end").isVisible());
   assert.deepEqual(errors, []);

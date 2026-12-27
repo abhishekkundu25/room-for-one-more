@@ -10,7 +10,7 @@ import { makeSound } from "./sound";
 import { lettering } from "./page/name";
 import { threePairs } from "./page/star";
 import { hand } from "./page/hand";
-import { clearAwards, complete, discover, gain, praise } from "./page/awards";
+import { clearAwards, complete, discover, gain, payout, praise } from "./page/awards";
 import { photo } from "./page/photo";
 import { pour } from "./page/pour";
 import { points } from "./page/points";
@@ -241,6 +241,7 @@ function hear(event: GameEvent) {
   if (event.kind === "out" || event.kind === "float") offerStar(false);
   if (event.kind === "float") {
     el("next").classList.toggle("away", event.on);
+    payout(event, game.state);
     if (event.on && learning) note("Throw two alike together");
     if (!event.on) controls.land();
   }
@@ -259,8 +260,7 @@ function hear(event: GameEvent) {
   if (event.kind === "score") {
     if (ticks && touched) navigator.vibrate(8 + 2 * event.of);
     el("score").hidden = false;
-    el("score").textContent = points(event.total);
-    gain(event, picture);
+    gain(event, picture, !!game.state.floats);
     if (!el("goal").hidden) {
       el("goal").hidden = true;
       keep.set("learned", "1");
@@ -273,7 +273,7 @@ function hear(event: GameEvent) {
     el("end").hidden = false;
     el("goal").hidden = true;
     el("best").textContent = points(event.best);
-    el("total").textContent = points(event.total);
+    el("score").textContent = el("total").textContent = points(event.total);
     el("record").textContent = !previousBest ? "Largest · " + LOOKS[event.largest].name : event.isBest ? "New best" : event.best === event.total ? "Best matched"
       : event.total >= .6 * event.best ? `${points(event.best - event.total)} to match your best` : "";
     const feat = game.state.feat;

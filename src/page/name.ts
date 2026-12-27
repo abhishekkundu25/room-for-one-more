@@ -42,9 +42,10 @@ function letter(sign: string) {
 
 const letters = new Map<string, HTMLCanvasElement>();
 
-export function lettering(text: string, id: "name" | "praise") {
+export function lettering(text: string, id: "name" | "praise" | "count" | "sum") {
   const title = document.createElement("div");
   title.id = id;
+  title.className = "lettering";
   title.setAttribute("aria-hidden", "true");
   const words = text.split(" ");
   let order = 0;
