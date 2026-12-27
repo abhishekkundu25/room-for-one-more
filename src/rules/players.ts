@@ -37,7 +37,7 @@ export function choose(player: Player, game: Game, random: () => number, trial?:
     let cost = y;
     if (player === "careful") {
       cost += 1.4 * Math.abs(x - (.36 - .18 * state.holds));
-      if (wild && hit >= 0 && j.kind[hit] < 10 && j.mate[hit] < 0) {
+      if (wild && hit >= 0 && j.mate[hit] < 0) {
         cost = -j.kind[hit] + Math.abs(x - j.x[hit]);
       } else if (hit >= 0 && j.kind[hit] === state.holds && j.mate[hit] < 0) {
         cost -= 2.2 - Math.abs(x - j.x[hit]) * 5;

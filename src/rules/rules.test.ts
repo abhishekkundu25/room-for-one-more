@@ -263,6 +263,15 @@ describe("a run", () => {
     expect(copy.state.total).toBeGreaterThan(1000);
   });
 
+  it("scores the secret equally with a guest and keeps the words quiet", () => {
+    const ordinary = scene(), visitor = scene();
+    ordinary.step(2, merge(10));
+    visitor.step(2, { kind: "merge", guest: 1, of: 10, slot: -1, x: 0, y: .5 });
+    expect(visitor.game.state.total).toBe(ordinary.game.state.total);
+    expect(visitor.pulls).toEqual(ordinary.pulls);
+    expect(visitor.events.some(e => e.kind === "word")).toBe(false);
+  });
+
   it("completes the secret and leaves play open", () => {
     const { game, step, events, pulls } = scene();
     step(2, merge(10));

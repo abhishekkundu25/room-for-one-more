@@ -8,7 +8,7 @@ function pairs(jar: Jar) {
   for (let i = 0; i < j.end; i++) {
     if (!j.id[i] || !j.place[i] || j.place[i] === 3) continue;
     if (j.guest?.[i] === 1) { wild = true; continue; }
-    if (j.kind[i] < KINDS - 1) target = true;
+    target = true;
     const bit = 1 << j.kind[i];
     if (singles & bit) count++;
     singles ^= bit;
@@ -202,7 +202,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     if (!silence && !state.floats) {
       if (event.guest === 2) word("Gold ×10", x, y, 2);
-      else if (event.guest === 1 && of >= 5) word("Wild +1", x, y, 1);
+      else if (event.guest === 1 && of >= 5 && slot >= 0) word("Wild +1", x, y, 1);
       else if (of >= 7 && of < 10) word(of === 9 ? "Giant!" : "Huge!", x, y, 3);
       else if (chain >= 4) word(chain + " in a row!", x, y, 2);
     }
