@@ -96,6 +96,8 @@ for (const event of ["pointerdown", "pointerup", "touchend", "keydown"]) {
 }
 
 const canTick = matchMedia("(pointer: coarse)").matches && typeof navigator.vibrate === "function";
+let touched = false;
+window.addEventListener("touchend", () => { touched = true; }, { once: true, passive: true });
 let ticks = canTick && keep.get("ticks") !== "0";
 if (canTick) {
   const button = document.createElement("button");
@@ -225,10 +227,13 @@ function hear(event: GameEvent) {
     if (!event.on) controls.cancel();
   }
   if (event.kind === "drop" && game.state.drops === 1) title.classList.add("melt");
-  if (event.kind === "ready") preview(event.next);
+  if (event.kind === "ready") {
+    preview(event.next);
+    controls.ready();
+  }
   if (event.kind === "found") discover(event.of);
   if (event.kind === "score") {
-    if (ticks) navigator.vibrate(8 + 2 * event.of);
+    if (ticks && touched) navigator.vibrate(8 + 2 * event.of);
     el("score").hidden = false;
     el("score").textContent = points(event.total);
     gain(event, picture);

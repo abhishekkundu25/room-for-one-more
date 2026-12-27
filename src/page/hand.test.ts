@@ -159,3 +159,54 @@ it("starts at the middle, shakes a lone jelly, and moves the ring before each ti
   controls.step(.01);
   expect(controls.hover).toBe(1);
 });
+
+function taps() {
+  const { canvas, game, controls, finger } = setup(false);
+  const drops: number[] = [];
+  function tick(dt: number) {
+    controls.step(dt);
+    game.step(dt, event => {
+      if (event.kind === "ready") controls.ready();
+      if (event.kind === "drop") drops.push(event.x);
+    });
+  }
+  function tap(clientX: number) {
+    const at = { ...finger, clientX };
+    canvas.onpointerdown!(at);
+    canvas.onpointerup!(at);
+  }
+  return { canvas, game, controls, finger, drops, tick, tap };
+}
+
+it.each([.1, .2, .3, .4])("keeps a tap %.1f s later in its own place even when the mouse moves", dt => {
+  const { canvas, game, finger, drops, tick, tap } = taps();
+  tap(300);
+  tick(dt);
+  tap(250);
+  canvas.onpointermove!({ ...finger, pointerType: "mouse" });
+  expect(game.state.drops).toBe(1);
+  tick(.45 - dt);
+  expect(drops).toEqual([0, -.25]);
+});
+
+it("remembers only the last tap, and drops nothing after a pause or expiry", () => {
+  const { controls, drops, tick, tap } = taps();
+  tap(300);
+  tick(.1);
+  tap(250);
+  tap(350);
+  tick(.35);
+  tick(.1);
+  tap(340);
+  controls.cancel();
+  tick(.5);
+  expect(drops).toEqual([0, .25]);
+  const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+  tap(300);
+  tick(.1);
+  tap(250);
+  now.mockReturnValue(1601);
+  tick(.35);
+  now.mockRestore();
+  expect(drops).toEqual([0, .25, 0]);
+});

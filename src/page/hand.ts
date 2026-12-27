@@ -3,6 +3,7 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
+  let queuedX = 0, expires = 0;
   const keys = arrows(game.jar);
   const fingers = [-1, -1];
   let mouse: PointerEvent | null = null, hover = -1;
@@ -18,7 +19,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (j.id[i] && j.place[i] === 0) x = j.x[i];
   }
   function aim(at: number) {
-    const limit = .5 - RADIUS[game.state.holds];
+    const limit = .5 - RADIUS[game.state.phase === "falling" ? game.state.next : game.state.holds];
     x = Math.max(-limit, Math.min(limit, at));
     game.aim(x);
   }
@@ -27,6 +28,22 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     // A drag back in from the edge has to move the jelly immediately.
     aim(e.pointerType === "touch" ? x + at - last : at);
     last = at;
+  }
+  function drop() {
+    if (game.state.phase === "falling") {
+      queuedX = x;
+      expires = performance.now() + 600;
+    } else game.drop();
+  }
+  function ready() {
+    if (!expires || game.state.phase !== "ready") return;
+    if (performance.now() < expires && !game.state.floats) {
+      // Hovering after a tap must not move the promised drop.
+      game.aim(queuedX);
+      game.drop();
+      game.aim(x);
+    }
+    expires = 0;
   }
   function height(e: PointerEvent) {
     const floor = picture.onScreen(0, 0).y;
@@ -52,6 +69,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     fingers[f] = -1;
   }
   function cancel() {
+    expires = 0;
     mouse = null;
     keys.clear();
     point();
@@ -121,7 +139,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
       return;
     }
     move(e);
-    game.drop();
+    drop();
   };
   canvas.onpointercancel = canvas.onlostpointercapture = e => {
     const f = fingers.indexOf(e.pointerId);
@@ -154,7 +172,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     }
     if (space) {
       e.preventDefault();
-      if (!e.repeat) game.drop();
+      if (!e.repeat) drop();
     }
     if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
       e.preventDefault();
@@ -167,7 +185,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
     if (e.code === "ArrowLeft" || e.code === "ArrowRight") direction = 0;
   });
   return {
-    cancel, float,
+    cancel, float, ready,
     get hover() { return hover; },
     reset() { cancel(); x = 0; },
     step(dt: number) {
