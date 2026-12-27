@@ -4,9 +4,10 @@ const ceiling = 1.64,
   cap = 600,
   cells = 32,
   stride = cells + 2;
-export function splashes(event: GameEvent) {
-  if (event.kind === "merge") return event.of >= 6 || event.guest === 2;
-  return event.kind === "score" && event.chain >= 4 && event.of < 6;
+const firstWet = 7;
+export function splashes(event: GameEvent, floating = false) {
+  if (event.kind === "merge") return event.of >= firstWet || event.guest === 2;
+  return event.kind === "score" && !floating && event.chain === 4 && event.of < firstWet;
 }
 
 export const makeJuice: MakeJuice = (seed) => {
@@ -21,6 +22,7 @@ export const makeJuice: MakeJuice = (seed) => {
   const heads = new Int16Array(stride * (Math.ceil(cells * ceiling) + 2)),
     next = new Int16Array(cap);
   let airborne = false,
+    floating = false,
     poured = false;
   let end = 0,
     old = 0,
@@ -222,12 +224,13 @@ export const makeJuice: MakeJuice = (seed) => {
     clear() {
       end = old = ticks = 0;
       state = seed;
-      airborne = poured = false;
+      airborne = floating = poured = false;
     },
     hear(event, j) {
+      if (event.kind === "float") floating = event.on;
       if (event.kind === "melt") {
         const { a, b } = event;
-        if (j.kind[a] < 6 || j.kind[b] < 6) return;
+        if (j.kind[a] < firstWet || j.kind[b] < firstWet) return;
         const dx = j.x[b] - j.x[a],
           dy = j.y[b] - j.y[a],
           d = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -247,7 +250,7 @@ export const makeJuice: MakeJuice = (seed) => {
       if (event.kind === "merge" || event.kind === "score") {
         const small = event.kind === "score";
         if (!small) poured = false;
-        if (poured || !splashes(event)) return;
+        if (poured || !splashes(event, floating)) return;
         poured = !small;
         const k = small ? -1 : event.slot,
           dy = random() - 0.5;
@@ -265,6 +268,7 @@ export const makeJuice: MakeJuice = (seed) => {
       }
     },
     step(dt, j, floats) {
+      floating = floats;
       ticks += dt * 60;
       while (ticks >= 1 - 1e-9) {
         ticks--;

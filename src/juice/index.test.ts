@@ -8,7 +8,7 @@ it("splashes from a real seam in both directions, wets the skin and leaves a poo
     juice = makeJuice(39);
   let at = 0;
   for (let n = 0; n < 2; n++) {
-    jar.hold(6, 0);
+    jar.hold(7, 0);
     jar.drop();
     for (let frame = 0; frame < 90; frame++) {
       jar.step(1 / 60, (e) => {
@@ -70,6 +70,12 @@ it("keeps ordinary merges dry, splashes on gold or chain four, and never pays tw
   juice.hear({ ...merge, guest: 2 }, j);
   const gold = juice.end;
   expect(gold).toBeGreaterThan(2 * small);
+  juice.hear({ ...score, chain: 4 }, j);
+  juice.hear(merge, j);
   juice.hear({ ...score, chain: 5 }, j);
+  juice.hear({ kind: "float", on: true, seconds: 7, merges: 0 }, j);
+  juice.hear(merge, j);
+  juice.hear({ ...score, chain: 4 }, j);
+  juice.hear({ ...merge, of: 6 }, j);
   expect(juice.end).toBe(gold);
 });
