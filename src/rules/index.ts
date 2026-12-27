@@ -22,7 +22,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   };
   const events: GameEvent[] = [];
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
-  let out = -1, quiet = 0, level = 0, settle = 0;
+  let out = -1, falling = 0, quiet = 0, level = 0, settle = 0;
   let secret = 0, cx = 0, cy = 0;
   let heard: (event: GameEvent) => void;
 
@@ -58,7 +58,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     events.length = 0;
     const date = now();
     seed = mode === "today" ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 : Math.random() * 4294967296;
-    x = wait = chain = largest = quiet = level = settle = secret = 0;
+    x = wait = chain = largest = falling = quiet = level = settle = secret = 0;
     out = -1;
     state.mode = mode;
     state.drops = state.total = state.danger = 0;
@@ -108,7 +108,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   }
 
   function advance(dt: number) {
-    if (state.phase === "over") return;
+    if (state.phase === "over") {
+      jar.step(dt, heard);
+      return;
+    }
     const before = state.total;
     if (secret > 0) {
       secret = Math.max(0, secret - dt);
@@ -116,7 +119,9 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       heard({ kind: "secret", x: cx, y: cy, progress: 1 - secret });
     }
     jar.step(dt, listen);
-    state.danger = out < 0 ? danger(jar) : 1;
+    // A single deformed frame should not start a warning.
+    const target = danger(jar);
+    state.danger = out < 0 ? Math.max(state.danger - dt, Math.min(state.danger + 2 * dt, target)) : 1;
     const tenth = Math.floor(state.danger * 10);
     if (tenth !== level) {
       level = tenth;
@@ -125,7 +130,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (out >= 0) {
       // Give the last landing time to start a melt. Each link buys the next the same time.
       quiet += dt;
+      falling += dt;
+      const j = jar.jellies;
+      if (falling < 2.5 && j.id[out] && j.y[out] > RADIUS[j.kind[out]] * 1.08) return;
       if (quiet < .7 || secret > 0) return;
+      for (let i = 0; i < j.end; i++) if (j.id[i] && j.mate[i] >= 0) return;
       const { total } = state, isBest = total > state.best;
       state.phase = "over";
       state.best = Math.max(state.best, total);

@@ -140,9 +140,13 @@ describe("a run", () => {
   it("warns of height and the rim but only a fall ends play, after the last chain", () => {
     const { game, events, step, pile } = scene();
     pile(JAR.rim);
+    step(1 / 60);
+    expect(game.state.danger).toBeLessThan(.1);
     step(3);
     expect(game.state.danger).toBeGreaterThan(.5);
-    expect(events.filter(e => e.kind === "danger")).toHaveLength(1);
+    const warnings = events.filter(e => e.kind === "danger");
+    expect(warnings.length).toBeGreaterThan(1);
+    expect(new Set(warnings.map(e => e.level)).size).toBe(warnings.length);
     pile(0);
     const j = game.jar.jellies;
     j.place[0] = 2;
@@ -161,6 +165,25 @@ describe("a run", () => {
     expect(events.at(-1)).toMatchObject({ kind: "over", slot: 2, total: game.state.total, largest: 7, isBest: true });
     step(3);
     expect(events.filter(e => e.kind === "over")).toHaveLength(1);
+  });
+
+  it("waits for the spill to land up to 2.5 seconds and keeps the jar moving after over", () => {
+    for (const lands of [true, false]) {
+      const { game, step, events } = scene();
+      const j = game.jar.jellies;
+      j.id[2] = 5;
+      j.place[2] = 3;
+      j.y[2] = 1;
+      step(1.5, out);
+      expect(game.state.phase).toBe("falling");
+      if (lands) j.y[2] = .05;
+      step(.1);
+      expect(game.state.phase).toBe(lands ? "over" : "falling");
+      step(1);
+      expect(game.state.phase).toBe("over");
+      step(.1, { kind: "land", slot: 2, x: .7, y: .06, force: .1 });
+      expect(events.at(-1)?.kind).toBe("land");
+    }
   });
 
   it("completes the secret and leaves play open", () => {
