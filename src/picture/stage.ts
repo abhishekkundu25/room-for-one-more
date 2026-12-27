@@ -95,7 +95,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   drops.material.blending = AdditiveBlending
   const liquid = mesh(plane, filmVertex, filmFragment)
   liquid.material.transparent = liquid.material.premultipliedAlpha = true
-  const halos = mesh(dome(1), '#define LIGHT\n' + bodyVertex, `
+  const halos = mesh(dome([96, 96]), '#define LIGHT\n' + bodyVertex, `
     layout(location=1) out vec4 silhouettes;
     in vec2 uv;
     flat in vec2 shift;
@@ -122,7 +122,8 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const back = mesh(plane, screen, night + glass)
   const front = mesh(plane, pane, '#define FRONT\n' + glass)
   front.material.transparent = front.material.premultipliedAlpha = true
-  const jelly = mesh(dome(), bodyVertex, INSIDE + bodyFragment)
+  // The edge needs the points, the middle does not. Slivers of a pixel cost more than what they show.
+  const jelly = mesh(dome([24, 24, 24, 48, 48, 48, 96, 96, 96]), bodyVertex, INSIDE + bodyFragment)
   jelly.material.transparent = true
   jelly.material.depthTest = jelly.material.depthWrite = true
 

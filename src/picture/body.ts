@@ -3,22 +3,24 @@ import { MOST, RADIUS, RING, type Faces, type Jellies } from '../contract'
 import { landing } from '../faces/landing'
 import { GOLD, LOOKS, WILD } from './kinds/looks'
 
-const steps = RING * 4
 const styles = ['none', 'seeds', 'bubbles', 'flakes', 'swirl', 'core', 'layers']
 
-export function dome(bands = 12) {
-  const vertices = [], indices = []
-  for (let band = 0; band <= bands; band++) {
-    const angle = band * Math.PI / (2 * bands)
-    for (let i = 0; i < steps; i++) {
-      vertices.push(i / 4, Math.sin(angle), Math.cos(angle))
-      const a = band * steps + i, b = band * steps + (i + 1) % steps
-      if (band) {
-        indices.push(a - steps, a, b)
-        if (band > 1) indices.push(a - steps, b, b - steps)
-      }
+// Rings of points from the pole to the edge. Each ring has as many as the one inside it, or twice as many.
+export function dome(rings: number[]) {
+  const vertices: number[] = [], indices: number[] = []
+  let first = 0
+  rings.forEach((count, band) => {
+    const angle = band * Math.PI / (2 * (rings.length - 1)), inner = rings[band - 1], start = vertices.length / 3
+    for (let i = 0; i < count; i++) {
+      vertices.push(i * RING / count, Math.sin(angle), Math.cos(angle))
+      if (!band) continue
+      const a = first + Math.floor(i * inner / count), b = first + Math.ceil((i + 1) * inner / count) % inner
+      const c = start + i, d = start + (i + 1) % count
+      indices.push(a, c, d)
+      if (band > 1 && (inner === count || i % 2)) indices.push(a, d, b)
     }
-  }
+    first = start
+  })
   const geometry = new InstancedBufferGeometry()
   geometry.setIndex(indices)
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
