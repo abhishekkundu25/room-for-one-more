@@ -3,7 +3,7 @@ import { read, type Save } from "./save.ts";
 
 function danger(jar: Jar) {
   const j = jar.jellies;
-  let near = (jar.top / JAR.rim - .64) / .48;
+  let near = (jar.top / JAR.rim - .78) / .36;
   for (let i = 0; i < j.end; i++) {
     if (!j.id[i] || j.place[i] !== 2) continue;
     const radius = RADIUS[j.kind[i]], gap = .5 - Math.abs(j.x[i]);
@@ -28,7 +28,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
 
   function save() {
     const { mode, best, total, drops, holds, next } = state;
-    const run = out < 0 ? { holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save() } : null;
+    const run = out < 0 ? {
+      holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
+      secret: secret > 0 ? { cx, cy, left: secret } : undefined,
+    } : null;
     const record: Save = { version: 1, mode, best, made, run };
     try {
       keep.set("game", JSON.stringify(record));
@@ -44,7 +47,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const p = ((bits ^ (bits >>> 15)) >>> 0) / 4294967296;
     // Two kinds through drop six give the opening lesson a chance even with a wandering hand.
     if (state.drops < 5) return p < .52 ? 1 : 2;
-    return p < .24 ? 0 : p < .46 ? 1 : p < .66 ? 2 : p < .84 ? 3 : 4;
+    const late = Math.min(1, Math.max(0, (state.drops - 78) / 56));
+    if (p < .24 - .14 * late) return 0;
+    if (p < .46 - .25 * late) return 1;
+    if (p < .66 - .31 * late) return 2;
+    return p < .84 - .22 * late ? 3 : 4;
   }
 
   function ready() {
@@ -71,6 +78,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   function resume(run: NonNullable<Save["run"]>) {
     jar.load(run.jar);
     ({ seed, x, wait, chain, largest } = run);
+    if (run.secret) {
+      ({ cx, cy, left: secret } = run.secret);
+      jar.pull(cx, cy, 1, 2);
+      settle = secret;
+    }
     state.drops = run.drops;
     state.total = run.total;
     state.holds = run.holds;

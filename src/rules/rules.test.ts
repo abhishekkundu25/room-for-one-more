@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JAR, type GameEvent, type JarEvent, type Keep, type MakeJar } from "../contract.ts";
+import { makeJar } from "../jar/index.ts";
+import { JAR, RADIUS, RING, type GameEvent, type JarEvent, type Keep, type MakeJar } from "../contract.ts";
 import { flat } from "./flat.ts";
 import { makeGame } from "./index.ts";
 
@@ -84,6 +85,26 @@ describe("what stays", () => {
       copy.step(.45, ignore);
       expect(copy.state.next).toBe(original.state.next);
     }
+  });
+
+  it("restores the soft jar and follows the same drops from the saved frame", () => {
+    const keep = memory();
+    const g = makeGame(makeJar, keep, today);
+    g.start("today");
+    for (let n = 0; n < 8; n++) {
+      g.aim(.18 * ((n % 3) - 1));
+      g.drop();
+      g.step(.45, ignore);
+    }
+    const copy = makeGame(makeJar, keep, today);
+    for (const game of [g, copy]) {
+      game.aim(-.19);
+      game.drop();
+      game.step(.9, ignore);
+    }
+    expect(copy.jar.save()).toEqual(g.jar.save());
+    expect(copy.state.next).toBe(g.state.next);
+    expect(copy.state.total).toBe(g.state.total);
   });
 
   it("does not duplicate a dropped jelly on reload", () => {
@@ -184,6 +205,30 @@ describe("a run", () => {
       step(.1, { kind: "land", slot: 2, x: .7, y: .06, force: .1 });
       expect(events.at(-1)?.kind).toBe("land");
     }
+  });
+
+  it("finishes the secret in the soft jar even after a reload", () => {
+    const keep = memory();
+    function body(kind: number, x: number, y: number) {
+      const ring = [];
+      for (let p = 0; p < RING; p++) {
+        const angle = 2 * Math.PI * p / RING;
+        ring.push(x + RADIUS[kind] * Math.cos(angle), y + RADIUS[kind] * Math.sin(angle));
+      }
+      return { kind, ring };
+    }
+    const game = makeGame(makeJar, keep, today);
+    game.drop();
+    game.jar.load({ version: 1, jellies: [
+      body(10, -.13, .30), body(10, -.13, .90), body(5, .3, .17), body(0, .35, .43),
+    ] });
+    game.step(.7, ignore);
+    const copy = makeGame(makeJar, keep, today);
+    const events: GameEvent[] = [];
+    copy.step(2, e => events.push(e));
+    expect(events).toContainEqual(expect.objectContaining({ kind: "secret", progress: 1 }));
+    expect(copy.jar.save().jellies.map(j => j.kind)).toEqual([5]);
+    expect(copy.state.total).toBeGreaterThan(10000);
   });
 
   it("completes the secret and leaves play open", () => {
