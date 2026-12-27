@@ -10,4 +10,4 @@ Return the body color with inclusions, before eyes and highlights. Both colors a
 
 ## Framing for 04
 
-Full viewport canvas. Scale in CSS pixels per jar width is min(width / 1.16, height / 2.1). The centre of the canvas is (0, 0.74). Use onScreen to position labels. A spill can shift and widen the view.
+Full viewport canvas. Frame.fit in src/picture/frame.ts reserves 100 CSS px above the held jelly and 60 below the foot in portrait, 8 and 26 in landscape. Use onScreen to position labels. A spill can shift and widen the view.

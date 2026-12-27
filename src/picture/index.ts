@@ -1,26 +1,26 @@
 import { JAR, RADIUS, type Picture } from '../contract'
 
+import { Frame } from './frame'
+
 export function makePicture(canvas: HTMLCanvasElement): Picture {
   const ctx = canvas.getContext('2d')!
-  let w = 1, h = 1, scale = 1
+  const frame = new Frame()
   return {
     resize(width, height, density) {
-      w = width
-      h = height
-      scale = Math.min(w / 1.16, h / 2.1)
-      canvas.width = w * density
-      canvas.height = h * density
+      frame.fit(width, height)
+      canvas.width = width * density
+      canvas.height = height * density
       ctx.setTransform(density, 0, 0, density, 0, 0)
     },
-    jarX(x) { return (x - w / 2) / scale },
-    onScreen(x, y) { return { x: w / 2 + x * scale, y: h / 2 + (.74 - y) * scale } },
+    jarX(x) { return frame.jarX(x) },
+    onScreen(x, y) { return frame.onScreen(x, y) },
     hear() {},
     draw(_, game) {
       ctx.fillStyle = '#100f14'
-      ctx.fillRect(0, 0, w, h)
+      ctx.fillRect(0, 0, frame.width, frame.height)
       ctx.save()
-      ctx.translate(w / 2, h / 2 + .74 * scale)
-      ctx.scale(scale, -scale)
+      ctx.translate(frame.x, frame.y)
+      ctx.scale(frame.scale, -frame.scale)
       ctx.strokeStyle = '#baaea1'
       ctx.lineWidth = .008
       ctx.beginPath()
