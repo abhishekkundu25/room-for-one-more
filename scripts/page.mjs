@@ -100,6 +100,7 @@ async function play(browser, name, width, height, touch) {
   await advance(1);
   const elapsed = Math.round(performance.now() - before);
   assert.ok(elapsed < 1000);
+  if (touch) assert.equal(await page.locator("#jar").evaluate(el => getComputedStyle(el).outlineStyle), "none");
   assert.equal(await page.locator("#score").textContent(), "0");
   assert.equal(await page.locator("#best").textContent(), score);
   assert.ok(!await page.locator("#end").isVisible());
@@ -146,6 +147,7 @@ async function star(browser, name) {
   const box = await button.boundingBox();
   assert.ok(box && box.width >= 56 && box.height >= 56);
   assert.equal(await lesson.textContent(), "Tap the star: everything floats");
+  assert.equal(await page.locator("#bonus").innerText(), "×2");
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   // The captured drag belongs to the jar even if it ends on the star.
   await page.mouse.move(180, 460);

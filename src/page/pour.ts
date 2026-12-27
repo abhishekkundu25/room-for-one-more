@@ -6,6 +6,7 @@ export function pour(game: Game, faces: Faces) {
   const pile = structuredClone(live);
   const hand = pile.id.findIndex((id, i) => !id || !pile.place[i]);
   if (hand < 0) return;
+  if (pile.guest) pile.guest[hand] = 0;
   const jellies = { ...pile, end: Math.max(hand + 1, pile.end) };
   const scene = { ...game, jar: { ...game.jar, jellies } };
   const now = faces.now.map(face => ({ ...face }));

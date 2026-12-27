@@ -2,6 +2,8 @@
 
 Move over the glass and click, touch anywhere and release, or aim with the left and right arrows and press Space. R starts again in the same mode. M toggles all sound. Tab reaches the jar, shelf and settings, then the actions available in each. Escape closes either drawer. Free and Today take effect with New game.
 
+Next uses the jar’s scale where it fits. On tighter screens all five diameters shrink in the same proportion. A tap on Again starts the new game immediately. For 0.35 seconds the picture also shows the old pile falling away, unless reduced motion is on. Only the new game sees input and scores.
+
 The opening goal wraps between sentences on a narrow phone. The first score retires it. A discovery lasts one second and waits its turn if two arrive together. The game keeps going. Opening a drawer pauses play. A hidden tab cancels the frame request and starts again without counting the hidden time.
 
 Only the rules decide when play is over. The page keeps stepping after the spill and after the result. On wide screens the camera can leave less space on one side, so the page measures the glass before placing the result. Save picture draws the current jar again before copying its pixels, since WebGL can discard them after a frame. Only Share can invoke the system share sheet.
@@ -36,10 +38,10 @@ Run `node scripts/page-art.mjs` after changes to colours or lighting. It uses th
 
 ## The star
 
-Tap the star beside Next, or press F or Up. It works while a jelly falls. The star spends on press so the last moment on the rim counts. A drag that began in the jar still belongs to the jar when released over the star. The reverse also holds. The first float teaches how to throw. The rim shows how much time is left.
+Tap the star beside Next, or press F or Up. It works while a jelly falls. The star spends on press so the last moment on the rim counts. A drag that began in the jar still belongs to the jar when released over the star. The reverse also holds. While the star waits each merge pays double. The first float teaches how to throw. The second star explains the bonus once. The rim shows how much time is left.
 
 While floating, take a jelly with the mouse or use up to two fingers. The jar chooses the target for both the halo and the grab. Let go to throw. With keys, the ring starts near the centre. The arrows choose a neighbour and Space throws the selected jelly towards its nearest match, at most once every 0.45 seconds. A jelly with no match shivers. A throw can be blocked.
 
-On a wide screen praise appears beside the glass. On phones the words take turns with completed feats if they need the same space. The next feat appears at the end. Reduced motion skips star rocking, stretching letters and flying gains.
+On a wide screen praise appears beside the glass. On phones the words take turns with completed feats if they need the same space. The next feat appears at the end. The gap to the best appears only from 60% of the best onwards. Reduced motion skips star rocking, stretching letters and flying gains.
 
-Run the two browser checks for the star against the build above with `node scripts/page.mjs star`. They use a repeatable game to earn a star, finish a drag on it, spend it by touch while a jelly falls, throw with keys and return to play. The hand tests run with `npx vitest run src/page/hand.test.ts`.
+Run the two browser checks for the star against the build above with `node scripts/page.mjs star`. They use a repeatable game to earn a star, finish a drag on it, spend it by touch while a jelly falls, throw with keys and return to play. The input and replay tests run with `npx vitest run src/page/hand.test.ts src/page/pour.test.ts`.

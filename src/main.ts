@@ -48,6 +48,8 @@ let learning = keep.get("floated") !== "1";
 let seen = Number(keep.get("stars") ?? (learning ? 0 : 1));
 function offerStar(ready: boolean, earned = false) {
   star.hidden = !ready;
+  for (const animation of lesson.getAnimations()) animation.cancel();
+  lesson.classList.remove("bonus");
   lesson.hidden = true;
   if (!ready) return;
   const second = earned && seen === 1;
@@ -57,7 +59,10 @@ function offerStar(ready: boolean, earned = false) {
     lesson.hidden = false;
   } else if (second) {
     lesson.textContent = "While the star waits, points count double";
+    lesson.classList.add("bonus");
     lesson.hidden = false;
+    const note = lesson.animate([{ opacity: 1, offset: .9 }, { opacity: 0 }], 4800);
+    note.onfinish = () => { lesson.hidden = true; };
   }
 }
 star.onpointerdown = e => {
@@ -155,6 +160,10 @@ for (const id of ["save", "share"]) {
 }
 
 const next = document.querySelector<HTMLElement>("#next i")!;
+function sizePreview() {
+  const diameter = picture.onScreen(RADIUS[4], 0).x - picture.onScreen(-RADIUS[4], 0).x;
+  document.body.style.setProperty("--diameter", diameter + "px");
+}
 function preview(kind: number) {
   mini(next, kind);
   next.style.scale = String(RADIUS[kind] / RADIUS[4]);
@@ -264,6 +273,7 @@ function draw(time: number) {
     picture.draw(dt, leaving?.scene ?? game, leaving?.eyes ?? faces, juice, controls.hover);
     if (placeTitle) {
       // Only after the draw has the camera come back from the previous spill.
+      sizePreview();
       const ceiling = picture.onScreen(0, JAR.rim + .17 + RADIUS[2]).y;
       title.style.setProperty("--ceiling", ceiling + "px");
       title.classList.toggle("stacked", ceiling - el("next").getBoundingClientRect().bottom > 108);
@@ -274,8 +284,7 @@ function draw(time: number) {
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
-  const diameter = picture.onScreen(RADIUS[4], 0).x - picture.onScreen(-RADIUS[4], 0).x;
-  document.body.style.setProperty("--diameter", diameter + "px");
+  sizePreview();
   placeTitle = game.state.drops === 0;
   if (paused()) picture.draw(0, game, faces, juice);
   if (game.state.phase === "over") placeResult();

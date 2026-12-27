@@ -50,8 +50,9 @@ try {
       canvas.height = h;
       return canvas.getContext("2d");
     }
-    picture.resize(900, 900, 1);
-    const strip = context(96 * KINDS, 96);
+    picture.resize(1800, 1800, 1);
+    const size = 224;
+    const strip = context(size * KINDS, size);
     for (let i = 0; i < KINDS; i++) {
       jar.clear();
       put(i, 0, .72);
@@ -60,12 +61,12 @@ try {
       const a = picture.onScreen(-r, .72 + r), b = picture.onScreen(r, .72 - r);
       strip.save();
       strip.beginPath();
-      strip.arc(i * 96 + 48, 48, 47, 0, Math.PI * 2);
+      strip.arc((i + .5) * size, size / 2, size / 2 - 1, 0, Math.PI * 2);
       strip.clip();
-      strip.drawImage(scene, a.x, a.y, b.x-a.x, b.y-a.y, i*96, 0, 96, 96);
+      strip.drawImage(scene, a.x, a.y, b.x-a.x, b.y-a.y, i*size, 0, size, size);
       strip.restore();
     }
-    files["jellies.webp"] = strip.canvas.toDataURL("image/webp", .95);
+    files["jellies.webp"] = strip.canvas.toDataURL("image/webp", .91);
     jar.clear();
     picture.resize(1700, 1700, 1);
     put(2, 0, .72);

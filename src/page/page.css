@@ -337,6 +337,7 @@ header:has(#star:not([hidden])) #score {
 }
 #lesson { color: #ffdfa3; font-weight: 650; font-size: clamp(12px, 4vw, 17px) }
 @media (orientation: portrait) {
+  #lesson.bonus { font-size: clamp(11px, 5vw - 6px, 17px) }
   #lesson:not([hidden]) ~ #found { bottom: calc(var(--bottom) + 44px) }
 }
 @media (orientation: landscape) {
@@ -344,9 +345,12 @@ header:has(#star:not([hidden])) #score {
     inset: calc(var(--top) + max(90px, var(--preview) + 12px)) max(var(--right), 50vw - max(380px, 60vh)) auto auto;
     margin: 0;
     text-align: right;
-    width: min(240px, 50vw - 31vh - var(--right) - 12px);
+    width: min(360px, 50vw - 31vh - var(--right) - 12px);
     font-size: clamp(14px, 2.1vh, 17px);
   }
+}
+@media (max-width: 359px) and (orientation: portrait) {
+  #lesson.bonus { margin-inline: 40px; letter-spacing: -.02em }
 }
 @media (max-width: 480px) {
   header:has(#star:not([hidden])) #points { flex-direction: column; gap: 0 }
