@@ -22,7 +22,7 @@ const lines = [
 const el = (id: string) => document.getElementById(id)!;
 const quiet = () => {};
 
-export function makeAlbum(shelf: HTMLDialogElement, state: State, picture: Picture, redraw: () => void) {
+export function makeAlbum(shelf: HTMLDialogElement, state: State, picture: Picture, redraw: () => void, resume: () => void) {
   const grid = el("kinds"), page = el("portrait"), poke = el("poke");
   // A poke belongs to this jelly alone, even if the game is paused mid-throw.
   const jar = makeJar(1), j = jar.jellies, faces = makeFaces();
@@ -96,6 +96,7 @@ export function makeAlbum(shelf: HTMLDialogElement, state: State, picture: Pictu
     show(true);
     poke.focus({ preventScroll: true });
     fit();
+    resume();
     el("back").onclick = () => {
       show(false);
       redraw();
@@ -125,5 +126,8 @@ export function makeAlbum(shelf: HTMLDialogElement, state: State, picture: Pictu
     }
     shelf.showModal();
   }
-  return { open, step, fit };
+  return {
+    open, step, fit,
+    get live() { return shelf.open && !page.hidden; },
+  };
 }

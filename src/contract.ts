@@ -260,6 +260,8 @@ export interface Faces {
 }
 
 export interface Picture {
+  /** Only breath and dust moved in the last picture, so fewer in a second will do. */
+  readonly calm?: boolean;
   /** Prepare the shaders and draw all passes off screen before the first frame. */
   prepare?(told: (share: number) => void): Promise<void>;
   /** Draw the album jelly in slot zero. Centre and radius are in CSS pixels. */

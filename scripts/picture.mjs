@@ -196,7 +196,11 @@ try {
     await page.evaluate(() => {
       const canvas = document.querySelector('canvas')
       const width = canvas.width
-      for (let i = 0; i < 90; i++) draw(1 / 30)
+      // A calm jar is drawn less often on purpose, so keep the hand moving.
+      for (let i = 0; i < 90; i++) {
+        jar.aim(i % 2 ? 0.2 : -0.2)
+        draw(1 / 30)
+      }
       if (canvas.width >= width) throw Error('Slow frames did not lower resolution')
       scene('full')
     })

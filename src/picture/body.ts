@@ -27,6 +27,8 @@ export function dome(bands = 12) {
 
 // Each row holds one body's material, expression and boundary. Only live rows are drawn.
 const stride = 12 + RING / 2
+// The numbers in a row that the soft light depends on: place, colour, melting, waves and the ring.
+const lights = Array.from({ length: stride * 4 }, (_, k) => k < 7 && k !== 3 || k > 25 && k < 32 || k > 39 && k < 44 || k > 47)
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly texture = new DataTexture(this.data, stride, MOST, RGBAFormat, FloatType)
@@ -34,6 +36,13 @@ export class Bodies {
   spilled = false
   hand = -1
   count = 0
+  /** Seconds since a skin moved or a face last acted. Glances and blinks do not count. */
+  quiet = 0
+  /** The soft light has to be drawn again. */
+  glow = true
+  private readonly before = new Float32Array(this.data.length)
+  private readonly lit = new Float32Array(this.data.length)
+  private rows = 0
 
   update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vector3, floating: boolean, portrait = false) {
     this.spilled = false
@@ -140,6 +149,28 @@ export class Bodies {
       }
       a[motion + 3] = j.shiver?.[i] ?? 0
     }
-    this.texture.needsUpdate = true
+    this.compare(dt)
+  }
+
+  // Send and light only what has changed, and tell how long nothing has.
+  private compare(dt: number) {
+    const { data, before, lit } = this
+    const width = stride * 4, length = this.count * width
+    let changed = false, moved = this.glow = this.count !== this.rows
+    this.rows = this.count
+    for (let i = 0; i < length; i++) {
+      const k = i % width, step = Math.abs(data[i] - before[i])
+      if (step) {
+        changed = true
+        // Jar widths a second for places, a share of the whole for the rest.
+        if ((k < 17 || k > 23) && step > dt * (k < 4 || k > 47 ? .012 : 1)) moved = true
+        before[i] = data[i]
+      }
+      // A tenth of a pixel is not worth a new light. Compare with what was lit, so that small steps add up.
+      if (lights[k] && Math.abs(data[i] - lit[i]) > .0001) this.glow = true
+    }
+    if (changed) this.texture.needsUpdate = true
+    if (this.glow) lit.set(data)
+    if (dt) this.quiet = moved ? 0 : this.quiet + dt
   }
 }

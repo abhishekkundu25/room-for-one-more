@@ -18,7 +18,8 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     speed = 0,
     density = 1,
     late = 0,
-    samples = 0
+    samples = 0,
+    asleep = false
 
   function resize(width: number, height: number, ratio: number) {
     frame.fit(width, height)
@@ -28,11 +29,14 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     late = samples = 0
   }
   return {
+    get calm() {
+      return asleep
+    },
     prepare: told => stage.prepare(told),
     resize,
     portrait(dt, j, faces, x, y, r) {
       if (r <= 0 || !j.id[0]) return
-      bodies.update(j, faces, 0, -1, aim.value, true, true)
+      bodies.update(j, faces, dt, -1, aim.value, true, true)
       const radius = RADIUS[j.kind[0]]
       album.width = frame.width
       album.height = frame.height
@@ -41,6 +45,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       album.y = y + bodies.data[1] * album.scale
       if (!still.matches) albumTime += dt
       stage.portrait(album, albumTime)
+      asleep = bodies.quiet > .15
     },
     jarX(x) {
       return frame.jarX(x)
@@ -74,8 +79,9 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
     },
     draw(dt, game, faces, juice, hover = -1) {
       const j = game.jar.jellies
-      if (dt > 0.025) late++
-      if (dt > 0 && ++samples === 90) {
+      // A calm jar is drawn less often on purpose.
+      if (dt > 0.025 && !asleep) late++
+      if (dt > 0 && !asleep && ++samples === 90) {
         if (late >= 9 && density > 1) resize(frame.width, frame.height, Math.max(1, density * 0.75))
         late = samples = 0
       }
@@ -98,6 +104,7 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       impact.value.x = calm ? 0 : floating ? Math.max(0, 1 - left / .19) : Math.max(0, 1 - impact.value.y * 5)
       impact.value.z = Math.exp(-(((impact.value.y - .23) / .122) ** 2))
       wave.value.z = calm ? 1 : Math.min(1, wave.value.z + dt * Math.max(.62, game.state.pace ?? 1))
+      const { scale } = frame
       frame.follow(j, dt, still.matches, floating)
       bodies.update(j, faces, dt, floating ? hover : -1, aim.value, floating)
       for (let i = 0; i < 2; i++) {
@@ -125,6 +132,10 @@ export function makePicture(canvas: HTMLCanvasElement): Picture {
       }
       if (start || still.matches) stage.beads.clear()
       stage.paint(frame, juice)
+      const tilt = Math.abs(lean.value.y) + Math.abs(speed) * .1 + Math.abs(.069 * (bodies.hand < 0 ? 0 : j.x[bodies.hand]) - lean.value.x)
+      asleep = bodies.quiet > .15 && !juice?.end && !air.value && !meter.value.y && impact.value.y === 1 && wave.value.z === 1
+        && !(eclipse.value.z > 0 && eclipse.value.z < 1) && !stage.beads.active(time.value)
+        && Math.abs(frame.scale - scale) < .1 && (still.matches || tilt < .002)
     },
     dispose: stage.dispose,
   }

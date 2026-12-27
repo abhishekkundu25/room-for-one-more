@@ -118,6 +118,10 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   jelly.material.transparent = true
   jelly.material.depthTest = jelly.material.depthWrite = true
 
+  // The strength of the sky under which the soft light was drawn. A lost context loses the light.
+  let lit = -1
+  canvas.addEventListener('webglcontextrestored', () => { lit = -1 })
+
   const passes = [back, jelly, front, halos, wet, drops, liquid, sky]
 
   return {
@@ -187,9 +191,12 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       jelly.geometry.instanceCount = halos.geometry.instanceCount = bodies.count
       // Context restoration resets the clear alpha to one, which means a full field of juice.
       gpu.setClearAlpha(0)
-      gpu.setRenderTarget(lights)
-      gpu.clear()
-      gpu.render(halos, camera)
+      if (bodies.glow || lit !== uniforms.air.value) {
+        gpu.setRenderTarget(lights)
+        gpu.clear()
+        gpu.render(halos, camera)
+        lit = uniforms.air.value
+      }
       uniforms.hasJuice.value = !!juice?.end
       if (juice?.end) {
         film.update(juice)

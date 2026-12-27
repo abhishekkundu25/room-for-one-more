@@ -161,7 +161,7 @@ el("again").onclick = () => start(game.state.mode, POUR_TIME);
 let album: ReturnType<typeof makeAlbum> | undefined;
 el("collection").onclick = () => {
   controls.cancel();
-  album ??= makeAlbum(shelf, game.state, picture, () => picture.draw(0, game, faces, juice));
+  album ??= makeAlbum(shelf, game.state, picture, () => picture.draw(0, game, faces, juice), resume);
   album.open();
 };
 for (const panel of [drawer, shelf]) {
@@ -304,9 +304,32 @@ function hear(event: GameEvent) {
   }
 }
 
-let last = 0, frame = 0;
+let last = 0, frame = 0, stirred = false;
+// Whatever the player does shows in the very next frame.
+const wake = () => { stirred = true; };
+for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "keydown", "keyup"]) {
+  window.addEventListener(event, wake, { capture: true, passive: true });
+}
+// Under a panel nothing moves, except for a portrait.
+function resume() {
+  if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+}
+drawer.addEventListener("close", resume);
+shelf.addEventListener("close", resume);
+
 function draw(time: number) {
-  const dt = last ? Math.min((time - last) / 1000, .05) : 0;
+  frame = 0;
+  if (paused() && !album?.live) {
+    last = 0;
+    return;
+  }
+  frame = requestAnimationFrame(draw);
+  // Breath and dust stay soft at 30 pictures a second, and at 15 once the game has ended.
+  // The gaps are a little shorter than that, to hit every second refresh at 60 and at any other rhythm.
+  const gap = shelf.open || game.state.phase !== "over" ? 26 : 60;
+  if (picture.calm && !stirred && time - last < gap) return;
+  stirred = false;
+  const dt = last ? Math.min((time - last) / 1000, picture.calm ? .07 : .05) : 0;
   last = time;
   if (!paused()) {
     controls.step(dt);
@@ -327,11 +350,12 @@ function draw(time: number) {
       title.classList.toggle("stacked", ceiling - el("next").getBoundingClientRect().bottom > 108);
       placeTitle = false;
     }
-  } else if (shelf.open) album?.step(dt);
-  frame = requestAnimationFrame(draw);
+  } else album?.step(dt);
 }
 function resize() {
   picture.resize(innerWidth, innerHeight, devicePixelRatio);
+  // The new size has emptied the canvas.
+  wake();
   sizePreview();
   placeTitle = game.state.drops === 0;
   if (paused()) picture.draw(0, game, faces, juice);
@@ -342,13 +366,13 @@ window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   cancelAnimationFrame(frame);
   controls.cancel();
-  last = 0;
+  last = frame = 0;
   sound.mute(document.hidden || muted);
   for (const animation of document.getAnimations()) {
     if (document.hidden) animation.pause();
     else animation.play();
   }
-  if (!document.hidden) frame = requestAnimationFrame(draw);
+  resume();
 });
 resize();
 show();
