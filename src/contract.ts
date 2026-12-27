@@ -95,6 +95,8 @@ export interface Jar {
   float?(on: boolean): void;
   /** Takes hold of the jelly at or near a place, and gives its slot or -1. */
   grab?(x: number, y: number, finger?: 0 | 1): number;
+  /** Which slot `grab` would take from there, or -1, without taking it. */
+  target?(x: number, y: number, finger?: 0 | 1): number;
   /** Pulls it along on a soft band. */
   drag?(x: number, y: number, finger?: 0 | 1): void;
   /** Makes a guest an ordinary jelly of its kind. The rules say when. */
