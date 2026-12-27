@@ -1,27 +1,54 @@
-import { KINDS, type GameEvent, type MakeGame, type Mode, type State } from "../contract.ts";
+import { JAR, KINDS, RADIUS, type GameEvent, type Jar, type JarEvent, type MakeGame, type Mode, type State } from "../contract.ts";
+import { read, type Save } from "./save.ts";
+
+function danger(jar: Jar) {
+  const j = jar.jellies;
+  let near = (jar.top / JAR.rim - .64) / .48;
+  for (let i = 0; i < j.end; i++) {
+    if (!j.id[i] || j.place[i] !== 2) continue;
+    const radius = RADIUS[j.kind[i]], gap = .5 - Math.abs(j.x[i]);
+    if (gap < radius && j.y[i] >= JAR.rim) near = Math.max(near, 1 - .25 * gap / radius);
+  }
+  return Math.max(0, Math.min(1, near));
+}
 
 export const makeGame: MakeGame = (makeJar, keep, now) => {
   const jar = makeJar(0);
+  const saved = read(keep);
+  const made: number[] = saved?.made ?? Array(KINDS).fill(0);
   const state: { -readonly [K in keyof State]: State[K] } = {
-    mode: "free", phase: "ready", holds: 0, next: 0, total: 0, best: Number(keep.get("best")) || 0,
-    drops: 0, danger: 0, made: Array(KINDS).fill(0),
+    mode: saved?.mode ?? "free", phase: "ready", holds: 0, next: 0, total: 0, best: saved?.best ?? 0,
+    drops: 0, danger: 0, made,
   };
   const events: GameEvent[] = [];
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
+  let out = -1, quiet = 0, level = 0, settle = 0;
+  let secret = 0, cx = 0, cy = 0;
+  let heard: (event: GameEvent) => void;
+
+  function save() {
+    const { mode, best, total, drops, holds, next } = state;
+    const run = out < 0 ? { holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save() } : null;
+    const record: Save = { version: 1, mode, best, made, run };
+    try {
+      keep.set("game", JSON.stringify(record));
+    } catch {
+      // A full store must not stop play.
+    }
+  }
 
   function draw() {
     seed = (seed + 0x9e3779b9) >>> 0;
     let bits = Math.imul(seed ^ (seed >>> 16), 0x21f0aaad);
     bits = Math.imul(bits ^ (bits >>> 15), 0x735a2d97);
     const p = ((bits ^ (bits >>> 15)) >>> 0) / 4294967296;
+    // Two kinds through drop six give the opening lesson a chance even with a wandering hand.
     if (state.drops < 5) return p < .52 ? 1 : 2;
     return p < .24 ? 0 : p < .46 ? 1 : p < .66 ? 2 : p < .84 ? 3 : 4;
   }
 
   function ready() {
     state.phase = "ready";
-    state.holds = state.next;
-    state.next = draw();
     jar.hold(state.holds, x);
     events.push({ kind: "ready", holds: state.holds, next: state.next });
   }
@@ -30,55 +57,131 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     jar.clear();
     events.length = 0;
     const date = now();
-    seed = mode === "today" ? date.getFullYear() * 10000 + date.getMonth() * 100 + date.getDate() : Math.random() * 4294967296;
-    x = wait = chain = largest = 0;
+    seed = mode === "today" ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 : Math.random() * 4294967296;
+    x = wait = chain = largest = quiet = level = settle = secret = 0;
+    out = -1;
     state.mode = mode;
     state.drops = state.total = state.danger = 0;
+    state.holds = draw();
     state.next = draw();
     ready();
+    save();
   }
 
-  start("free");
+  function resume(run: NonNullable<Save["run"]>) {
+    jar.load(run.jar);
+    ({ seed, x, wait, chain, largest } = run);
+    state.drops = run.drops;
+    state.total = run.total;
+    state.holds = run.holds;
+    state.next = run.next;
+    if (wait > 0) state.phase = "falling";
+    else ready();
+  }
+
+  function listen(event: JarEvent) {
+    heard(event);
+    if (event.kind === "out" && out < 0) {
+      out = event.slot;
+      state.phase = "falling";
+      quiet = 0;
+      save();
+    }
+    if (event.kind === "melt" || event.kind === "land") quiet = 0;
+    if (event.kind !== "merge") return;
+    const { of, slot, x, y } = event;
+    const gain = 3 ** of * ++chain;
+    state.total += gain;
+    heard({ kind: "score", gain, total: state.total, chain, x, y, of });
+    if (slot >= 0) {
+      largest = Math.max(largest, of + 1);
+      if (++made[of + 1] === 1) heard({ kind: "found", of: of + 1, slot });
+    } else {
+      cx = x;
+      cy = y;
+      secret = 1;
+      jar.pull(x, y, 1, 2);
+      heard({ kind: "secret", x, y, progress: 0 });
+    }
+    quiet = 0;
+    settle = 1;
+  }
+
+  function advance(dt: number) {
+    if (state.phase === "over") return;
+    const before = state.total;
+    if (secret > 0) {
+      secret = Math.max(0, secret - dt);
+      if (!secret) jar.pull(cx, cy, 0, 0);
+      heard({ kind: "secret", x: cx, y: cy, progress: 1 - secret });
+    }
+    jar.step(dt, listen);
+    state.danger = out < 0 ? danger(jar) : 1;
+    const tenth = Math.floor(state.danger * 10);
+    if (tenth !== level) {
+      level = tenth;
+      heard({ kind: "danger", level: level / 10 });
+    }
+    if (out >= 0) {
+      // Give the last landing time to start a melt. Each link buys the next the same time.
+      quiet += dt;
+      if (quiet < .7 || secret > 0) return;
+      const { total } = state, isBest = total > state.best;
+      state.phase = "over";
+      state.best = Math.max(state.best, total);
+      save();
+      heard({ kind: "over", total, best: state.best, isBest, largest, slot: out });
+      return;
+    }
+    let changed = before !== state.total;
+    if (wait > 0 && (wait -= dt) <= 1e-9) {
+      wait = 0;
+      state.holds = state.next;
+      state.next = draw();
+      ready();
+      changed = true;
+    }
+    if (settle > 0 && (settle -= dt) <= 0) changed = true;
+    if (changed) save();
+  }
+
+  if (saved?.run) {
+    try { resume(saved.run); }
+    catch { start(state.mode); }
+  } else start(state.mode);
+
   return {
     jar, state, start,
     aim(at) {
-      x = at;
+      if (out >= 0 || !Number.isFinite(at)) return;
+      x = Math.max(-.5, Math.min(.5, at));
       jar.aim(x);
     },
     drop() {
       if (state.phase !== "ready") return;
       state.phase = "falling";
       state.drops++;
+      made[state.holds]++;
+      largest = Math.max(largest, state.holds);
       chain = 0;
       wait = .45;
+      settle = 1.5;
       jar.drop();
-      events.push({ kind: "drop", of: state.holds, x });
+      const edge = .5 - RADIUS[state.holds];
+      events.push({ kind: "drop", of: state.holds, x: Math.max(-edge, Math.min(edge, x)) });
+      save();
     },
-    step(dt, heard) {
+    step(dt, hear) {
+      heard = hear;
       for (const event of events) heard(event);
       events.length = 0;
-      jar.step(dt, event => {
-        heard(event);
-        if (state.phase === "over") return;
-        if (event.kind === "merge") {
-          const { of, x, y, slot } = event;
-          const gain = (3 ** of) * ++chain;
-          state.total += gain;
-          heard({ kind: "score", gain, total: state.total, chain, x, y, of });
-          if (slot !== -1) {
-            largest = Math.max(largest, of + 1);
-            if (!(state.made as number[])[of + 1]++) heard({ kind: "found", of: of + 1, slot });
-          }
-        }
-        if (event.kind === "out") {
-          state.phase = "over";
-          const isBest = state.total > state.best;
-          state.best = Math.max(state.best, state.total);
-          keep.set("best", String(state.best));
-          heard({ kind: "over", total: state.total, best: state.best, isBest, largest, slot: event.slot });
-        }
-      });
-      if (state.phase === "falling" && (wait -= dt) <= 1e-9) ready();
+      while (dt > 1e-10) {
+        const part = Math.min(dt, .05, wait > 0 && out < 0 ? wait : Infinity);
+        advance(part);
+        dt -= part;
+      }
+      for (const event of events) heard(event);
+      events.length = 0;
     },
   };
 };

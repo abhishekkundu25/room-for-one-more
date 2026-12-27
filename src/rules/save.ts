@@ -1,0 +1,37 @@
+import { KINDS, MOST, RING, type JarSave, type Keep, type Mode } from "../contract.ts";
+
+export interface Save {
+  version: 1;
+  mode: Mode;
+  best: number;
+  made: number[];
+  run: {
+    holds: number; next: number; drops: number; total: number;
+    seed: number; x: number; wait: number; chain: number; largest: number;
+    jar: JarSave;
+  } | null;
+}
+
+const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+const hand = (n: number) => count(n) && n < 5;
+
+export function read(keep: Keep): Save | null {
+  try {
+    const s: Save = JSON.parse(keep.get("game") ?? "null");
+    if (!s || s.version !== 1 || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
+      || !Array.isArray(s.made) || s.made.length !== KINDS || !s.made.every(count)) return null;
+    const r = s.run;
+    if (r === null) return s;
+    if (!hand(r.holds) || !hand(r.next) || !count(r.drops) || !count(r.total)
+      || !count(r.seed) || r.seed >= 2 ** 32 || !count(r.chain) || !count(r.largest) || r.largest >= KINDS
+      || !Number.isFinite(r.x) || Math.abs(r.x) > .5 || !Number.isFinite(r.wait) || r.wait < 0 || r.wait > .45
+      || r.jar.version !== 1 || !Array.isArray(r.jar.jellies) || r.jar.jellies.length >= MOST) return null;
+    for (const body of r.jar.jellies) {
+      if (!count(body.kind) || body.kind >= KINDS || !Array.isArray(body.ring) || body.ring.length !== RING * 2
+        || !body.ring.every((p: number) => Number.isFinite(p) && Math.abs(p) < 5)) return null;
+    }
+    return s;
+  } catch {
+    return null;
+  }
+}
