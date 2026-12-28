@@ -640,3 +640,144 @@ describe("visitors", () => {
     expect(game.state.made[7]).toBe(1);
   });
 });
+
+describe("Cloud Nine", () => {
+  // Use the real jar, including its saves and burst, but choose when a landing settles.
+  function pile(keep = memory()) {
+    const events: GameEvent[] = [], input: JarEvent[] = [];
+    let moving = false;
+    const still: MakeJar = seed => {
+      const jar = makeJar(seed), j = jar.jellies;
+      return {
+        ...jar,
+        get unrest() { return Number(moving); },
+        step(_, hear) {
+          for (let i = 0; i < j.end; i++) if (j.id[i] && j.place[i] === 1) {
+            j.place[i] = 2;
+            j.y[i] = .3;
+            hear({ kind: "land", slot: i, x: j.x[i], y: .3, force: 1 });
+          }
+          for (const event of input.splice(0)) hear(event);
+        },
+      };
+    };
+    const game = makeGame(still, keep, today);
+    function step(dt: number, ...next: JarEvent[]) {
+      input.push(...next);
+      game.step(dt, e => events.push(e));
+    }
+    function drops(count: number) {
+      for (let n = 0; n < count; n++) { game.drop(); step(.5); }
+    }
+    if (!game.state.drops) {
+      game.drop();
+      game.jar.load({ version: 1, jellies: [body(10, 0, .4)] });
+      step(.5);
+    }
+    return { game, step, drops, events, j: game.jar.jellies, move(on: boolean) { moving = on; } };
+  }
+
+  it("counts landings at rest, gives one lesson and resumes a held breath without paying twice", () => {
+    const keep = memory(), a = pile(keep);
+    a.drops(8);
+    a.move(true);
+    a.drops(1);
+    a.step(5);
+    expect(a.j.ripe?.[0]).toBeCloseTo(8 / 12);
+    a.move(false);
+    a.step(.05);
+    expect(a.events.filter(e => e.kind === "ripe" && e.lesson)).toEqual([
+      { kind: "ripe", slot: 0, share: .75, lesson: "It is ripe. Match it, or let it burst" },
+    ]);
+    const b = pile(keep);
+    b.drops(3);
+    expect(b.events).toContainEqual({ kind: "brim", slot: 0, seconds: .25 });
+    expect(b.events.some(e => e.kind === "ripe" && e.lesson)).toBe(false);
+    const c = pile(keep);
+    c.step(.199);
+    expect(c.j.id[0]).toBeTruthy();
+    c.step(.001);
+    expect(c.j.id[0]).toBe(0);
+    expect(c.game.state.total).toBe(6000);
+    expect(c.events.filter(e => e.kind === "burst")).toHaveLength(1);
+    expect(c.events.some(e => e.kind === "score")).toBe(false);
+    expect(c.events.some(e => e.kind === "word" && e.text === "Cloudburst!")).toBe(true);
+    const d = pile(keep);
+    d.j.y[1] = JAR.rim + .1;
+    d.j.x[1] = -.48;
+    d.step(1.99);
+    expect(d.game.state.danger).toBe(0);
+    d.step(.2);
+    expect(d.game.state.danger).toBeGreaterThan(0);
+    expect(d.game.state.total).toBe(6000);
+    expect(d.events.some(e => e.kind === "burst")).toBe(false);
+    expect(d.game.state.juice).toBe(0);
+    d.step(.1, merge(1));
+    expect(d.game.state.juice).toBeCloseTo(5 / 180);
+    d.game.start("today");
+    d.step(.1, merge(1));
+    expect(d.game.state.juice).toBeCloseTo(5 / 120);
+  });
+
+  it("waits for an open lip and a finished chain, then bursts each jelly on its own clock", () => {
+    const { game, j, events, drops, step } = pile();
+    drops(1);
+    j.kind[1] = 10;
+    drops(10);
+    j.y[2] = JAR.rim;
+    j.x[2] = .47;
+    drops(1);
+    expect(j.ripe?.[0]).toBe(1);
+    expect(j.ripe?.[1]).toBeCloseTo(11 / 12);
+    expect(events.some(e => e.kind === "brim")).toBe(false);
+    j.y[2] = .3;
+    j.mate[2] = 3;
+    step(1);
+    expect(events.some(e => e.kind === "brim")).toBe(false);
+    j.mate[2] = -1;
+    step(.4, merge(1));
+    expect(events.some(e => e.kind === "brim")).toBe(false);
+    step(1);
+    expect(j.id[0]).toBe(0);
+    expect(j.id[1]).toBeTruthy();
+    drops(1);
+    step(3);
+    expect(events.filter(e => e.kind === "burst").map(e => e.slot)).toEqual([0, 1]);
+    expect(game.state.total).toBe(12016);
+    const before = game.state.juice!;
+    step(.1, merge(1));
+    expect(game.state.juice! - before).toBeCloseTo(5 / 240);
+  });
+
+  it("credits a former finisher with the new feat and honours a star tapped during the breath", () => {
+    const keep = memory();
+    pile(keep).game.save?.();
+    keep.set("game", JSON.stringify({ ...JSON.parse(keep.get("game")!), feats: 2 ** 24 - 1 }));
+    const { game, events, step, drops } = pile(keep);
+    expect(game.state.feat?.text).toBe("Let the largest one burst");
+    step(1, ...Array.from({ length: 25 }, () => merge(1)));
+    drops(12);
+    game.float?.();
+    expect(game.state.floats).toBe(0);
+    step(.25);
+    expect(events.filter(e => e.kind === "burst" || e.kind === "float").map(e => e.kind)).toEqual(["burst", "float"]);
+    expect(events.filter(e => e.kind === "feat").map(e => e.text)).toEqual(["Let the largest one burst"]);
+    expect(game.state.feat?.done).toBe(25);
+  });
+
+  it("carries a pending drop through a float and awards the secret instead if matched", () => {
+    const { game, j, step, drops, events } = pile();
+    drops(11);
+    step(1, ...Array.from({ length: 25 }, () => merge(1)));
+    game.drop();
+    game.float?.();
+    step(3);
+    expect(game.state.floats).toBeGreaterThan(0);
+    expect(j.ripe?.[0]).toBeCloseTo(11 / 12);
+    j.id[0] = 0;
+    step(15, merge(10));
+    expect(events.some(e => e.kind === "secret")).toBe(true);
+    expect(events.some(e => e.kind === "brim" || e.kind === "burst")).toBe(false);
+    expect(events.filter(e => e.kind === "score").at(-1)?.gain).toBe(15000);
+  });
+});

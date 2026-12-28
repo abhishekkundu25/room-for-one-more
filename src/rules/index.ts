@@ -51,7 +51,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   let seed = 0, x = 0, wait = 0, chain = 0, largest = 0;
   let out = -1, falling = 0, quiet = 0, level = 0, settle = 0;
   const queue = (e: GameEvent) => events.push(e);
-  let uses = 0, merges = 0, safe = 0, airGain = 0, ground = 0, grace = 0;
+  let bursts = 0, uses = 0, merges = 0, safe = 0, airGain = 0, ground = 0, grace = 0;
   let lessons = saved?.lessons ?? 0;
   let taughtRipe = saved?.taughtRipe ?? false;
   let ripening: Ripening[] = [];
@@ -79,11 +79,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     const { mode, best, total, drops, holds, next } = state;
     const run = out < 0 ? {
       holds, next, drops, total, seed, x, wait, chain, largest, jar: jar.save(),
-      star: { juice: state.juice, floats: state.floats, uses, merges, safe, airGain, grace, ground },
+      star: { juice: state.juice, floats: state.floats, uses, merges, safe, airGain, grace, ground, bursts },
       guests: { visit, hand, gold },
       shot: { dropped, aim, direct },
       slow: Math.max(0, slow), pace: state.pace,
-      ripening: ripening.length ? ripening : undefined, brim,
+      ripening: ripening.length ? ripening : undefined, brim, pause: Math.max(0, pause),
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
     const record: Save = { version: 2, mode, best, made, feats: goals.bits, records: goals.records, lessons, taughtRipe, run };
@@ -133,7 +133,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     ripening = [];
     pause = 0;
     visit = made.some(n => n > 0) ? 15 + (Math.floor(seed) % 6) : 0;
-    uses = merges = safe = ground = state.floats = state.juice = 0;
+    bursts = uses = merges = safe = ground = state.floats = state.juice = 0;
     state.hasStar = false;
     state.mode = mode;
     state.drops = state.total = state.danger = 0;
@@ -151,6 +151,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (slow) state.pace = run.pace ?? .3;
     if (run.guests) ({ visit, hand, gold } = run.guests);
     if (run.star) {
+      bursts = run.star.bursts ?? 0;
       airGain = run.star.airGain ?? 0;
       grace = run.star.grace ?? 0;
       ground = run.star.ground ?? (run.star.uses ? 0 : run.total);
@@ -169,6 +170,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       jar.pull(cx, cy, 1, 2);
       settle = secret;
     }
+    pause = run.pause ?? 0;
     ripening = run.ripening ?? [];
     brim = run.brim;
     if (brim) events.push({ kind: "brim", slot: brim.slot, seconds: brim.left });
@@ -215,7 +217,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
-    const base = slot < 0 ? 10000 : Math.round(10 * 1.6 ** of);
+    const base = slot < 0 ? 15000 : Math.round(10 * 1.6 ** of);
     const goldBonus = event.guest === 2 ? 10 : 1;
     const multiplier = (state.hasStar ? STAR_BONUS : 1) * goldBonus;
     const times = state.floats ? ++merges * goldBonus : (direct ? 3 : 1) * multiplier;
@@ -225,7 +227,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     if (state.floats) {
       goals.reach("air", merges, heard);
     } else if (!state.hasStar && out < 0) {
-      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / Math.max(60, 120 - uses * 10));
+      const cost = bursts ? 120 + 60 * bursts : Math.max(60, 120 - uses * 10);
+      state.juice = Math.min(1, state.juice + (3 + of + Math.min(4, chain)) / cost);
       heard({ kind: "juice", level: state.juice });
       if (state.juice === 1) {
         state.hasStar = true;
@@ -335,10 +338,11 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   }
 
   function burst(slot: number) {
-    const j = jar.jellies, x = j.x[slot], y = j.y[slot], gain = 3000;
+    const j = jar.jellies, x = j.x[slot], y = j.y[slot], gain = 6000;
     if (!j.id[slot] || j.ripe?.[slot] !== 1 || j.kind[slot] !== KINDS - 1 || j.mate[slot] >= 0) return;
     jar.burst?.(slot);
     if (j.id[slot]) return;
+    bursts++;
     safe = settle = 2;
     state.danger = 0;
     state.total += gain;
@@ -395,7 +399,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       else if (merges) word(merges === 1 ? "One merge!" : merges + " merges!", 0, .75, 3);
       ground = chain = 0;
     }
-    if (state.floats) changed = true;
+    if (state.floats || safe) changed = true;
     if (pause > 0) pause -= elapsed;
     if (praise && pause <= 0 && !jar.jellies.mate.some((mate, i) => mate >= 0 && jar.jellies.id[i])) {
       finishWord(heard);

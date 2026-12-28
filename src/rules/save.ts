@@ -19,7 +19,8 @@ export interface Save {
     shot?: { dropped: number; aim: number; direct: boolean };
     slow?: number; pace?: number;
     guests?: { visit: number; hand: Guest; gold: number };
-    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; airGain?: number; grace?: number; ground?: number };
+    star?: { juice: number; floats: number; uses: number; merges: number; safe: number; airGain?: number; grace?: number; ground?: number; bursts?: number };
+    pause?: number;
     ripening?: Ripening[];
     brim?: Brim;
     secret?: { cx: number; cy: number; left: number };
@@ -62,6 +63,8 @@ export function read(keep: Keep): Save | null {
       const { visit, hand, gold } = r.guests;
       if (!count(visit) || !count(hand) || hand > 2 || !count(gold)) return null;
     }
+    if (r.star?.bursts !== undefined && !count(r.star.bursts)) return null;
+    if (r.pause !== undefined && (!Number.isFinite(r.pause) || r.pause < 0 || r.pause > .7)) return null;
     if (r.star?.ground !== undefined && (!count(r.star.ground) || r.star.ground > r.total)) return null;
     if (r.star?.airGain !== undefined && (!count(r.star.airGain) || r.star.airGain > r.total)) return null;
     if (r.star?.grace !== undefined && (!Number.isFinite(r.star.grace) || r.star.grace < 0 || r.star.grace > 2.5)) return null;

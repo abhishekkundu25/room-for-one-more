@@ -20,8 +20,17 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   let first = 0, tick = 0, last = -1000, warned = 0, lead = 0, spill = -1;
   let invalid = false, half = false, lastMerge = -1000, sinceMerge = 0, highest = 0, largest = 0;
   let above = 0, longest = 0, hot = 0, high = 0, highLead = 0;
-  let tens = 0, firstTen = 0, near = false;
+  let tens = 0, firstTen = 0, near = false, lastBurst = -1000;
+  const bursts: number[] = [], lateFloats: number[] = [];
+  let brim = -1;
   function hear(e: GameEvent) {
+    if (e.kind === "brim") brim = tick;
+    if (e.kind === "burst") {
+      if (state.floats || brim < 0 || tick - brim !== 15 || j.id[e.slot]) throw Error("Invalid burst");
+      bursts.push(state.drops);
+      lastBurst = tick;
+      brim = -1;
+    }
     if (e.kind === "score") {
       if (state.drops <= 70) at70 = e.total;
       if (state.floats) inFlight += e.gain;
@@ -30,6 +39,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
     if (e.kind === "float" && e.on) floats++;
     if (e.kind === "float" && !e.on) {
       if (e.gain !== inFlight) throw Error("Float total differs from its merges");
+      if (firstTen) lateFloats.push(inFlight);
       airPoints += inFlight;
       inFlight = 0;
       if (!e.merges) empty++;
@@ -60,6 +70,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
       sinceMerge = (tick - lastMerge) / 60;
       lead = warned / 60;
       highLead = high / 60;
+      if (tick - lastBurst < 120) throw Error("Lost within two seconds of bursting");
       if (state.floats || tick - lastReturn < 120) invalid = true;
       if (!j.id[spill] || j.place[spill] !== 3 || j.x[spill] * e.side < .5 || j.y[spill] < JAR.rim) invalid = true;
       let area = 0;
@@ -69,7 +80,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
     if (e.kind === "over" && (e.slot !== spill || spill < 0 || e.total !== state.total)) invalid = true;
   }
   // Three ticks per observation keeps .45, 1.2 and 2.5 seconds exact.
-  while (state.phase !== "over" && state.drops < 500 && tick < 90000) {
+  while (state.phase !== "over" && state.drops < 1000 && tick < 180000) {
     useStar(.05);
     if (!state.floats && state.phase === "ready" && tick - last >= interval) {
       if (player !== "still") game.aim(choose(player, game, random, trial));
@@ -96,7 +107,7 @@ function play(jar: MakeJar, player: Player, day: number, interval: number, timin
   }
   return {
     day, drops: state.drops, score: state.total, seconds: tick / 60, first, lead, invalid, half,
-    at70, airPoints, empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
+    bursts, lateFloats, at70, airPoints, empty, words, close, tens, firstTen, near, clear, firstStar, floats, air, rescues, wild, gold,
     sinceMerge, hot: 100 * hot / tick, highLead, unfinished: state.phase !== "over", highest, longest, largest,
   };
 }
@@ -126,6 +137,7 @@ for (const player of players) {
     "9", n(r => r.largest >= 9), "10", n(r => r.largest >= 10),
     "star", mean("firstStar"), "floats", mean("floats"), "air", mean("air"), "rescues", mean("rescues"), "clear", mean("clear"),
     "empty", mean("empty"), "words", mean("words"), "wild", mean("wild"), "gold", mean("gold"), "two", n(r => r.tens >= 2), "near", n(r => r.near), "secret", n(r => r.largest > 10),
+    "bursts", rows.reduce((sum, r) => sum + r.bursts.length, 0),
     "peak", Math.max(...rows.map(r => r.highest)).toFixed(2), "above", Math.max(...rows.map(r => r.longest)),
     ((performance.now() - begin) / 1000).toFixed(1) + "s");
 }
