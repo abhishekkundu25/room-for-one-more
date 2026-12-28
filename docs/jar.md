@@ -32,7 +32,7 @@ Events are borrowed for the callback. Copy one before retaining it. Keep the ent
 
 The pile parts for 0.70 s, then circulates below y = 1.60. Each of two fingers pulls a soft band at up to 4.8 widths/s, less under pressure. A throw gets 0.6 s of help approaching a match. Nine contact passes keep fast throws apart. On return the sides stay closed for at least 2 s and until unrest falls below 0.15. Saves include the bands and guests.
 
-Under gravity a jelly squeezed on both sides over a hollow can narrow its shoulders after 0.2 s. It needs clear space under the middle and gets one attempt until it moves again. In the reconstructed arch, the orange holds for about a second, slips into the hollow by three seconds and lets the blues meet. A rounded fingertip spreads a poke across the skin.
+Under gravity a jelly squeezed on both sides over a hollow can narrow its shoulders after 0.2 s. It needs clear space under the middle and gets one attempt until it falls again faster than half a width per second. Its own rebound used to restart the squeeze between two supports. In the reconstructed arch, the orange holds for about a second, slips into the hollow by three seconds and lets the blues meet. A rounded fingertip spreads a poke across the skin.
 
 Juice takes 60 steps/s in its own 600 slots. Nearby drops share velocity and pull into threads. They slide over the actual rings without pushing back. The shallow pool lifts with the jar and drains within five seconds. Picture and sound can use `splashes(event, floating)`. The meter fills independently.
 
@@ -54,3 +54,19 @@ Juice takes 60 steps/s in its own 600 slots. Nearby drops share velocity and pul
 With radii from 0.066 to 0.327 a fresh merge can reach both walls during its swell. Both now constrain the ring. After 42 ticks below 0.07 unrest, a jelly compressed by at least 10% against both the floor and a side loses 15% of its vertical speed each tick instead of 8%. This stopped a persistent vibration in the corner. The saved pile slept after 2.49 s.
 
 All 26 tests passed. The rough runs passed for 45,000 ordinary drops and 45,000 with 1,414 floats. The longest waits for sleep were 7.60 s and 7.25 s respectively. Both replays matched in Chromium and WebKit at 20, 60 and 144 Hz. The air fixture now uses kinds 1–4 so all 20 piles can settle intact. Their 10.87% empty space is a fresh baseline.
+
+## Ripening and the burst
+
+The rules advance `ripe` by drops. The jar saves it with the motion of each body. Older saves start at zero. From 9/12 on, two fading oscillations pass around the skin every 1.65 s, shortening to 0.90 s at full ripeness. The phase comes from the saved age. At rest only the ripe ring moves, constrained by the same contact planes, without waking the pile or changing its recorded height.
+
+`burst(slot)` removes the largest jelly and sends a squeeze through the pile. The outward push peaks at 0.24 widths/s and falls to zero at 1.25 times the sum of the radii. The same two-second protection as after a float applies. Deliver the event to the juice before reusing the slot. It reads the last outline there.
+
+Of the 600 drops, 120 leave the whole outline to wet the neighbours. Another 480 form six fans on the near glass (`juice.front` is 1). Each fans out into three to five fingers of different lengths. Thick tips run faster than the thin trails, and the last beads drain with the pool by 5.85 s.
+
+### Checks at 300647f
+
+- `node scripts/jar-rough.ts 0 1000 --burst` filled jars by dropping different sizes, including the largest at a random turn. Of 1,541 starts, 1,000 settled without a spill at 90–100% of rim height. Every burst counted. Across 345,840 observations at 120 Hz, no crossing, inversion, leak or spill occurred through sleep, including the two protected seconds. The slowest pile slept in 9.07 s.
+- All 30 tests passed. The three ordinary rough runs and the three with floats passed again, 45,000 drops each way, 1,383 floats, longest wait 8.10 s. In a separate check of 60 seeds with five neighbours, every neighbour had a drop over or against it by centre distance within one radius plus a drop radius. This includes the near glass. After 2 s, 409–474 drops remained above y = 0.12. The last drained on frame 351 in every run.
+- Both versions of `node scripts/jar-browser.mjs` matched every recorded jar byte and event in Chromium 161 and WebKit 27.2 at 20, 60 and 144 Hz, including saves during ripening. The float run also compared juice bytes on identical 60 Hz inputs. Different frame rates can give the liquid different moving outlines.
+- At 60 moving jellies, Chromium jar median / p99 was 0.1 / 0.2–0.3 ms and 0.5–0.6 / 1.1–1.2 ms at 4× slowdown. WebKit p99 was 1 ms, also with four jars together. In 179 of 180 warmed Chromium samples, step heap growth over control was zero. One float sample grew by 13,584 bytes, so zero allocation remains unproved.
+- Across two builds, each timing five complete bursts after warmup (1,800 frames), Chromium juice median / p99 was 0.1 / 0.2–0.3 ms. At 4× slowdown it was 0.3–0.4 / 1.1 ms, above the 0.5 ms goal at p99. The 600-drop float reached 1.3 ms at p99 under slowdown. WebKit averaged 0.090–0.097 ms during bursts. Its 1 ms clock cannot resolve the goal and it offers no CPU throttle. These are solver times only.

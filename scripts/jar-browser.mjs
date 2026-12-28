@@ -76,6 +76,39 @@ function replay(fps) {
       capture();
       break;
     }
+  jar.clear();
+  for (const [kind, x] of [[10, -0.12], [5, 0.32], [2, 0.04], [4, -0.32]]) {
+    jar.hold(kind, x);
+    jar.drop();
+    for (let i = 0; i < 6; i++) capture();
+  }
+  for (let drops = 9; drops <= 12; drops++) {
+    jar.ripen(0, drops / 12);
+    for (let i = 0; i < 6; i++) capture();
+    jar.load(JSON.parse(JSON.stringify(jar.save())));
+  }
+  if (state.ripe[0] !== 1) throw Error("Lost ripeness");
+  const event = { kind: "burst", slot: 0, x: state.x[0], y: state.y[0], gain: 1 };
+  jar.burst(0);
+  if (state.id[0]) throw Error("Did not burst");
+  const juice = window.juiceModule?.makeJuice(22);
+  juice?.hear(event, state);
+  const save = jar.save();
+  for (let i = 0; i < 24; i++) capture();
+  if (juice) {
+    // A moving skin is sampled at frame end. Supply the same 60 Hz inputs to both liquid solvers.
+    jar.load(save);
+    for (let i = 0; i < 360; i++) {
+      jar.step(1 / 60, hear);
+      juice.step(1 / 60, state, false);
+      if (i % 15 !== 0) continue;
+      let bytes = "";
+      for (const data of Object.values(juice))
+        if (ArrayBuffer.isView(data)) bytes += String.fromCharCode(...new Uint8Array(data.buffer));
+      frames.push([juice.end, btoa(bytes)]);
+    }
+    if (juice.end) throw Error("Pool did not drain");
+  }
   return JSON.stringify({ events, frames });
 }
 
@@ -180,6 +213,40 @@ function measure({ copies, radii }) {
   };
 }
 
+function burstCost() {
+  const jar = window.jarModule.makeJar(23);
+  const j = jar.jellies;
+  const quiet = () => {};
+  for (const [kind, x] of [[10, -0.12], [5, 0.32], [2, 0.04], [4, -0.32], [6, 0.25], [1, 0.04]]) {
+    jar.hold(kind, x);
+    jar.drop();
+    jar.step(2, quiet);
+  }
+  jar.ripen(0, 1);
+  const save = jar.save();
+  const event = { kind: "burst", slot: 0, x: j.x[0], y: j.y[0], gain: 1 };
+  const times = [], starts = [];
+  for (let trial = 0; trial <= 5; trial++) {
+    jar.load(save);
+    const juice = window.juiceModule.makeJuice(trial);
+    const before = performance.now();
+    jar.burst(0);
+    juice.hear(event, j);
+    starts.push(performance.now() - before);
+    if (j.id[0] || juice.end !== 600) throw Error("Incomplete burst");
+    for (let frame = 0; frame < 360; frame++) {
+      jar.step(1 / 60, quiet);
+      const start = performance.now();
+      juice.step(1 / 60, j, false);
+      const cost = performance.now() - start;
+      if (trial) times.push(cost);
+    }
+    if (juice.end) throw Error("Pool did not drain");
+  }
+  times.sort((a, b) => a - b);
+  return { starts, p50: times[900], p99: times[1782], mean: times.reduce((a, b) => a + b, 0) / times.length };
+}
+
 let expected;
 for (const engine of [chromium, webkit]) {
   const name = engine === chromium ? "Chromium" : "WebKit";
@@ -197,9 +264,11 @@ for (const engine of [chromium, webkit]) {
     }
     for (let trial = 1; trial <= 3; trial++)
       console.log(name, trial, await page.evaluate(measure, { copies: 1, radii: RADIUS }));
+    if (peak) console.log(name, "burst", await page.evaluate(burstCost));
     if (engine === chromium) {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      if (peak) console.log(name, "burst 4x CPU slowdown", await page.evaluate(burstCost));
     }
     for (let trial = 1; trial <= 3; trial++)
       console.log(
