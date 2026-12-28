@@ -101,6 +101,10 @@ export interface Jar {
   target?(x: number, y: number, finger?: 0 | 1): number;
   /** Pulls it along on a soft band. */
   drag?(x: number, y: number, finger?: 0 | 1): void;
+  /** Tells the jar how ripe it is, for all who look at it. The rules count. */
+  ripen?(slot: number, share: number): void;
+  /** It is gone at once, and its neighbours get a soft push and its room. Nothing may leave the jar by it. */
+  burst?(slot: number): void;
   /** Makes a guest an ordinary jelly of its kind. The rules say when. */
   tame?(slot: number): void;
   /** Lets go. It keeps the speed that it has, so it can be thrown. */
@@ -110,6 +114,8 @@ export interface Jar {
 export type Guest = 0 | 1 | 2;
 export interface Jellies {
   readonly guest?: Uint8Array;
+  /** How ripe one of the largest kind is, from 0 when it was made to 1 when it bursts. 0 for all others. */
+  readonly ripe?: Float32Array;
   /** The two bands by which fingers hold a jelly during a float: its slot, or -1, and where the finger is. Written in place by the jar. */
   readonly bands?: readonly [Band, Band];
 }
@@ -163,6 +169,11 @@ export type GameEvent =
   | { readonly kind: "word"; readonly text: string; readonly x: number; readonly y: number; readonly size: number }
   /** A small feat is done for the first time. */
   | { readonly kind: "feat"; readonly id: string; readonly text: string }
+  /** One of the largest kind has got riper, and is nearly there from about 0.75 on. */
+  | { readonly kind: "ripe"; readonly slot: number; readonly share: number }
+  /** It holds its breath: `seconds` later it bursts. */
+  | { readonly kind: "brim"; readonly slot: number; readonly seconds: number }
+  | { readonly kind: "burst"; readonly slot: number; readonly x: number; readonly y: number; readonly gain: number }
   /** What happens at the very top of the ladder, in steps from 0 to 1. */
   | { readonly kind: "secret"; readonly x: number; readonly y: number; readonly progress: number };
 
