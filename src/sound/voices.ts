@@ -8,11 +8,11 @@ function hz(degree: number) {
 }
 
 export function voices(ctx: AudioContext) {
-  const master = ctx.createGain();
+  const master = ctx.createGain(), room = ctx.createGain();
   const ceiling = ctx.createWaveShaper();
   // Keep quiet detail linear and round off coincident strikes below −3 dBTP.
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .66 * Math.tanh((i - 512) / 81));
-  master.connect(ceiling).connect(ctx.destination);
+  master.connect(room).connect(ceiling).connect(ctx.destination);
   const play = ctx.createGain(), music = ctx.createGain(), ending = ctx.createGain();
   music.connect(play).connect(master);
   ending.connect(master);
@@ -259,6 +259,49 @@ export function voices(ctx: AudioContext) {
     },
     drip(at: number, x: number, radius: number, speed: number) {
       bubble(pan(x * 1.6), at, 820 - Math.min(420, radius * 30000), .034 * Math.min(1, speed));
+    },
+    ripen(at: number, share: number, x: number) {
+      // A drop moves the tune one step. Waiting lets it die away.
+      const f = hz(Math.round(share * 12) - 6);
+      const level = .004 + .027 * share * share;
+      const out = pan(x);
+      tone(out, at, f, level, .245, .39, f * .965);
+      tone(out, at + .055, 2 * f, level * .49, .23, .36, 1.96 * f);
+      if (share >= .75) {
+        tone(pan(-x), at + .13, f * 1.505, level * .46, .22, .32, f * 1.455);
+      }
+    },
+    hold(at: number) {
+      rim(at, false);
+      room.gain.setValueAtTime(1, ctx.currentTime).linearRampToValueAtTime(0, at);
+    },
+    release(at: number) {
+      room.gain.setValueAtTime(0, at).linearRampToValueAtTime(1, at + .05);
+    },
+    burst(at: number, x: number) {
+      // A soft B under the jar. The skin opens outwards, then the chord settles onto D.
+      const core = pan(x * .55);
+      tone(core, at, hz(-6), .202, .104, .34, hz(-3));
+      tone(core, at + .014, hz(-1), .121, .128, .35, hz(0));
+      tone(core, at, hz(2), .064, .087, .29, hz(4));
+      for (const side of [-1, 1]) {
+        // A star spent during the pause lifts the spray while the bass leaves.
+        const out = pan(x, cut);
+        out.pan.setValueAtTime(x, at).linearRampToValueAtTime(.94 * side, at + .23);
+        const veil = ctx.createBiquadFilter();
+        veil.frequency.value = 1500;
+        veil.connect(out);
+        const start = at + (side < 0 ? .012 : .033);
+        mist(veil, start, 340, .183, .094, .21)
+          .exponentialRampToValueAtTime(1140, start + .19)
+          .exponentialRampToValueAtTime(420, start + .58);
+        tone(out, start, hz(side < 0 ? 7 : 9), .058, .121, .22, hz(4));
+      }
+      tone(pan(-.72), at + .115, hz(3), .072, .16, .54);
+      tone(pan(.75), at + .205, hz(5), .079, .19, .61);
+      tone(pan(-.86), at + .32, hz(7), .043, .17, .53);
+      tone(pan(.53), at + .46, hz(8), .032, .18, .45);
+      tone(play, at + .41, hz(0), .058, .21, .61);
     },
     bloom(at: number, degree: number) {
       const f = hz(degree - 5);

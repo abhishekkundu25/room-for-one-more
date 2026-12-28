@@ -22,6 +22,7 @@ export function makeSound(juice?: Juice): Sound {
   let feel = motion(band);
   const sky = flight(band);
   let floating = false, count = 0, slow = false;
+  let heldUntil = 0, shower = 0, ripe = 0, ripeX = 0;
   let drip = 0, wet = 0, bloom = 0, spark = 0;
   let awake = false, muted = false, music = true, over = false;
   let nextBeat = .26, tick = 0, phrase = 0, space = 0;
@@ -119,7 +120,7 @@ export function makeSound(juice?: Juice): Sound {
       if (!awake || !change) return;
       if (on) {
         band.rim(at, false);
-        notes.length = force = 0;
+        notes.length = force = ripe = 0;
         doze();
         return;
       }
@@ -139,12 +140,26 @@ export function makeSound(juice?: Juice): Sound {
       band.music(on, awake);
     },
     hear(e, j) {
+      let at = ctx.currentTime + .004;
+      if (e.kind === "brim") {
+        if (awake && ctx.state !== "running") wake();
+        heldUntil = at + e.seconds;
+        notes.length = force = ripe = 0;
+        band.hold(at);
+        return;
+      }
+      if (heldUntil) {
+        // A queued drop or a restored hand can arrive while the jar is still frozen.
+        if (e.kind !== "burst") return;
+        if (awake && !muted) at = Math.max(at, heldUntil);
+        band.release(at);
+        heldUntil = 0;
+      }
       if (!awake || document.hidden) {
         if (e.kind === "float") count = e.merges;
         return;
       }
       if (muted) return follow(e);
-      const at = ctx.currentTime + .004;
       if (over || (falling >= 0 && e.kind === "ready")) {
         if (e.kind !== "ready" && e.kind !== "drop") return;
         band.restart(at);
@@ -159,6 +174,21 @@ export function makeSound(juice?: Juice): Sound {
         wet = at + .146;
       }
       switch (e.kind) {
+        case "ripe":
+          if (e.share > ripe && !floating) {
+            if (ctx.state !== "running") wake();
+            ripe = e.share;
+            ripeX = j.x[e.slot];
+          }
+          break;
+        case "burst":
+          if (ctx.state !== "running") wake();
+          band.burst(at, e.x);
+          shower = at + 1.7;
+          plop = at + .21;
+          nextBeat = at + 1.35;
+          tick = 0;
+          break;
         case "float":
           gravity(at, e.on, e.merges);
           if (!e.on) band.bang(at, e.merges, !!juice?.end);
@@ -237,6 +267,12 @@ export function makeSound(juice?: Juice): Sound {
       }
     },
     step(_dt, game) {
+      if (heldUntil) {
+        if (game.state.drops !== 0) return;
+        // A new game can replace a frozen jar from the settings panel.
+        band.release(ctx.currentTime + .004);
+        heldUntil = 0;
+      }
       if (!awake || muted || document.hidden) return;
       const at = ctx.currentTime + .004;
       const j = game.jar.jellies;
@@ -244,6 +280,10 @@ export function makeSound(juice?: Juice): Sound {
       const left = game.state.floats ?? 0;
       // The page can resume a saved float before the first touch, or restart during one.
       if ((left > 0) !== floating) gravity(at, left > 0, count);
+      if (ripe) {
+        if (!floating) band.ripen(at, ripe, ripeX);
+        ripe = 0;
+      }
       if (juice && !floating && at >= drip) {
         // Only the strongest bead bouncing off the floor gets a voice.
         let speed = .18, slot = -1;
@@ -254,8 +294,9 @@ export function makeSound(juice?: Juice): Sound {
           }
         }
         if (slot >= 0) {
-          band.drip(at, juice.x[slot], juice.radius[slot], speed);
-          drip = at + .096;
+          const heavy = at < shower;
+          band.drip(at, juice.x[slot], juice.radius[slot], heavy ? 1.5 * speed : speed);
+          drip = at + (heavy ? .042 : .096);
         }
       }
       const pace = game.state.pace ?? 1;
