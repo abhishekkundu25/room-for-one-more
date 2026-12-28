@@ -1,6 +1,6 @@
 import { JAR, KINDS, RADIUS, STAR_BONUS, type GameEvent, type Guest, type Jar, type JarEvent, type MakeGame, type Mode, type State } from "../contract.ts";
 import { feats } from "./feats.ts";
-import { read, type Save } from "./save.ts";
+import { read, type Brim, type Ripening, type Save } from "./save.ts";
 
 function pairs(jar: Jar) {
   const j = jar.jellies;
@@ -53,6 +53,9 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
   const queue = (e: GameEvent) => events.push(e);
   let uses = 0, merges = 0, safe = 0, airGain = 0, ground = 0, grace = 0;
   let lessons = saved?.lessons ?? 0;
+  let taughtRipe = saved?.taughtRipe ?? false;
+  let ripening: Ripening[] = [];
+  let brim: Brim | undefined;
   let praise: Extract<GameEvent, { kind: "word" }> | undefined;
   let pause = 0;
   // A keyboard throw can grab and release between two steps.
@@ -80,9 +83,10 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       guests: { visit, hand, gold },
       shot: { dropped, aim, direct },
       slow: Math.max(0, slow), pace: state.pace,
+      ripening: ripening.length ? ripening : undefined, brim,
       secret: secret > 0 ? { cx, cy, left: secret } : undefined,
     } : null;
-    const record: Save = { version: 2, mode, best, made, feats: goals.bits, records: goals.records, lessons, run };
+    const record: Save = { version: 2, mode, best, made, feats: goals.bits, records: goals.records, lessons, taughtRipe, run };
     try {
       keep.set("game", JSON.stringify(record));
     } catch {
@@ -125,7 +129,9 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     direct = false;
     state.pace = 1;
     hand = gold = slow = silence = airGain = grace = 0;
-    praise = undefined;
+    praise = brim = undefined;
+    ripening = [];
+    pause = 0;
     visit = made.some(n => n > 0) ? 15 + (Math.floor(seed) % 6) : 0;
     uses = merges = safe = ground = state.floats = state.juice = 0;
     state.hasStar = false;
@@ -163,6 +169,9 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       jar.pull(cx, cy, 1, 2);
       settle = secret;
     }
+    ripening = run.ripening ?? [];
+    brim = run.brim;
+    if (brim) events.push({ kind: "brim", slot: brim.slot, seconds: brim.left });
     state.drops = run.drops;
     state.total = run.total;
     state.holds = run.holds;
@@ -206,7 +215,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     }
     if (event.kind !== "merge") return;
     const { of, slot, x, y } = event;
-    const base = Math.round(10 * 1.6 ** of);
+    const base = slot < 0 ? 10000 : Math.round(10 * 1.6 ** of);
     const goldBonus = event.guest === 2 ? 10 : 1;
     const multiplier = (state.hasStar ? STAR_BONUS : 1) * goldBonus;
     const times = state.floats ? ++merges * goldBonus : (direct ? 3 : 1) * multiplier;
@@ -244,6 +253,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     state.total += gain;
     heard({ kind: "score", gain, base, times, total: state.total, chain, x, y, of });
     if (slot >= 0) {
+      if (of + 1 === KINDS - 1) heard({ kind: "ripe", slot, share: 0 });
       goals.reach("kind", of + 1, heard);
       largest = Math.max(largest, of + 1);
       if (++made[of + 1] === 1) heard({ kind: "found", of: of + 1, slot });
@@ -260,6 +270,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
 
   function float() {
     if (!state.hasStar || out >= 0 || state.floats) return;
+    if (brim) { brim.float = unsaved = true; return; }
     const j = jar.jellies;
     let count = 0;
     for (let i = 0; i < j.end; i++) if (j.id[i] && j.place[i]) count++;
@@ -286,11 +297,72 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
     save();
   }
 
+  function countDrop() {
+    const j = jar.jellies;
+    if (!j.ripe) return;
+    // Several quick drops can land before the pile comes to rest.
+    for (let slot = 0; slot < j.end; slot++) {
+      if (!j.id[slot] || j.kind[slot] !== KINDS - 1 || j.place[slot] !== 2 || brim?.slot === slot) continue;
+      const pending = ripening.find(p => p.id === j.id[slot]);
+      if (pending) pending.drops = Math.min(12, pending.drops + 1);
+      else ripening.push({ slot, id: j.id[slot], drops: Math.min(12, Math.round(12 * j.ripe[slot]) + 1) });
+    }
+  }
+
+  function ripen() {
+    const j = jar.jellies;
+    if (!j.ripe || jar.unrest >= .05 || state.floats || wait || secret || out >= 0) return;
+    for (let i = 0; i < j.end; i++) if (j.id[i] && (j.place[i] === 1 || j.mate[i] >= 0)) return;
+    for (let i = ripening.length - 1; i >= 0; i--) {
+      const { slot, id, drops } = ripening[i];
+      if (j.id[slot] === id && j.kind[slot] === KINDS - 1 && j.place[slot] === 2) {
+        if (Math.round(j.ripe[slot] * 12) < drops) {
+          const lesson = !taughtRipe && drops >= 9 ? "It is ripe. Match it, or let it burst" : undefined;
+          if (lesson) taughtRipe = true;
+          unsaved = true;
+          jar.ripen?.(slot, drops / 12);
+          heard({ kind: "ripe", slot, share: drops / 12, lesson });
+        }
+        if (drops === 12) {
+          if (brim || safe || pause > 0 || onRim(jar) >= 0 || !jar.burst) continue;
+          brim = { slot, left: .25, float: false };
+          heard({ kind: "brim", slot, seconds: brim.left });
+        }
+      }
+      ripening.splice(i, 1);
+      unsaved = true;
+    }
+  }
+
+  function burst(slot: number) {
+    const j = jar.jellies, x = j.x[slot], y = j.y[slot], gain = 3000;
+    if (!j.id[slot] || j.ripe?.[slot] !== 1 || j.kind[slot] !== KINDS - 1 || j.mate[slot] >= 0) return;
+    jar.burst?.(slot);
+    if (j.id[slot]) return;
+    safe = settle = 2;
+    state.danger = 0;
+    state.total += gain;
+    ground += gain;
+    heard({ kind: "burst", slot, x, y, gain });
+    word("Cloudburst!", x, y, 3);
+    goals.reach("burst", 1, heard);
+  }
+
   function advance(dt: number) {
     sinceSave += dt;
     goals.step(dt, heard);
     if (state.phase === "over") {
       jar.step(dt, heard);
+      return;
+    }
+    if (brim) {
+      unsaved = true;
+      if ((brim.left -= dt) <= 1e-9) {
+        const pending = brim;
+        brim = undefined;
+        burst(pending.slot);
+        if (pending.float) float();
+      }
       return;
     }
     const before = state.total;
@@ -324,7 +396,8 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       ground = chain = 0;
     }
     if (state.floats) changed = true;
-    if (praise && (pause -= elapsed) <= 0 && !jar.jellies.mate.some((mate, i) => mate >= 0 && jar.jellies.id[i])) {
+    if (pause > 0) pause -= elapsed;
+    if (praise && pause <= 0 && !jar.jellies.mate.some((mate, i) => mate >= 0 && jar.jellies.id[i])) {
       finishWord(heard);
     }
     const lip = state.floats || safe || out >= 0 ? -1 : onRim(jar);
@@ -365,6 +438,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       ready();
       changed = true;
     }
+    if (ripening.length) ripen();
     if (settle > 0 && (settle -= dt) <= 0) changed = true;
     if (changed) unsaved = true;
     if (unsaved && sinceSave >= 2) save();
@@ -387,6 +461,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       if (state.floats || state.phase !== "ready") return;
       finishWord(queue);
       state.phase = "falling";
+      countDrop();
       state.drops++;
       goals.reach("drops", state.drops, queue);
       if (gold && state.drops > gold) {
@@ -413,7 +488,7 @@ export const makeGame: MakeGame = (makeJar, keep, now) => {
       for (const event of events) heard(event);
       events.length = 0;
       while (dt > 1e-10) {
-        const part = Math.min(dt, .05, state.floats || Infinity, wait > 0 && out < 0 ? wait : Infinity);
+        const part = Math.min(dt, .05, brim?.left ?? Infinity, state.floats || Infinity, wait > 0 && out < 0 ? wait : Infinity);
         advance(part);
         dt -= part;
       }

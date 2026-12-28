@@ -537,7 +537,7 @@ describe("the star", () => {
   it("uses personal records when the original list runs out", () => {
     const keep = memory();
     scene(keep);
-    keep.set("game", JSON.stringify({ ...JSON.parse(keep.get("game")!), feats: 2 ** 24 - 1, records: { chain: 7, air: 8, next: "chain" } }));
+    keep.set("game", JSON.stringify({ ...JSON.parse(keep.get("game")!), feats: 2 ** 25 - 1, records: { chain: 7, air: 8, next: "chain" } }));
     const a = scene(keep);
     expect(a.game.state.feat?.text).toBe("A chain of 8");
     a.step(.1, ...Array.from({ length: 10 }, () => merge(0)));
@@ -560,7 +560,7 @@ describe("the star", () => {
   it("slows briefly on four links or a big merge and announces the next feat once", () => {
     const keep = memory(), a = scene(keep);
     const first = a.game.state.feat!;
-    expect(first.of).toBe(24);
+    expect(first.of).toBe(25);
     a.step(.01, merge(1), merge(1), merge(1), merge(1));
     expect(a.game.state.pace).toBeLessThan(1);
     expect(a.events.filter(e => e.kind === "feat").map(e => e.text)).toEqual([first.text]);

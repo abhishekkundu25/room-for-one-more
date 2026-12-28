@@ -1,5 +1,8 @@
 import { KINDS, MOST, RING, type Guest, type JarSave, type Keep, type Mode } from "../contract.ts";
 
+export interface Ripening { slot: number; id: number; drops: number }
+export interface Brim { slot: number; left: number; float: boolean }
+
 export interface Save {
   version: 2;
   mode: Mode;
@@ -7,6 +10,7 @@ export interface Save {
   made: number[];
   feats?: number;
   lessons?: number;
+  taughtRipe?: boolean;
   records?: { chain: number; air: number; next: "chain" | "air" };
   run: {
     holds: number; next: number; drops: number; total: number;
@@ -16,6 +20,8 @@ export interface Save {
     slow?: number; pace?: number;
     guests?: { visit: number; hand: Guest; gold: number };
     star?: { juice: number; floats: number; uses: number; merges: number; safe: number; airGain?: number; grace?: number; ground?: number };
+    ripening?: Ripening[];
+    brim?: Brim;
     secret?: { cx: number; cy: number; left: number };
   } | null;
 }
@@ -30,10 +36,11 @@ export function read(keep: Keep): Save | null {
     const s: Save | (Omit<Save, "version"> & { version: 1 }) = JSON.parse(text);
     if (!s || (s.version !== 1 && s.version !== 2) || (s.mode !== "free" && s.mode !== "today") || !count(s.best)
       || !Array.isArray(s.made) || s.made.length !== KINDS || !s.made.every(count)) return null;
+    if (s.taughtRipe !== undefined && typeof s.taughtRipe !== "boolean") return null;
     if (s.lessons !== undefined && (!count(s.lessons) || s.lessons > 3)) return null;
     if (s.records !== undefined && (!count(s.records.chain) || !count(s.records.air)
       || (s.records.next !== "air" && s.records.next !== "chain"))) return null;
-    if (s.feats !== undefined && (!count(s.feats) || s.feats >= 2 ** 24)) return null;
+    if (s.feats !== undefined && (!count(s.feats) || s.feats >= 2 ** 25)) return null;
     if (s.version === 1) {
       // Old points would leave an unreachable best. Keep the original game intact for recovery.
       keep.set("game-v1", text);
@@ -63,6 +70,10 @@ export function read(keep: Keep): Save | null {
       if (!count(uses) || !count(merges) || !Number.isFinite(juice) || juice < 0 || juice > 1
         || !Number.isFinite(floats) || floats < 0 || floats > 10 || !Number.isFinite(safe) || safe < 0 || safe > 2) return null;
     }
+    if (r.ripening !== undefined && (!Array.isArray(r.ripening) || r.ripening.length > MOST
+      || r.ripening.some(p => !count(p.slot) || p.slot >= MOST || !count(p.id) || !p.id || !count(p.drops) || p.drops > 12))) return null;
+    if (r.brim !== undefined && (!count(r.brim.slot) || r.brim.slot >= MOST || !Number.isFinite(r.brim.left)
+      || r.brim.left <= 0 || r.brim.left > .25 || typeof r.brim.float !== "boolean" || r.star?.floats)) return null;
     if (r.secret !== undefined && (!Number.isFinite(r.secret.cx) || !Number.isFinite(r.secret.cy)
       || !Number.isFinite(r.secret.left) || r.secret.left <= 0 || r.secret.left > 1)) return null;
     for (const body of r.jar.jellies) {

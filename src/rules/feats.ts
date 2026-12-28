@@ -27,6 +27,7 @@ const steps = [
   ["air", 8, "Make eight merges in one float"],
   ["chain", 7, "Make seven merges with one drop"],
   ["kind", 10, `Make ${LOOKS[10].name}`],
+  ["burst", 1, "Let the largest one burst"],
 ] as const;
 
 type Action = typeof steps[number][0];
