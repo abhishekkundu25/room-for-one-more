@@ -510,3 +510,68 @@ it("rounds the base of a fingertip dent on the largest jelly", () => {
   // A shallow rise over the first two neighbouring rays gives the bottom a rounded arc.
   for (const p of [9, 17]) expect(j.ring[p] - j.ring[13]).toBeLessThan(0.1 * r);
 });
+
+it("saves the ripeness and phase of a growing shiver without waking the pile", () => {
+  const jar = makeJar(34),
+    j = jar.jellies;
+  jar.hold(10, 0);
+  jar.drop();
+  jar.step(4, quiet);
+  const base = j.ring.slice();
+  function amplitude(drops: number) {
+    jar.ripen!(0, drops / 12);
+    const copy = makeJar(34);
+    copy.load(JSON.parse(JSON.stringify(jar.save())));
+    expect(copy.jellies.ripe![0]).toBeCloseTo(drops / 12);
+    let peak = 0;
+    for (let n = 0; n < 120; n++) {
+      jar.step(1 / 60, quiet);
+      copy.step(1 / 60, quiet);
+      for (let k = 0; k < 2 * RING; k++) {
+        peak = Math.max(peak, Math.abs(j.ring[k] - base[k]));
+        if (j.ring[k] !== copy.jellies.ring[k]) throw Error("shiver changed after reload");
+      }
+    }
+    expect(jar.unrest).toBe(0);
+    return peak;
+  }
+  expect(amplitude(8)).toBe(0);
+  const first = amplitude(9);
+  expect(first).toBeGreaterThan(0.003);
+  expect(amplitude(12)).toBeGreaterThan(first * 1.8);
+  const old = JSON.parse(JSON.stringify(jar.save()));
+  old.jellies[0].motion.pop();
+  jar.load(old);
+  expect(j.ripe![0]).toBe(0);
+});
+
+it("pushes neighbours out gently, keeps their room inside the glass and clears ripeness on reuse", () => {
+  const jar = makeJar(0),
+    j = jar.jellies;
+  jar.load({ version: 1, jellies: [circle(10, -0.12, 0.34), circle(3, 0.32, 0.22), circle(5, 0, 0.88)] });
+  jar.step(4, quiet);
+  jar.ripen!(1, 1);
+  jar.burst!(1);
+  expect(j.ripe![1]).toBe(0);
+  expect(j.id[1]).toBeTruthy();
+  jar.ripen!(0, 1);
+  const before = j.y[2];
+  jar.burst!(0);
+  expect(j.id[0]).toBe(0);
+  expect(j.vx[1]).toBeGreaterThan(0);
+  expect(j.shiver![1]).toBeGreaterThan(0);
+  expect(j.vy[2]).toBeGreaterThan(0);
+  expect(j.vy[2]).toBeLessThan(0.25);
+  jar.step(6, (e) => expect(e.kind).not.toBe("out"));
+  expect(j.y[2]).toBeLessThan(before - 0.2);
+  expect(jar.unrest).toBe(0);
+  expect(jar.hold(10, 0)).toBe(0);
+  expect(j.ripe![0]).toBe(0);
+});
+
+it("settles after a failed squeeze instead of bouncing up to try the same gap again", () => {
+  const jar = makeJar(0);
+  jar.load({ version: 1, jellies: [circle(5, 0.31, 0.165), circle(5, -0.31, 0.165), circle(6, 0, 0.35)] });
+  jar.step(6, quiet);
+  expect(jar.unrest).toBe(0);
+});

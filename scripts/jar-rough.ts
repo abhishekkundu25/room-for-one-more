@@ -2,7 +2,9 @@ import { JAR, MOST, RADIUS, RING, type JarEvent } from "../src/contract.ts";
 import { makeJar } from "../src/jar/index.ts";
 
 const frames = [1 / 144, 1 / 120, 1 / 90, 1 / 60, 1 / 30, 1 / 20];
-const peakMode = process.argv.includes("--float");
+const peakMode = process.argv.includes("--float"),
+  burstMode = process.argv.includes("--burst");
+let trials = 0, bursts = 0, minTop = Infinity, maxTop = 0, low = Infinity, high = 0, bodies = 0;
 let floats = 0,
   swept = 0,
   protectedUntil = -1;
@@ -120,12 +122,62 @@ function check() {
   prevId.set(s.id);
 }
 
+// Fill by dropping real pieces. Reject only before bursting, while the pile is underfull or already spilling.
+function fullJar() {
+  const at = Math.floor(random() * 8);
+  let slot = -1;
+  const before = spills;
+  for (let n = 0; n < 30; n++) {
+    const k = n === at ? RADIUS.length - 1 : Math.floor(random() * 7);
+    const i = jar.hold(k, random() - 0.5);
+    if (n === at) slot = i;
+    jar.drop();
+    drops++;
+    jar.step(0.65, hear);
+    if (spills !== before) return false;
+    if (n < at || jar.top < JAR.rim * 0.87) continue;
+    jar.step(6, hear);
+    if (spills !== before || jar.unrest || !s.id[slot] || s.kind[slot] !== RADIUS.length - 1) return false;
+    if (jar.top < 0.9 * JAR.rim) continue;
+    if (jar.top > JAR.rim) return false;
+    jar.ripen!(slot, 1);
+    jar.step(random(), hear);
+    minTop = Math.min(minTop, jar.top);
+    maxTop = Math.max(maxTop, jar.top);
+    low = Math.min(low, s.y[slot]);
+    high = Math.max(high, s.y[slot]);
+    bodies += s.id.filter(Boolean).length;
+    check();
+    jar.burst!(slot);
+    if (s.id[slot]) fail("did not burst", slot);
+    bursts++;
+    clock = 0;
+    protectedUntil = 2;
+    let tick = 0;
+    do {
+      clock = ++tick / 120;
+      jar.step(1 / 120, hear);
+      check();
+      if (spills !== before) fail("spill after burst", slot);
+      if (clock > 15) fail("trembling after burst", slot);
+    } while (tick < 240 || jar.unrest);
+    longest = Math.max(longest, clock);
+    return true;
+  }
+  return false;
+}
+
 for (let g = 0; g < games; g++) {
   jar.clear();
   firstSpill = 0;
   protectedUntil = -1;
   prevId.fill(0);
   lowId.fill(0);
+  if (burstMode) {
+    if (++trials > games * 40) throw Error("not enough full jars");
+    if (!fullJar()) g--;
+    continue;
+  }
   const fixed = g % 3 === 0 ? 0 : g % 3 === 1 ? random() - 0.5 : null;
   for (let n = 0; n < 150; n++) {
     const k = Math.floor(random() * 5),
@@ -183,7 +235,8 @@ for (let g = 0; g < games; g++) {
   if (jar.unrest > 0) fail("trembling", 0);
   longest = Math.max(wait * 0.05, longest);
 }
-console.log({
+if (burstMode) console.log({ first, trials, bursts, minTop, maxTop, low, high, bodies, snapshots, longest });
+else console.log({
   first,
   games,
   floats,

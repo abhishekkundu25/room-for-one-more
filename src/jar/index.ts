@@ -314,7 +314,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     // would keep a genuinely full jar awake.
     if (give && !floating && place[i] === 2 && mate[i] < 0) {
       if (creep[i] === 254) {
-        if (Math.abs(vy[i]) > 0.5) creep[i] = 0;
+        if (vy[i] < -0.5) creep[i] = 0;
       } else if (creep[i] >= 24 || bridge(i)) {
         creep[i]++;
         level.unrest = Math.max(level.unrest, 0.055);
@@ -664,9 +664,44 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
   }
   const free = new Float64Array(RING),
     length = new Float64Array(RING);
+  function fit() {
+    for (let i = 0; i < end; i++) if (id[i] && place[i]) skin(i);
+    for (let i = 0; i < end; i++)
+      if (id[i] && place[i] && !strand[i]) {
+        for (let j = i + 1; j < end; j++) {
+          if (
+            !id[j] ||
+            !place[j] ||
+            ((place[i] === 3) !== (place[j] === 3) && Math.min(y[i], y[j]) < rim) ||
+            mate[i] === j ||
+            strand[j]
+          )
+            continue;
+          const dx = x[j] - x[i],
+            dy = y[j] - y[i],
+            sq = dx * dx + dy * dy;
+          if (sq > 2.25 * (radius[i] + radius[j]) ** 2) continue;
+          const d = Math.sqrt(sq) || 1e-9,
+            nx = dx / d,
+            ny = dy / d;
+          const h = support(i, nx, ny),
+            g = support(j, nx, ny);
+          const cut = (d * h) / (h + g);
+          plane(i, nx, ny, cut);
+          plane(j, -nx, -ny, d - cut);
+        }
+      }
+  }
+  // Two fading oscillations, then a pause. The age clock also runs while the pile sleeps.
+  function tremor(i: number) {
+    const heat = 4 * (ripe[i] - 0.75);
+    const t = Math.round(age[i] * HZ) % Math.round(198 - 90 * heat);
+    return t < 48 ? radius[i] * (0.028 + 0.042 * heat) * uy[t % RING] * (1 - t / 48) ** 2 : 0;
+  }
   function shape(i: number) {
     const r = radius[i],
       start = i * RING;
+    const shake = ripe[i] >= 0.75 ? tremor(i) : 0;
     const amp = a[i] * a[i] + b[i] * b[i];
     let scale = 1 + swell[i],
       squeeze = 0;
@@ -676,6 +711,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       const strain = a[i] * (nx * nx - ny * ny) + 2 * b[i] * nx * ny;
       const wave = (r * (1 - amp)) / Math.sqrt(1 + amp - 2 * strain);
       free[k] = neck[i] ? wave + (lobe[p] - wave) * neck[i] : wave;
+      if (shake) free[k] += shake * ux[(k * 3) % RING];
       squeeze = Math.max(squeeze, 1 - limit[p] / r);
     }
     for (let pass = 0; pass < 3; pass++) {
@@ -695,9 +731,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       // Near a jam, just one free ray can make the Newton slope vanish. Bound the relative correction.
       scale = Math.max(0.58, Math.min(1.45, scale * (1 + (RING * r * r - area) / Math.max(slope, area))));
     }
-    swell[i] += (Math.min(0.23, scale - 1) - swell[i]) * 0.28;
-    press[i] += (Math.min(1, squeeze * 3.5) - press[i]) * 0.19;
-    neck[i] = Math.max(0, neck[i] - 0.045);
+    if (still < 42) {
+      swell[i] += (Math.min(0.23, scale - 1) - swell[i]) * 0.28;
+      press[i] += (Math.min(1, squeeze * 3.5) - press[i]) * 0.19;
+      neck[i] = Math.max(0, neck[i] - 0.045);
+    }
     for (let k = 0, p = start; k < RING; k++, p++) {
       const dx = raysX[p] * length[k],
         dy = raysY[p] * length[k];
@@ -712,7 +750,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       }
       ring[2 * p] = sx;
       ring[2 * p + 1] = sy;
-      if (place[i] === 2 && Math.abs(vy[i]) < 0.32 && Math.abs(vx[i]) < 0.32) level.top = Math.max(level.top, sy);
+      if (still < 42 && place[i] === 2 && Math.abs(vy[i]) < 0.32 && Math.abs(vx[i]) < 0.32)
+        level.top = Math.max(level.top, sy);
     }
   }
   // Outermost crossing of a ray with one parent's polygon, measured from their shared middle.
@@ -875,32 +914,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         if (melt[i] >= 1) merge(i, j, heard);
       }
     }
-    for (let i = 0; i < end; i++) if (id[i] && place[i]) skin(i);
-    for (let i = 0; i < end; i++)
-      if (id[i] && place[i] && !strand[i]) {
-        for (let j = i + 1; j < end; j++) {
-          if (
-            !id[j] ||
-            !place[j] ||
-            ((place[i] === 3) !== (place[j] === 3) && Math.min(y[i], y[j]) < rim) ||
-            mate[i] === j ||
-            strand[j]
-          )
-            continue;
-          const dx = x[j] - x[i],
-            dy = y[j] - y[i],
-            sq = dx * dx + dy * dy;
-          if (sq > 2.25 * (radius[i] + radius[j]) ** 2) continue;
-          const d = Math.sqrt(sq) || 1e-9,
-            nx = dx / d,
-            ny = dy / d;
-          const h = support(i, nx, ny),
-            g = support(j, nx, ny);
-          const cut = (d * h) / (h + g);
-          plane(i, nx, ny, cut);
-          plane(j, -nx, -ny, d - cut);
-        }
-      }
+    fit();
     for (let i = 0; i < end; i++)
       if (id[i] && place[i]) {
         shape(i);
@@ -924,6 +938,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (++still === 42) {
         for (let i = 0; i < end; i++) vx[i] = vy[i] = spin[i] = 0;
         level.unrest = 0;
+        // Cache the sleeping contact planes with the final swell, just as on reload.
+        if (kind.includes(RADIUS.length - 1)) fit();
       }
     } else still = 0;
   }
@@ -1046,6 +1062,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       ring.set(body.ring, body.slot * span);
       if (body.lobe) lobe.set(body.lobe, body.slot * RING);
     }
+    if (still === 42) fit();
     for (const [pair, n] of c.contacts) touch[pair] = n * 5;
     if (c.hand) {
       restore(c.hand);
@@ -1144,12 +1161,19 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       if (!id[slot] || kind[slot] !== RADIUS.length - 1 || place[slot] !== 2 || mate[slot] >= 0 || floating) return;
       for (let i = 0; i < end; i++) {
         if (i === slot || !id[i] || place[i] !== 2) continue;
-        const dx = x[i] - x[slot], dy = y[i] - y[slot];
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d > 1.25 * (radius[i] + radius[slot]) || !d) continue;
-        vx[i] += 0.24 * dx / d;
-        vy[i] += 0.24 * dy / d;
-        pulse(i, 1);
+        const dx = x[i] - x[slot],
+          dy = y[i] - y[slot],
+          d = Math.sqrt(dx * dx + dy * dy);
+        const strength = Math.min(1, 5 - (4 * d) / (radius[i] + radius[slot]));
+        if (strength <= 0 || !d) continue;
+        const nx = dx / d,
+          ny = dy / d,
+          kick = give * 0.16 * frequency[i] * strength;
+        vx[i] += 0.24 * strength * nx;
+        vy[i] += 0.24 * strength * ny;
+        da[i] -= kick * (nx * nx - ny * ny);
+        db[i] -= kick * 2 * nx * ny;
+        pulse(i, strength);
       }
       remove(slot);
       safe = 2 * HZ;
@@ -1193,7 +1217,11 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         ticks--;
         if (still < 42) tick(heard);
         else {
-          for (let i = 0; i < end; i++) if (id[i]) age[i] += 1 / HZ;
+          for (let i = 0; i < end; i++)
+            if (id[i]) {
+              age[i] += 1 / HZ;
+              if (ripe[i] >= 0.75) shape(i);
+            }
           sway();
         }
       }
