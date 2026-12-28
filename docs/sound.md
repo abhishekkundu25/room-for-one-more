@@ -14,9 +14,19 @@ Muting, a panel (`rest`) and the end of a game suspend the clock too, five secon
 
 ## Silent checks
 
-Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 27 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
+Run `node --test scripts/sound.test.mjs` or `node scripts/sound.test.mjs --webkit`. The 33 checks include a touch on a device guarded by zero gain, pitch measurements on the ten rendered notes and a comparison of sixty simultaneous small impacts with the strongest one alone.
 
 Run `node scripts/sound.mjs` with optional `--webkit`. This builds under `.builds/17`, checks the first touch and uses OfflineAudioContext and FFmpeg to write 48 kHz stereo WAVs and spectrograms there. The game uses the current jar and rules, Today for January 3, 2026, and a drop every 54 frames when ready. It spends each star immediately. Use `--calm` to leave the star alone, or `--peak` to render only the scripted float. The isolated chain is scripted. The bounce take uses the real jar for the drop, press and release, with a simulated end at three seconds. Changes to the jar or rules can change the game.
+
+## When Cloud Nine ripens
+
+Each landing lifts a quiet note one step from D2 towards E4. Waiting lets the note die away. From the ninth landing a second tone joins across the jar. If the last landing starts the breath, silence takes the place of that note. The whole mix fades out in the usual 4 ms of scheduling time. It stays at zero for at least 250 ms on a running clock and waits for the actual burst.
+
+A low B swells under the syrup. The spray spreads from the jelly to both sides in 230 ms as a D major chord settles underneath. The backing waits 1.35 seconds. For the first 1.7 seconds the strongest returning drop can sound every 42 ms. Beads running down the front of the glass make quieter notes as they reach the pool.
+
+Run `node scripts/sound.mjs --ripe` with optional `--webkit`. It seeds one Cloud Nine and makes twelve drops with the real rules and jar. The 28-second takes go in `.builds/05/ripe`. In one run per browser both had 12,000 zero samples in each channel between the breath and burst at 48 kHz, −17.9 LUFS integrated and −3.9 dBTP. Each reached 40 simultaneous sources. In Chromium the first 20 ms of the burst measured −39.5 dBFS RMS, rising to −9.3 dBFS at 125–270 ms. Side to mid grew from −23.1 dB at 50–125 ms to −7.8 dB at 390–600 ms. Scheduling over 1,680 frames took 0.1 ms at p99 and 0.6 ms worst in Chromium. WebKit recorded five frames at its 1 ms timer resolution.
+
+The drop wakes a sleeping device at release. With output held at zero and suspension forced just before release, advancing the clock 20 ms took 516 ms in Chromium and 473 ms in WebKit. The last flight in this run took 1,067 ms. A wake first requested at the breath could miss the burst. These measurements cover one flight and one device. No sound was played.
 
 ## When juice appears
 

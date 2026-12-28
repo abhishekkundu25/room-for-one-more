@@ -143,7 +143,8 @@ export function makeSound(juice?: Juice): Sound {
       let at = ctx.currentTime + .004;
       if (e.kind === "brim") {
         if (awake && ctx.state !== "running") wake();
-        heldUntil = at + e.seconds;
+        // Time spent with a suspended clock is already silent.
+        heldUntil = ctx.state === "running" ? at + e.seconds : at;
         notes.length = force = ripe = 0;
         band.hold(at);
         return;
@@ -216,6 +217,8 @@ export function makeSound(juice?: Juice): Sound {
           if (e.guest) band.guest(at, e.x, e.guest === 2, floating);
           break;
         case "drop":
+          // The hardware can take longer to start than the whole breath before a burst.
+          if (ctx.state !== "running") wake();
           band.drop(at, e.of, e.x);
           break;
         case "land":
@@ -285,18 +288,20 @@ export function makeSound(juice?: Juice): Sound {
         ripe = 0;
       }
       if (juice && !floating && at >= drip) {
-        // Only the strongest bead bouncing off the floor gets a voice.
+        // The spray bounces. The film on the front runs into the pool without rebounding.
         let speed = .18, slot = -1;
         for (let i = 0; i < juice.end; i++) {
-          if (juice.vy[i] > speed && juice.y[i] < 2 * juice.radius[i]) {
-            speed = juice.vy[i];
+          if (juice.y[i] >= 2 * juice.radius[i]) continue;
+          const impact = juice.front?.[i] ? -juice.vy[i] * .36 : juice.vy[i];
+          if (impact > speed) {
+            speed = impact;
             slot = i;
           }
         }
         if (slot >= 0) {
           const heavy = at < shower;
           band.drip(at, juice.x[slot], juice.radius[slot], heavy ? 1.5 * speed : speed);
-          drip = at + (heavy ? .042 : .096);
+          drip = at + (heavy ? .042 : juice.front?.[slot] ? .17 : .096);
         }
       }
       const pace = game.state.pace ?? 1;

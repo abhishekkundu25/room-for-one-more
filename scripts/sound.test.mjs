@@ -361,3 +361,94 @@ test("the fourth float merge has its note without a grounded splash", async () =
   ] });
   sameAudio((await take(3)).data, (await take(4)).data);
 });
+
+const brim = { kind: "brim", slot: 0, seconds: .25, at: 1 };
+const burst = { kind: "burst", slot: 0, gain: 6000, x: .09, y: .33, at: 1.25 };
+
+test("ripeness rises with drops and fades away when the player waits", async () => {
+  const events = Array.from({ length: 12 }, (_, i) => ({ at: i, kind: "ripe", slot: 0, share: (i + 1) / 12 }));
+  const { data } = await s.render({ seconds: 15, music: false, events });
+  const notes = events.map(e => pitch(data, e.at + .27));
+  const levels = events.map(e => rms(data, e.at + .2, e.at + .42));
+  const expected = [73, 82, 92, 110, 123, 147, 165, 185, 220, 247, 294, 330];
+  assert.ok(notes.every((f, i) => Math.abs(f - expected[i]) <= 4), notes.join(", "));
+  assert.ok(levels[0] < .01 && levels[8] > levels[0] * 3 && levels[11] > levels[8] && levels[11] < .075);
+  assert.equal(rms(data, 14, 15), 0);
+});
+
+function silent(data, from, to) {
+  // Include the scheduler's four milliseconds of lookahead at both edges.
+  const bytes = t => 4 * Math.round((t + .004) * 48000);
+  assert.ok(data.subarray(bytes(from), bytes(to)).every(b => b === 0));
+}
+
+test("the breath cuts all tails, holds through a queued drop and waits for the actual burst", async () => {
+  const { data } = await s.render({ seconds: 3, fill: 1, events: [
+    { kind: "score", at: .8, of: 9, chain: 1, x: .1 }, { kind: "feat", at: .84 }, brim,
+    { kind: "ready", at: 1 }, { kind: "drop", at: 1.1, x: -.3, of: 3 },
+    { kind: "mute", at: 1.15, on: true }, { kind: "mute", at: 1.3, on: false },
+    { ...burst, at: 1.75 },
+  ] });
+  assert.ok(rms(data, .85, .99) > .07);
+  silent(data, 1, 1.75);
+  assert.ok(rms(data, 1.87, 2.01) > .18);
+});
+
+test("an early burst event still leaves a quarter second of silence on the audio clock", async () => {
+  const { data } = await s.render({ seconds: 2, events: [brim, { ...burst, at: 1.2 }] });
+  silent(data, 1, 1.25);
+  assert.ok(rms(data, 1.35, 1.55) > .2);
+});
+
+test("muted ripening, breath and burst start no sound and leave the next drop audible", async () => {
+  const { data, max } = await s.render({ seconds: 2.4, music: false, events: [
+    { kind: "mute", on: true, at: 0 }, { kind: "ripe", slot: 0, share: .92, at: .4 }, brim, burst,
+    { kind: "mute", on: false, at: 1.6 }, { kind: "drop", of: 3, x: .2, at: 2 },
+  ] });
+  assert.equal(max, 1);
+  silent(data, 0, 2);
+  assert.ok(rms(data, 2, 2.07) > .01);
+});
+
+test("the bloom swells more slowly than the float impact and leaves a wide chord", async () => {
+  const take = events => s.render({ seconds: 4, music: false, events });
+  const { data, delta, peak } = await take([brim, burst]);
+  const bang = await take([{ ...back, at: burst.at }]);
+  assert.ok(rms(data, 1.25, 1.29) < rms(bang.data, 1.25, 1.29) / 3);
+  assert.ok(rms(data, 1.36, 1.55) > .2 && rms(phone(data), 1.36, 1.55) > .06);
+  assert.ok(pitch(data, 1.46) < 90 && peak < .68 && delta < .1);
+  let side = 0, mid = 0;
+  for (let i = 1.6 * 48000; i < 2.25 * 48000; i++) {
+    const l = data.readInt16LE(i * 4), r = data.readInt16LE(i * 4 + 2);
+    side += (l - r) ** 2;
+    mid += (l + r) ** 2;
+  }
+  assert.ok(side > .08 * mid && rms(data, 2, 2.25) > .08);
+});
+
+test("twelve real drops give a quarter second of zero samples, then a burst and a draining jar", async () => {
+  const { harvest, drops, remaining, data } = await s.render({ seconds: 28, ripening: true, liquid: true });
+  const [hold, pop] = harvest.slice(-2);
+  assert.equal(drops, 12);
+  const { resumeMs } = await s.wake(true);
+  const flight = hold.at - harvest.findLast(e => e.kind === "drop").at;
+  assert.ok(resumeMs < flight * 1000, `resume took ${resumeMs} ms, landing took ${flight} s`);
+  assert.equal(hold.kind, "brim");
+  assert.equal(pop.kind, "burst");
+  assert.ok(Math.abs(pop.at - hold.at - .25) < 1e-6);
+  silent(data, hold.at, pop.at);
+  assert.ok(rms(data, pop.at + .1, pop.at + .3) > .2);
+  assert.equal(remaining, 0);
+
+  const dry = await s.render({ seconds: 28, ripening: true });
+  function difference(from, to) {
+    let max = 0;
+    const start = Math.round((pop.at + from) * 48000) * 4;
+    const end = Math.round((pop.at + to) * 48000) * 4;
+    for (let i = start; i < end; i += 2) max = Math.max(max, Math.abs(data.readInt16LE(i) - dry.data.readInt16LE(i)));
+    return max;
+  }
+  assert.ok(difference(0, 1) > 300, "spray returning to the floor");
+  assert.ok(difference(2, 5) > 100, "slower film running down the glass");
+  assert.ok(difference(6, 7) <= 1, "quiet once the liquid has drained");
+});

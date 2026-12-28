@@ -3,7 +3,7 @@ import { build } from "vite";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chromium, webkit } from "./silent.mjs";
 
-const dir = ".builds/17";
+const dir = process.argv.includes("--ripe") ? ".builds/05/ripe" : ".builds/17";
 const rate = 48000;
 
 export async function studio() {
@@ -14,7 +14,7 @@ export async function studio() {
   const browser = await (process.argv.includes("--webkit") ? webkit : chromium).launch();
   return {
     close: () => browser.close(),
-    async wake() {
+    async wake(checkSleep = false) {
       const page = await browser.newPage({ hasTouch: true });
       try {
         await page.addScriptTag({ path: dir + "/build/sound.js" });
@@ -29,6 +29,7 @@ export async function studio() {
           const game = window.jar.round();
           const start = performance.now();
           const sound = window.jar.makeSound();
+          window.drop = () => sound.hear({ kind: "drop", of: 1, x: 0 }, game.jar.jellies);
           window.times = { open: performance.now() - start };
           if (!window.device) throw Error("No muted device");
           window.addEventListener("touchend", () => {
@@ -45,6 +46,19 @@ export async function studio() {
         });
         await page.touchscreen.tap(90, 90);
         await page.waitForFunction(() => window.times.first !== undefined && window.device.currentTime > .03 && window.device.state === "running", null, { timeout: 3000 });
+        if (checkSleep) {
+          await page.evaluate(async () => {
+            await window.device.suspend();
+            window.before = window.device.currentTime;
+            window.start = performance.now();
+            window.drop();
+          });
+          await page.waitForFunction(() => {
+            if (window.device.currentTime <= window.before + .02) return false;
+            window.times.resumeMs = performance.now() - window.start;
+            return true;
+          }, null, { timeout: 1500 });
+        }
         return await page.evaluate(() => window.times);
       } finally {
         await page.close();
@@ -63,8 +77,8 @@ export async function studio() {
   };
 }
 
-async function record({ rate, seconds, events, music = true, fill = 0, single, autoFloat = true, liquid = false }) {
-  const specimen = single !== undefined ? window.jar.specimen(single) : null;
+async function record({ rate, seconds, events, music = true, fill = 0, single, autoFloat = true, ripening = false, liquid = false }) {
+  const specimen = ripening ? window.jar.ripening() : single !== undefined ? window.jar.specimen(single) : null;
   const live = events || specimen ? null : window.jar.round();
   function play(game, frame, hear) {
     if (autoFloat && game.state.hasStar) game.float();
@@ -84,7 +98,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
   const ctx = new OfflineAudioContext(2, Math.round(seconds * rate), rate);
   // Advance the scheduler in frames, then render the native graph in one pass.
   Object.defineProperty(ctx, "currentTime", { get: () => now });
-  ctx.resume = async () => {};
+  ctx.resume = async () => { Object.defineProperty(ctx, "state", { value: "running" }); };
   window.AudioContext = function () { return ctx; };
   const changes = [];
   for (const proto of [OscillatorNode.prototype, AudioBufferSourceNode.prototype]) {
@@ -108,9 +122,12 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
   sound.music(music);
   sound.wake();
   let cursor = 0, score = 0, longest = 0, cost = 0;
-  const fall = {}, floats = [];
+  const fall = {}, floats = [], harvest = [];
   let until = 0;
   function hear(event) {
+    if (ripening && (event.kind === "drop" || event.kind === "ripe" || event.kind === "brim" || event.kind === "burst")) {
+      harvest.push({ ...event, at: now });
+    }
     if (event.kind === "float") floats.push([now, event.seconds, event.merges]);
     if (event.kind === "out" && fall.slot === undefined) {
       fall.slot = event.slot;
@@ -172,7 +189,7 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
     game.state.floats = Math.max(0, until - now);
     const current = live || specimen || game;
     cost += performance.now() - t;
-    juice?.step((current.state.pace ?? 1) / 60, live ? live.jar.jellies : { end: 0 }, !!current.state.floats);
+    juice?.step((current.state.pace ?? 1) / 60, live || specimen ? current.jar.jellies : { end: 0 }, !!current.state.floats);
     const start = performance.now();
     sound.step(1 / 60, current);
     ms.push(performance.now() - start + cost);
@@ -198,7 +215,8 @@ async function record({ rate, seconds, events, music = true, fill = 0, single, a
   let raw = "";
   for (let i = 0; i < bytes.length; i += 16384) raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
   ms.sort((a, b) => a - b);
-  const result = live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest, fall, floats } : {};
+  const result = ripening ? { harvest, drops: specimen.state.drops, remaining: juice?.end }
+    : live ? { drops: live.state.drops, ended: live.state.phase === "over", merges: score, longest, fall, floats } : {};
   return { pcm: btoa(raw), ...result, peak, delta, rms: Math.sqrt(energy / (audio.length * 2)), max, frames: ms.length,
     p99: ms[Math.floor(ms.length * .99)], worst: ms.at(-1), slow: ms.filter(t => t >= 1).length };
 }
@@ -265,14 +283,20 @@ function save(name, { data, ...stats }) {
 if (import.meta.main) {
   const s = await studio();
   try {
-    console.log("Silent device, ms", await s.wake());
-    save("float", await s.render(peak()));
-    if (!process.argv.includes("--peak")) {
-      save("chain", await s.render(chain(10)));
-      save("bounce", await s.render({ single: 0, seconds: 5.5, music: false }));
-      const game = await s.render({ autoFloat: !process.argv.includes("--calm") });
-      save("game", game);
-      save("phone", { data: phone(game.data) });
+    console.log("Silent device, ms", await s.wake(process.argv.includes("--ripe")));
+    if (process.argv.includes("--ripe")) {
+      const take = await s.render({ seconds: 28, ripening: true, liquid: true });
+      save("ripe", take);
+      save("ripe-phone", { data: phone(take.data) });
+    } else {
+      save("float", await s.render(peak()));
+      if (!process.argv.includes("--peak")) {
+        save("chain", await s.render(chain(10)));
+        save("bounce", await s.render({ single: 0, seconds: 5.5, music: false }));
+        const game = await s.render({ autoFloat: !process.argv.includes("--calm") });
+        save("game", game);
+        save("phone", { data: phone(game.data) });
+      }
     }
   } finally {
     await s.close();

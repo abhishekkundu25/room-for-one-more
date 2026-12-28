@@ -258,7 +258,7 @@ export function voices(ctx: AudioContext) {
       bubble(out, at + .032, 688 - 211 * size, .026);
     },
     drip(at: number, x: number, radius: number, speed: number) {
-      bubble(pan(x * 1.6), at, 820 - Math.min(420, radius * 30000), .034 * Math.min(1, speed));
+      bubble(pan(x * 1.6), at, 820 - Math.min(520, radius * 23000), .034 * Math.min(1, speed));
     },
     ripen(at: number, share: number, x: number) {
       // A drop moves the tune one step. Waiting lets it die away.
