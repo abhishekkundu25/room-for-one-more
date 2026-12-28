@@ -134,6 +134,8 @@ export interface Juice {
   readonly vx: Float32Array;
   readonly vy: Float32Array;
   readonly radius: Float32Array;
+  /** 1 for syrup sliding down the near glass in front of the jellies, 0 among the bodies. */
+  readonly front?: Uint8Array;
   /** The kind of jelly that it came from, for its colour. */
   readonly kind: Int8Array;
   hear(event: GameEvent, jellies: Jellies): void;
