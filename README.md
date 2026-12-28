@@ -8,6 +8,8 @@ Two alike melt into a bigger one. Keep them all in the jar.
 
 Every jelly is a real soft body: it squeezes into gaps, sags under the others and melts into its twin. Merges fill a star. Tap it, gravity goes, and you throw jellies at each other until it comes back. It is over when one slides over the rim.
 
+Each of them is somebody: Pip worries, Fizz cannot stop laughing, Velvet is easily offended. The button at the lower left opens the family album, where one can meet and poke those one has found.
+
 ## Play
 
 | | |
@@ -28,4 +30,4 @@ npm test
 npm run build
 ```
 
-`src/contract.ts` says how the parts talk to each other. [docs/design.md](docs/design.md) is the idea behind it, with one spoiler, and [docs](docs) explains the jar, the rules, the picture, the sound and the page.
+`src/contract.ts` says how the parts talk to each other. [docs/design.md](docs/design.md) is the idea behind it, with one spoiler, and [docs](docs) explains the jar, the rules, the picture, the sound and the page. [docs/performance.md](docs/performance.md) says what it costs. There is no engine and no library under it: the game is about 140 kB in all.
