@@ -233,6 +233,13 @@ export function makeGpu(canvas: HTMLCanvasElement, values: Values) {
       gl.depthMask(true)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     },
+    /** Keep a rectangle of the current picture for refraction. */
+    copy(from: Target | null, to: Target, x: number, y: number, right: number, top: number) {
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.buffer)
+      gl.blitFramebuffer(Math.round(x), Math.round(y), Math.round(right), Math.round(top),
+        0, 0, to.width, to.height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, from?.buffer ?? null)
+    },
     draw(p: Pass) {
       finish(p)
       if (gl.isContextLost() || !p.uniforms) return

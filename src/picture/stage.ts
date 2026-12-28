@@ -22,7 +22,7 @@ uniform vec4 frame;
 uniform vec2 lean;
 uniform float time, pixel, rimY, air;
 uniform bool still;
-uniform vec3 aim, eclipse, impact, wave, radiance;
+uniform vec3 aim, eclipse, impact, wave, radiance, burst;
 uniform sampler2D lightMap, neighbours;
 float handAlpha(){return 1.-smoothstep(0.,.64,air);}
 vec2 lightUV(vec2 p){return (p-vec2(0.,.75))*.5+.5;}
@@ -52,7 +52,7 @@ void main(){
 export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
   const vec = (x = 0, y = 0, z = 0, w = 0) => ({ value: new Vec(x, y, z, w) })
   const uniforms = {
-    impact: vec(0, 1), wave: vec(0, 0, 1), radiance: vec(), reach: vec(), bands: { value: [new Vec(), new Vec()] },
+    burst: vec(0, 0, 6), impact: vec(0, 1), wave: vec(0, 0, 1), radiance: vec(), reach: vec(), bands: { value: [new Vec(), new Vec()] },
     spark: vec(), meter: vec(), air: { value: 0 }, still: { value: false }, hasJuice: { value: false },
     frame: vec(), lean: vec(), beam: vec(), aim: vec(), box: vec(), album: vec(), gaze: { value: .22 },
     time: { value: 0 }, pixel: { value: 0 }, rimY: { value: JAR.rim as number }, eclipse: vec(),
@@ -70,6 +70,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     index: new Uint16Array([0, 2, 1, 2, 3, 1]),
   }
   const film = makeFilm(plane, gpu)
+  const under = gpu.target([gpu.texture({ name: 'under', width: 512, height: 870, format: colour })])
   const noise = new Uint8Array(256 * 256)
   let seed = 13
   for (let i = 0; i < noise.length; i++) {
@@ -116,7 +117,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
     const { box, frame, wave, impact, eclipse, aim, beam, meter, spark, bands, air } = uniforms
     const { x, y, z, w } = frame.value
     // The great moments reach the edges of the screen.
-    if (wave.value.z < 1 || impact.value.y < .9 || (eclipse.value.z > 0 && eclipse.value.z < 1)) {
+    if (uniforms.burst.value.z < 1 || wave.value.z < 1 || impact.value.y < .9 || (eclipse.value.z > 0 && eclipse.value.z < 1)) {
       box.value.set(x - 1 / z, y - 1 / w, x + 1 / z, y + 1 / w)
       return
     }
@@ -155,11 +156,13 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       const frame = new Frame()
       frame.fit(390, 844)
       const jar = makeJar(1), juice = makeJuice(1)
-      jar.hold(8, 0)
+      jar.hold(10, 0)
       jar.drop()
       jar.step(.35, () => {})
+      jar.ripen?.(0, 1)
       bodies.update(jar.jellies, makeFaces(), 0, -1, uniforms.aim.value, true)
       juice.hear({ kind: 'merge', slot: 0, of: 7, x: 0, y: .5 }, jar.jellies)
+      uniforms.burst.value.set(0, .5, .12)
       uniforms.air.value = 1
       uniforms.wave.value.set(0, .5, .23)
       beads.splash(0, .5, 4, -.1)
@@ -170,6 +173,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
         await finished
       } finally {
         gpu.drop(target)
+        uniforms.burst.value.z = 6
         uniforms.air.value = 0
         uniforms.wave.value.z = 1
         beads.clear()
@@ -183,13 +187,14 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       if (canvas.height !== h) canvas.height = h
     },
     portrait(f: Frame, seconds: number) {
-      const { album, time, lean, air, impact, wave } = uniforms
+      const { album, time, lean, air, impact, wave, burst } = uniforms
       const t = time.value, x = lean.value.x, y = lean.value.y, sky = air.value
-      const bang = impact.value.z, ring = wave.value.z
+      const bang = impact.value.z, ring = wave.value.z, age = burst.value.z
       time.value = seconds
       lean.value.set(0, 0)
       air.value = impact.value.z = 0
       wave.value.z = 1
+      burst.value.z = 6
       album.value.set(bodies.data[0], bodies.data[1], bodies.data[2])
       this.paint(f)
       album.value.z = 0
@@ -198,6 +203,7 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       air.value = sky
       impact.value.z = bang
       wave.value.z = ring
+      burst.value.z = age
     },
     paint(f: Frame, juice?: Juice, target: Target | null = null) {
       uniforms.gaze.value = bodies.spilled ? .38 : .22 + .09 * uniforms.air.value
@@ -205,7 +211,8 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
         2 * f.scale / f.width, 2 * f.scale / f.height)
       uniforms.pixel.value = f.width / (canvas.width * f.scale)
       fitPane()
-      jelly.count = halos.count = bodies.count
+      jelly.count = bodies.count
+      halos.count = bodies.live
       const glow = bodies.glow || lit !== uniforms.air.value
       // Begin a new pass before sending anything, or the chip has to interrupt the last one and take it up again.
       gpu.into(glow ? lights : target)
@@ -229,7 +236,15 @@ export function makeStage(canvas: HTMLCanvasElement, bodies: Bodies) {
       gpu.draw(back)
       gpu.draw(jelly)
       if (uniforms.album.value.z > 0) return
-      if (juice?.end) gpu.draw(liquid)
+      if (juice?.end) {
+        // Only the deep sheets of the burst refract the faces through the glass.
+        if (uniforms.burst.value.z >= 0 && uniforms.burst.value.z < 5.9) {
+          const width = target?.width ?? canvas.width, height = target?.height ?? canvas.height
+          const x = (f.x - .5 * f.scale) * width / f.width, y = (1 - f.y / f.height) * height
+          gpu.copy(target, under, x, y, x + f.scale * width / f.width, y + 1.7 * f.scale * height / f.height)
+        }
+        gpu.draw(liquid)
+      }
       gpu.draw(front)
       wet.count = beads.count
       if (beads.active(uniforms.time.value)) gpu.draw(wet)

@@ -34,7 +34,7 @@ vec3 ribbon(vec2 p,vec4 ends,float radius){
   float edge=1.-smoothstep(width-pixel,width+pixel,dist);
   float bead=1.-smoothstep(.016-pixel,.016+pixel,tip);
   float streak=line(side-.002,.0025)*edge+line(tip-.012,.0025);
-  float start=smoothstep(.54,.98,length(q)/radius);
+  float start=smoothstep(.87,1.04,length(q)/radius);
   return (vec3(.19,.71,1.)*(.23*glow+.61*edge+.38*bead)+vec3(.88,.94,1.)*.93*streak)*start;
 }
 #else
@@ -108,6 +108,13 @@ void main(){
     float peak=smoothstep(0.,.085,wave.z)*(1.-smoothstep(.11,.64,wave.z));
     c+=(sqrt(radiance)+.19)*peak*(.38*spot(delta*1.73)+.55*spot(delta*3.7));
   }
+  if(burst.z<2.2){
+    float t=burst.z;
+    vec2 d=p-burst.xy;
+    float flood=smoothstep(-.02,.089,t)*(1.-smoothstep(.22,1.8,t));
+    vec3 sun=mix(vec3(1.,.32,.13),honey,spot(d*2.2));
+    c+=sun*flood*(.32*spot(d*1.22)-.06*spot(d*2.7)+.34*line(p.y+.045,.14)*gleam(p.x));
+  }
   if(impact.y<.9){
     c+=vec3(1.,.69,.48)*impact.z*(.29*spot(p*vec2(1.49,1.42))+.43*spot(p*vec2(1.54,5.)));
   }
@@ -179,6 +186,17 @@ void main(){
     float v=length(p-wave.xy)-.08-1.32*wave.z;
     float strength=smoothstep(0.,.14,wave.z)*(1.-smoothstep(.34,.91,wave.z));
     light+=strength*(sqrt(radiance)+.21)*(.17*line(v,.033)+.31*line(v,.004)+.08*line(v+.04,.13));
+  }
+  if(burst.z<1.){
+    float t=burst.z;
+    vec2 d=p-burst.xy;
+    float r=length(d);
+    float v=r-t*1.71;
+    float f=smoothstep(0.,.12,t)*(1.-smoothstep(.31,.94,t));
+    vec3 pearl=.73+.27*cos(4.*d.x+3.*d.y+vec3(0.,1.6,3.3));
+    light+=pearl*f*(.18*line(v,.017)+.24*line(v,.004)+.09*line(v+.045,.079));
+    light+=honey*smoothstep(0.,.023,t)*(1.-smoothstep(.037,.083,t))*spot(d*7.)*.31;
+    light+=honey*f*band*shell*(.4*line(wall,.036)+.45*line(rim,.032));
   }
   if(impact.y<.9){
     float lift=max(0.,impact.y-.16);

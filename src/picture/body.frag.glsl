@@ -58,6 +58,29 @@ vec3 features(vec3 color, vec2 p, vec2 upright) {
   return mix(color,ink,1.-smoothstep(-aa,aa,d));
 }
 
+// Bubbles rise in separate currents behind the iridescent band.
+vec3 ripen(vec3 c, vec2 p, float clock, float ripe, float z){
+  float r=length(p);
+  vec3 gold=vec3(1.,.57,.15);
+  vec3 fire=.5+.5*cos(4.*p.x+2.*p.y+.24*clock+vec3(0.,2.1,4.2));
+  float band=exp(-62.*(r-.68)*(r-.68));
+  c+=ripe*(.27*fire*band+.28*gold*spot(p*1.8)+.21*gold*exp(-50.*(z-.38)*(z-.38)));
+  if(ripe>=.75){
+    vec2 grid=p*2.52;
+    grid.y-=clock*(.135+.12*fract(floor(grid.x)*.618));
+    vec3 seed=ijHash(floor(grid));
+    float size=(.135+.118*seed.z)*(.8+.34*p.y);
+    vec2 q=(fract(grid)-.5-.34*(seed.xy-.5))/size;
+    float d=length(q);
+    float wet=smoothstep(.32,.56,r)*smoothstep(.37,.78,z);
+    c+=gold*(.14+.08*sin(clock*.69))*band;
+    c=mix(c,c*.53+.24*fire,wet*(1.-smoothstep(.81,1.2,d)));
+    c+=wet*(vec3(1.,.85,.64)*exp(-14.*(d-.74)*(d-.74))*(.19-.32*q.y)
+      +spot((q-vec2(-.28,.39))*3.9)*.65);
+  }
+  return c;
+}
+
 void main() {
   vec3 n=normalize(normal);
   float z=max(n.z,0.);
@@ -132,7 +155,8 @@ void main() {
   vec2 pose=expression(mix(q,upright,.58*(1.-motion.z)),n);
   vec2 eyeDistance=vec2(abs(pose.x)-eyes.x,pose.y);
   float veil=spot(eyeDistance*vec2(5.9,5.5));
-  vec3 old=mix(insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,time),c,.62*veil);
+  float clock=nextBits.w<0.?time*(1.+nextBits.x)+nextBits.y:time;
+  vec3 old=mix(insideJelly(c,local,inner,bits.w,bits.rgb,mould.z,clock),c,.62*veil);
   if(lips.w>0.){
     vec2 cheek=eyeDistance-vec2(.077,-.172);
     float heat=spot(cheek*vec2(4.2,6.5))+.34*spot(cheek*vec2(2.3,3.4));
@@ -154,6 +178,7 @@ void main() {
   windowUV.x*=1.-.75*windowUV.y;
   float blur=.018+mix(mould.y,nextShape.w,fuse)*.41+pixel/body.z*.55;
   blur*=1.-.32*squeeze;
+  if(join.w==5.) blur+=.046;
   float cut=mix(mould.z,nextShape.z,fuse);
   vec2 box=abs(windowUV)-vec2(.135+.084*cut,.081+.026*(1.-cut));
   float pane=1.-smoothstep(-blur,blur,max(box.x,box.y));
@@ -204,8 +229,31 @@ void main() {
     float pool=spot((world-aim.xy)/(width*1.38));
     c+=vec3(1.,.86,.59)*handAlpha()*(.94*arc*exp(-6.*z*z)+.23*pool);
   }
-  c=mix(features(c,pose,upright),c,smoothstep(.67,.99,melt));
+  if(nextBits.w<0.) c=ripen(c,upright,clock,-nextBits.w,z);
+  float fade=smoothstep(.67,.99,melt);
   float aa=clamp((1.-length(local.xy))*body.z/pixel+.45,0.,1.);
   if(join.w==0.) aa*=handAlpha();
+  if(nextBits.w<0. && nextBits.z>0.){
+    float t=burst.z;
+    vec2 p=upright;
+    float r=length(p);
+    float a=atan(p.y,p.x+.0001);
+    float seam=sin(5.*a+3.*r)+.48*sin(8.*a-1.7*r);
+    float lip=r-.27*r*seam-.046*sin(19.*p.y-3.*p.x)-max(0.,t-.012)*8.8;
+    float pull=smoothstep(-.21,.05,t);
+    vec3 strand=.5+.5*cos(a*2.+r*3.+vec3(0.,2.1,4.2));
+    c=mix(c,strand*1.18+.12,pull*smoothstep(.3,.57,r)*.67);
+    // Let the smile dissolve as a whole before a single petal opens.
+    fade=smoothstep(-.058,-.008,t);
+    c+=vec3(1.,.58,.16)*fade*spot(p*2.6)*.49;
+    if(nextBits.z>1.){
+      c+=exp(-220.*lip*lip)*vec3(1.,.85,.58);
+      aa*=smoothstep(-.048,.037,lip)*(1.-smoothstep(.065,.166,t));
+    }
+  }else if(burst.z<.95 && burst.z>=0.){
+    float v=length(world-burst.xy)-burst.z*1.71;
+    c+=vec3(1.,.63,.29)*(.11+.58*edge)*exp(-v*v*33.)*(1.-burst.z);
+  }
+  c=mix(features(c,pose,upright),c,fade);
   outColor=vec4(c,aa);
 }

@@ -31,9 +31,14 @@ const lights = Array.from({ length: stride * 4 }, (_, k) => k < 7 && k !== 3 || 
 export class Bodies {
   readonly data = new Float32Array(MOST * stride * 4)
   readonly born = new Float32Array(MOST)
+  brim = -1
+  private readonly skin = new Float32Array(stride * 4)
+  private readonly rate = new Float32Array(MOST)
+  private readonly offset = new Float32Array(MOST)
   spilled = false
   hand = -1
   count = 0
+  live = 0
   /** Seconds since a skin moved or a face last acted. Glances and blinks do not count. */
   quiet = 0
   /** The rows are not on the graphics chip yet. */
@@ -44,7 +49,7 @@ export class Bodies {
   private readonly lit = new Float32Array(this.data.length)
   private rows = 0
 
-  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vec, floating: boolean, portrait = false) {
+  update(j: Jellies, faces: Faces, dt: number, hover: number, aim: Vec, floating: boolean, portrait = false, time = 0, burst = 6) {
     this.spilled = false
     this.hand = -1
     this.count = 0
@@ -109,9 +114,25 @@ export class Bodies {
       a.set(LOOKS[next].tint, p)
       p += 3
       a[p++] = portrait ? 0 : this.born[i] ** 2
-      a.set(LOOKS[next].insideTint, p)
-      p += 3
-      a[p++] = styles.indexOf(LOOKS[next].inside)
+      // Until a match there is no next filling. Use those channels to keep the
+      // colour band in phase, changing its speed only when another drop lands.
+      const share = j.ripe?.[i]
+      if (share && mate < 0 && !portrait) {
+        const rate = Math.fround(5 * share * share)
+        if (this.rate[i] !== rate) {
+          this.offset[i] += time * (this.rate[i] - rate)
+          this.rate[i] = rate
+        }
+        a[p++] = this.rate[i]
+        a[p++] = this.offset[i]
+        a[p++] = Number(i === this.brim)
+        a[p++] = -share
+      } else {
+        if (!portrait) this.rate[i] = this.offset[i] = 0
+        a.set(LOOKS[next].insideTint, p)
+        p += 3
+        a[p++] = styles.indexOf(LOOKS[next].inside)
+      }
       a[p++] = RADIUS[k] / RADIUS[next]
       a[p++] = LOOKS[next].cloud
       a[p++] = (youngest + 1) * .618034 % 1
@@ -148,7 +169,16 @@ export class Bodies {
         a[delta + 1] = dentY / length
       }
       a[motion + 3] = j.shiver?.[i] ?? 0
+      if (!portrait && i === this.brim) {
+        for (let n = 0; n < this.skin.length; n++) this.skin[n] = a[row + n]
+        this.skin[34] = 2
+      }
     }
+    this.live = this.count
+    // Hold the last outline just long enough for its skin to open into the syrup.
+    if (!portrait && burst >= 0 && burst < .2 && this.skin[2] && this.count < MOST)
+      a.set(this.skin, this.count++ * stride * 4)
+    else if (!portrait && burst >= .2) this.skin[2] = 0
     this.compare(dt)
   }
 
@@ -156,8 +186,8 @@ export class Bodies {
   private compare(dt: number) {
     const { data, before, lit } = this
     const width = stride * 4, length = this.count * width
-    let changed = false, moved = this.glow = this.count !== this.rows
-    this.rows = this.count
+    let changed = false, moved = this.glow = this.live !== this.rows
+    this.rows = this.live
     for (let i = 0; i < length; i++) {
       const k = i % width, step = Math.abs(data[i] - before[i])
       if (step) {

@@ -2,9 +2,10 @@ import { writeFile } from 'node:fs/promises'
 import { build, preview } from 'vite'
 import { crowd, sheet as expressions } from './picture-faces.mjs'
 import { sequence } from './picture-peak.mjs'
+import { ripening } from './picture-ripe.mjs'
 import { chromium, webkit } from './silent.mjs'
 
-const dir = '.builds/20'
+const dir = process.argv.includes('ripe') ? '.builds/ripe' : '.builds/20'
 const outDir = dir + '/build'
 await build({ logLevel: 'warn', build: { outDir, rollupOptions: { input: 'scripts/picture.html' } } })
 const server = await preview({ build: { outDir }, preview: { port: 5730, strictPort: true, host: '127.0.0.1' } })
@@ -32,7 +33,12 @@ try {
     }
     const source = gl.shaderSource
     window.longest = window.textures = 0
-    window.links = window.draws = 0
+    window.links = window.draws = window.uploads = 0
+    const send = gl.texSubImage2D
+    gl.texSubImage2D = function (...args) {
+      uploads++
+      send.apply(this, args)
+    }
     for (const key of ['drawElements', 'drawElementsInstanced']) {
       const draw = gl[key]
       gl[key] = function (...args) {
@@ -82,6 +88,14 @@ try {
       return { parallel, progress, prepared: performance.now() - start }
     }),
   )
+  if (process.argv.includes('ripe')) {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      for (const [key, url] of Object.entries(await page.evaluate(ripening)))
+        await writeFile(dir + '/' + key + '.png', Buffer.from(url.split(',')[1], 'base64'))
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
   if (process.argv.includes('faces')) {
     for (const [key, url] of Object.entries(await page.evaluate(crowd)))
       await writeFile(dir + '/' + key + '.png', Buffer.from(url.split(',')[1], 'base64'))
@@ -220,7 +234,11 @@ try {
   }
   if (process.argv.includes('bench')) {
     await page.setViewportSize({ width: 1440, height: 900 })
-    console.log(await page.evaluate(bench))
+    // The slow frame check can leave the page one density step down.
+    await page.reload()
+    await page.evaluate(() => picture.prepare(() => {}))
+    console.log(await page.evaluate(bench, false))
+    if (process.argv.includes('ripe')) console.log(await page.evaluate(bench, true))
   }
 } finally {
   await browser?.close()
@@ -294,7 +312,7 @@ function sheet(name) {
   return sheet.toDataURL()
 }
 
-async function bench() {
+async function bench(burst) {
   const canvas = document.querySelector('canvas'),
     gl = canvas.getContext('webgl2')
   const pixel = new Uint8Array(4)
@@ -303,29 +321,38 @@ async function bench() {
   const times = [],
     gpu = []
   scene('full')
-  load(Array.from({ length: 60 }, (_, i) => [i % 3, ((i % 8) - 3.5) * 0.12, 0.08 + Math.floor(i / 8) * 0.15]))
   const juice = makeJuice(81)
-  for (let i = 0; i < 24; i++) {
-    juice.hear(
-      { kind: 'merge', x: ((i % 5) - 2) * 0.162, y: 0.1 + Math.floor(i / 5) * 0.22, of: 7 + (i % 3), slot: 0 },
-      jar.jellies,
-    )
+  const splash = { kind: 'burst', slot: 0, x: 0, y: 0.4, gain: 6000 }
+  if (burst) {
+    load([[10, 0, 0.4]])
+    juice.hear(splash, jar.jellies)
+    for (let i = 0; i < 18; i++) juice.step(1 / 60, jar.jellies, false)
   }
+  load(Array.from({ length: 60 }, (_, i) => [i % 3, ((i % 8) - 3.5) * 0.12, 0.08 + Math.floor(i / 8) * 0.15]))
+  if (!burst)
+    for (let i = 0; i < 24; i++) {
+      juice.hear(
+        { kind: 'merge', x: ((i % 5) - 2) * 0.162, y: 0.1 + Math.floor(i / 5) * 0.22, of: 7 + (i % 3), slot: 0 },
+        jar.jellies,
+      )
+    }
   if (juice.end !== 600) throw Error('Peak load needs 600 drops')
-  game.state.floats = 6
-  jar.float(true)
-  jar.grab(-0.42, 0.08)
-  jar.drag(-0.14, 0.44)
-  jar.grab(0.42, 0.08, 1)
-  jar.drag(0.28, 0.7, 1)
-  if (jar.jellies.bands.some((b) => b.slot < 0)) throw Error('Peak load needs both grips')
+  if (!burst) {
+    game.state.floats = 6
+    jar.float(true)
+    jar.grab(-0.42, 0.08)
+    jar.drag(-0.14, 0.44)
+    jar.grab(0.42, 0.08, 1)
+    jar.drag(0.28, 0.7, 1)
+    if (jar.jellies.bands.some((b) => b.slot < 0)) throw Error('Peak load needs both grips')
+  } else picture.hear(splash)
   for (let i = 0; i < 60; i++) portrait(faces.now[i], i % 3, 0, 0.91)
   const render = () => picture.draw(1 / 60, game, faces, juice)
   for (let i = 0; i < 36; i++) render()
   finish()
   for (let batch = 0; batch < 11; batch++) {
     await new Promise((resolve) => requestAnimationFrame(resolve))
-    picture.hear({ kind: 'merge', of: 7, slot: 0, x: 0, y: 0.4 })
+    picture.hear(burst ? splash : { kind: 'merge', of: 7, slot: 0, x: 0, y: 0.4 })
     const query = timer && gl.createQuery()
     if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
     const start = performance.now()
@@ -344,7 +371,8 @@ async function bench() {
   if (longest > 20000 || textures > 12 || gl.getError() !== 0) throw Error('Peak rendering failure')
   gpu.sort((a, b) => a - b)
   times.sort((a, b) => a - b)
-  return { size: [canvas.width, canvas.height], longest, textures, gpu, times }
+  if (canvas.width !== 2880 || canvas.height !== 1800) throw Error('Wrong benchmark density')
+  return { scene: burst ? 'burst' : 'float', size: [canvas.width, canvas.height], longest, textures, gpu, times }
 }
 
 async function restore() {

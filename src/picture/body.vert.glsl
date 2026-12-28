@@ -67,6 +67,7 @@ void main() {
   vec2 tangent=u+t*(2.*v+3.*t*w);
   vec2 radialNormal=normalize(ray+vec2(1e-8));
   vec2 n=mix(radialNormal,normalize(vec2(tangent.y,-tangent.x)+vec2(1e-8)),.3+.52*r*r);
+  if(join.w==5.) n=mix(radialNormal,n,r*r);
   float theta=position.x*.261799388;
   vec2 radial=vec2(cos(theta),sin(theta));
   float phase=theta*mould.x;

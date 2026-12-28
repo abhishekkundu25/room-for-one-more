@@ -24,7 +24,7 @@ export function makeFilm(plane: Shape, gpu: Gpu) {
       b[p] = tint[0]
       b[p + 1] = tint[1]
       b[p + 2] = tint[2]
-      b[p + 3] = juice.radius[i]
+      b[p + 3] = juice.radius[i] * (juice.front?.[i] ? -1 : 1)
     }
     stream.dirty = dye.dirty = true
     return n
@@ -48,8 +48,10 @@ void main() {
   float fade=1.-openAir*max(smoothstep(.408,.49,abs(stream.x)),smoothstep(1.55,1.635,stream.y));
   float stretch=1.+min(1.12,.53*speed);
   uv=position.xy*3.4;
-  vec2 p=uv*dye.w*sqrt(fade)*vec2(stretch,inversesqrt(stretch));
+  vec2 p=uv*abs(dye.w)*sqrt(fade)*vec2(stretch,inversesqrt(stretch));
   p=mat2(axis,vec2(-axis.y,axis.x))*p;
+  // On the near glass a drop pulls a short trail of syrup behind it.
+  if(dye.w<0.) p*=vec2(1.19,1.82-.52*floorFilm);
   // A resting drop spreads sideways. The last film thins towards the glass.
   p.x*=1.+2.25*floorFilm;
   p.y*=1.+1.68*wall;
