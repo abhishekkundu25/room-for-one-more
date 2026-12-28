@@ -9,6 +9,7 @@ export const wild: Character = {
   idle: [[.17, grin], [.36, wink], [.61, wink], [.76, grin], [.89, wink], [1.16, grin]],
   drop: [[.09, grin], [.28, wink], [.54, grin]],
   squeeze: [[.15, wink], [.38, { ...wink, wink: 1 }], [.63, wink], [.94, grin]],
+  drenched: [[.13, grin], [.37, wink], [.55, grin], [.79, { ...wink, wink: 1 }]],
   twin: [[.07, wink], [.18, grin]],
   float: [[.19, wink], [.46, { ...grin, toward: -1 }], [.73, { ...wink, wink: 1, toward: -1 }], [1.1, grin]],
 };

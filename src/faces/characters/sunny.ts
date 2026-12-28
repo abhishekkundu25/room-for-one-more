@@ -10,6 +10,7 @@ export const sunny: Character = {
   idle: [[.22, hello], [.48, friend], [.83, { ...friend, gape: .67 }], [1.16, { ...friend, wink: .93 }], [1.42, friend], [1.76, friend]],
   drop: [[.11, { open: 1, wide: .75, gape: .42 }], [.37, { open: 1, smile: .93 }], [.59, beam]],
   squeeze: [[.08, { ...beam, lid: -.83 }], [.38, { open: .72, lid: -.91, smile: .94, squint: 0 }], [.84, beam]],
+  drenched: [[.18, { ...friend, gape: .54 }], [.53, beam], [.86, { ...friend, wink: -1 }]],
   twin: [[.06, { ...friend, gape: .78 }], [.16, { ...beam, gape: .64 }]],
   float: [[.22, { ...friend, lookX: -.91 }], [.39, beam], [.66, { ...friend, lookX: .91 }],
     [.87, beam], [1.2, { ...friend, lookY: .92 }]],

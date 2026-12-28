@@ -15,6 +15,7 @@ export const pip: Character = {
   ],
   drop: [[.09, alarm], [.15, { open: 0, gape: 1 }], [.45, { open: 0, gape: 1 }], [.62, peep]],
   squeeze: [[.08, hide], [.27, hide], [.38, { ...alarm, wink: 1, smile: -.85, gape: .14 }], [.76, hide]],
+  drenched: [[.11, { ...alarm, toward: 1 }], [.31, { ...peep, toward: 1, wink: 1 }], [.55, relief], [.82, relief]],
   twin: [[.04, alarm], [.13, relief], [.28, relief]],
   float: [[.15, { ...alarm, lookX: -.75 }], [.32, { ...alarm, lookX: .75 }],
     [.48, { ...alarm, lookX: -.75 }], [.82, { open: 1, smile: 1, gape: .7, lookY: .84 }], [1.45, relief]],

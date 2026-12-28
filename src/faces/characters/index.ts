@@ -20,7 +20,7 @@ const characters = [
 
 export const cast = characters.map(c => ({
   ...c, idle: prepare(c.idle), drop: prepare(c.drop), squeeze: prepare(c.squeeze),
-  twin: prepare(c.twin), float: prepare(c.float),
+  twin: prepare(c.twin), float: prepare(c.float), drenched: prepare(c.drenched),
   friend: c.friend && { kind: c.friend.kind, scene: prepare(c.friend.scene) },
 }));
 

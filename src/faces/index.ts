@@ -1,4 +1,5 @@
-import { JAR, MOST, RADIUS, type Face, type Faces, type Jellies } from "../contract";
+import { JAR, KINDS, MOST, RADIUS, type Face, type Faces, type Jellies } from "../contract";
+import { Ripening } from "./ripe";
 import { makeDirector } from "./director";
 import { cast, role } from "./characters";
 import { pairClosest } from "./pairs";
@@ -68,6 +69,7 @@ export function makeFaces(): Faces {
     lid: 0, wink: 0, mouth: 0, smile: 0, gape: 0, warmth: 0,
   }));
   const director = makeDirector(now);
+  const ripe = new Ripening();
   // Keep filtering the physical reaction under the performance. A cut to
   // danger can then show the live eyes again in the very same frame.
   const live = Array.from({ length: MOST }, () => ({ open: 0, squint: 0, lookX: 0, lookY: 0, wide: 0 }));
@@ -88,6 +90,7 @@ export function makeFaces(): Faces {
   return {
     now,
     hear(event) {
+      ripe.hear(event);
       if (event.kind === "drop") director.drop();
       else if (event.kind === "float") {
         floating = event.on;
@@ -108,11 +111,12 @@ export function makeFaces(): Faces {
     },
     step(dt, j, danger) {
       let hand = -1, count = 0, rim = -1, risk = 0, rider = -1, thrown = -1;
-      let high = -1;
+      let high = -1, largest = -1;
       // A new game can replace a float without a return to gravity.
       if (j.end === 1 && j.place[0] === 0 && j.id[0] === 1) {
         floating = false;
         bang = 0;
+        ripe.clear();
       }
       if (fallen >= 0 && (!j.id[fallen] || j.place[fallen] !== 3)) fallen = -1;
       for (let i = 0; i < j.end; i++) {
@@ -129,6 +133,8 @@ export function makeFaces(): Faces {
         if (newborn[i]) born[i] = .42;
         age[i] = j.age[i];
         edge[i] = 0;
+        if (j.ripe && j.kind[i] === KINDS - 1 && j.place[i] === 2 && j.mate[i] < 0 &&
+            (largest < 0 || i === ripe.brim || (largest !== ripe.brim && j.ripe[i] > j.ripe[largest]))) largest = i;
         if (j.place[i] === 0) hand = i;
         else if (j.place[i] === 3 && fallen < 0) fallen = i;
         else if (!floating && j.place[i] === 2) {
@@ -332,8 +338,13 @@ export function makeFaces(): Faces {
         born[i] = Math.max(0, born[i] - dt);
         hit[i] = Math.max(0, hit[i] - dt * 4);
       }
+      const quiet = !floating && (watch >= 0 || high >= 0 || danger > .55);
+      if (floating || watch >= 0) ripe.clear();
       director.step(dt, j, partner, floating, floating ? watch >= 0 : aim || count > 0,
-        bang > 0 || (!floating && (watch >= 0 || high >= 0 || danger > .55)));
+        bang > 0 || quiet || ripe.brim >= 0 || ripe.splashing);
+      if (watch < 0 && (largest >= 0 || ripe.splashing || ripe.brim >= 0)) {
+        ripe.step(dt, j, now, high === largest ? -1 : largest, floating || quiet);
+      }
       bang = Math.max(0, bang - dt);
       impact.fill(0);
       newborn.fill(0);

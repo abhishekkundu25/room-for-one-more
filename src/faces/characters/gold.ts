@@ -10,6 +10,7 @@ export const gold: Character = {
   idle: [[.22, smug], [.66, { ...smug, lookX: .83 }], [.83, shine], [1.18, { ...smug, lookX: -.83 }], [1.58, smug]],
   drop: [[.13, shine], [.38, smug], [.63, { ...smug, wink: -.55 }]],
   squeeze: [[.16, { ...worry, gape: .82 }], [.42, { ...smug, lid: .9, smile: -.75, squint: 0 }], [.91, smug]],
+  drenched: [[.17, { ...worry, gape: .53 }], [.48, shine], [.93, smug]],
   twin: [[.05, smug], [.16, shine]],
   float: [[.23, shine], [.63, smug], [.91, { ...worry, lookX: -.86 }], [1.22, { ...worry, lookX: .86 }], [1.66, worry]],
 };

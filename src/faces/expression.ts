@@ -13,6 +13,7 @@ export interface Character {
   drop: Scene;
   squeeze: Scene;
   twin: Scene;
+  drenched: Scene;
   float: Scene;
   friend?: { kind: number; scene: Scene };
 }

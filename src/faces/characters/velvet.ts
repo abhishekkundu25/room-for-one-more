@@ -16,6 +16,8 @@ export const velvet: Character = {
   drop: [[.12, { ...pose, lookX: -.62 }], [.52, { ...pose, smile: -.32, lookX: -.76 }]],
   squeeze: [[.19, offended], [.41, { ...offended, squint: 0 }], [.73, { ...pose, lookX: -.93, smile: -.88 }],
     [1.15, { open: .03, smile: -.8, lookY: .53 }]],
+  drenched: [[.12, offended], [.35, { ...pose, toward: -1, smile: -.95 }],
+    [.66, { ...pose, toward: 1, smile: -.87 }], [.98, { open: .02, lookY: .5, smile: -.61 }]],
   twin: [[.05, { open: .84, wink: .56 }], [.15, { open: .55, smile: .76, warmth: .55 }]],
   float: [[.22, admire], [.71, { ...pose, wink: -1, smile: .79 }], [1.13, { ...admire, lookX: -.75 }], [1.74, pose]],
   friend: { kind: 4, scene: [[.28, pose], [.77, { ...pose, open: .38 }], [1.24, { ...pose, open: .14 }],

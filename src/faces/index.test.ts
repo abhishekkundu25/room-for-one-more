@@ -606,3 +606,151 @@ test("Gold notices its last chance and loses the expression when it turns ordina
   advance(1);
   expect(now[1].mouth).toBe(0);
 });
+
+test("Cloud Nine keeps its eyes closed through twelve drops and opens them once at brim", () => {
+  const { j, faces, now, advance } = scene(3);
+  const ripe = new Float32Array(MOST);
+  Object.assign(j, { ripe });
+  place(j, 0, 0, .35, 10);
+  place(j, 1, .12, .8, 3);
+  place(j, 2, -.25, .78, 0);
+  let smile = 0;
+  for (let drop = 0; drop <= 12; drop++) {
+    ripe[0] = drop / 12;
+    faces.hear({ kind: "ripe", slot: 0, share: ripe[0] });
+    j.shiver[0] = 1;
+    j.press[0] = 1;
+    advance(12);
+    expect(now[0].open).toBeLessThan(.1);
+    expect(now[0].smile).toBeGreaterThan(smile);
+    smile = now[0].smile!;
+    j.shiver[0] = 0;
+    advance(75);
+    expect(now[0].smile).toBeCloseTo(smile);
+  }
+  faces.hear({ kind: "brim", slot: 0, seconds: .25 });
+  advance(7);
+  for (const f of now.slice(0, 3)) {
+    expect(f.open).toBeGreaterThan(.8);
+    expect(f.squint).toBeLessThan(.15);
+  }
+  expect(now[0].wide).toBeGreaterThan(.9);
+  expect(now[0].smile).toBeGreaterThan(.9);
+  expect(now[0].gape).toBeGreaterThan(.3);
+  expect(now[1].lookY).toBeLessThan(-.8);
+  expect(now[2].lookY).toBeLessThan(-.7);
+  advance(7);
+  expect(now[0].open).toBeGreaterThan(.95);
+});
+
+test("a restored ripe jelly draws glances in turns, never stealing a spill", () => {
+  const { j, faces, now, advance } = scene(4);
+  const ripe = new Float32Array(MOST);
+  Object.assign(j, { ripe });
+  place(j, 0, 0, .35, 10);
+  place(j, 1, .3, .75, 0);
+  place(j, 2, -.33, .74, 6);
+  place(j, 3, .09, .88, 3);
+  ripe[0] = 8 / 12;
+  advance(180);
+  expect(now[1].open).toBeLessThan(.05);
+  ripe[0] = .75;
+  const glanced = new Set<number>();
+  for (let n = 0; n < 270; n++) {
+    advance(1);
+    for (const i of [1,2,3]) if (now[i].open > .38 && now[i].lookY < -.57) glanced.add(i);
+  }
+  expect(glanced.size).toBe(3);
+  faces.hear({ kind: "brim", slot: 0, seconds: .25 });
+  advance(4);
+  place(j, 3, .49, JAR.rim, 3);
+  advance(10, .9);
+  expect(now[0].mouth).toBe(0);
+  expect(now[1].lookY).toBeGreaterThan(.7);
+});
+
+test("the splash squeezes, blinks, exchanges a glance and gives each neighbour an answer", () => {
+  const { j, faces, now, advance } = scene(6);
+  for (const [i, kind] of [10,1,8,3,6,9].entries()) place(j, i, (i - 3) * .15, .5, kind);
+  advance(20);
+  j.id[0] = 0;
+  faces.hear({ kind: "burst", slot: 0, x: 0, y: .24, gain: 1200 });
+  const answers = new Set<number>();
+  const shut = new Set<number>(), open = new Set<number>(), blink = new Set<number>();
+  let exchanged = false;
+  for (let n = 0; n < 360; n++) {
+    advance(1);
+    let mouths = 0;
+    for (let i = 1; i < j.end; i++) {
+      const f = now[i];
+      if (f.squint > .7 && f.open < .15) shut.add(i);
+      if (shut.has(i) && f.open > .6) open.add(i);
+      if (n < 35 && open.has(i) && f.open < .2) blink.add(i);
+      if (n > 29 && n < 48 && now[1].lookX > .7 && now[2].lookX < -.7) exchanged = true;
+      if (n > 42 && f.mouth! > .7) {
+        mouths++;
+        if (i === 1 && f.smile! > .9 && f.gape! > .7 || i === 2 && f.lid! > .8 && f.smile! < -.7 ||
+            i === 3 && f.wink! > .45 && f.smile! < -.5 || i === 4 && f.smile! > .6 && f.gape! > .25 ||
+            i === 5 && f.lookY < -.55 && f.open < .12) answers.add(i);
+      }
+    }
+    expect(mouths).toBeLessThanOrEqual(3);
+  }
+  expect(shut.size).toBe(5);
+  expect(blink.size).toBe(5);
+  expect(exchanged).toBe(true);
+  expect(answers.size).toBe(5);
+  for (const face of now.slice(1, 6)) expect(face.mouth).toBe(0);
+});
+
+test("the whole breath holds from the first frame, with a second Cloud Nine peeking", () => {
+  const { j, faces, now, advance } = scene(4);
+  const ripe = new Float32Array(MOST);
+  Object.assign(j, { ripe });
+  place(j, 0, -.17, .32, 10);
+  place(j, 1, .18, .92, 10);
+  place(j, 2, .32, .4, 1);
+  place(j, 3, -.4, .79, 0);
+  ripe[0] = 1;
+  ripe[1] = .75;
+  advance(46);
+  const smile = now[1].smile;
+  faces.hear({ kind: "brim", slot: 0, seconds: .25 });
+  for (let n = 0; n < 15; n++) {
+    advance(1);
+    expect(now[0].open).toBe(1);
+    expect(now[0].wide).toBe(1);
+    expect(now[0].smile).toBe(1);
+    expect(now[1].open).toBeCloseTo(.54);
+    expect(Math.abs(now[1].wink!)).toBe(1);
+    expect(now[1].smile).toBe(smile);
+    expect(now[2].lookX).toBeLessThan(-.92);
+    expect(now[3].lookY).toBeLessThan(-.82);
+  }
+  j.id[0] = 0;
+  faces.hear({ kind: "burst", slot: 0, x: -.17, y: .32, gain: 3000 });
+  advance(25);
+  expect(now[1].open).toBeCloseTo(.54);
+  expect(now[1].smile).toBe(smile);
+  advance(55);
+  expect(now[1].open).toBe(0);
+  expect(now[1].smile).toBe(smile);
+});
+
+test("the first second has a gasp and a laugh, and a float cuts the splash short", () => {
+  const { j, faces, now, advance } = scene(4);
+  for (let i = 0; i < 4; i++) place(j, i, (i - 1.5) * .21, .52, i);
+  faces.hear({ kind: "burst", slot: 4, x: 0, y: .35, gain: 3000 });
+  advance(16);
+  expect(now[0].gape).toBeGreaterThan(.6);
+  expect(now[0].mouth).toBeGreaterThan(.9);
+  advance(14);
+  expect(now[1].smile).toBe(1);
+  expect(now[1].mouth).toBeGreaterThan(.9);
+  faces.hear({ kind: "float", on: true, seconds: 7, merges: 0 });
+  advance(1);
+  for (const f of now.slice(0, 4)) expect(f.mouth).toBe(0);
+  faces.hear({ kind: "float", on: false, seconds: 0, merges: 0 });
+  advance(61);
+  for (const f of now.slice(0, 4)) expect(f.mouth).toBe(0);
+});

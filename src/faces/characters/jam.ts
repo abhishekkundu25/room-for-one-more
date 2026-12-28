@@ -12,6 +12,7 @@ export const jam: Character = {
     [1.17, flourish], [1.42, bow], [1.75, bow], [2.09, queen]],
   drop: [[.11, queen], [.33, flourish], [.6, bow], [.92, queen]],
   squeeze: [[.18, gasp], [.61, gasp], [.86, { ...queen, lid: .96, smile: -.96 }], [1.32, { ...queen, smile: -.76 }]],
+  drenched: [[.15, gasp], [.37, flourish], [.65, bow], [.92, bow], [1.12, queen]],
   twin: [[.05, gasp], [.12, flourish], [.21, bow]],
   float: [[.22, queen], [.46, { ...flourish, lookX: -1 }], [.76, bow],
     [1.12, { ...flourish, lookX: 1 }], [1.44, bow], [1.98, queen]],

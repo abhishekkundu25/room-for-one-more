@@ -10,6 +10,7 @@ export const cloudNine: Character = {
   idle: [[.61, kind], [1.12, nod], [1.61, kind], [2.23, serene]],
   drop: [[.22, kind], [.63, serene]],
   squeeze: [[.29, nod], [.81, { ...kind, squint: 0 }], [1.42, serene]],
+  drenched: [[.27, kind], [.73, serene]],
   twin: [[.08, kind], [.19, serene]],
   float: [[.56, kind], [1.1, serene], [1.83, serene], [2.43, kind]],
   friend: { kind: 0, scene: [[.34, { ...kind, toward: 1, lookY: 0 }], [1.11, nod], [1.54, kind]] },

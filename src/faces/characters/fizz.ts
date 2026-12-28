@@ -11,6 +11,7 @@ export const fizz: Character = {
   idle: [[.23, hold], [.57, hold], [.69, ha], [.85, hee], [.98, ha], [1.11, hee], [1.28, ha], [1.52, hold]],
   drop: [[.09, { ...hee, open: 1, wide: .83, gape: .85 }], [.35, ha], [.49, hee], [.66, ha]],
   squeeze: laugh,
+  drenched: laugh,
   twin: [[.04, hee], [.12, ha], [.22, hee]],
   float: [[.18, { ...hee, lookX: 1 }], [.36, { ...hee, lookX: 0, lookY: 1 }],
     [.54, { ...hee, lookX: -1 }], [.72, { ...hee, lookX: 0, lookY: -1 }], [.9, ha], [1.06, hee], [1.23, ha]],

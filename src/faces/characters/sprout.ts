@@ -10,6 +10,8 @@ export const sprout: Character = {
   idle: [[.17, glare], [.66, glare], [.83, bah], [.96, glare], [1.11, bah], [1.42, { ...glare, toward: -.75 }]],
   drop: [[.07, bah], [.17, glare], [.29, bah], [.39, glare], [.56, bah]],
   squeeze: [[.18, { ...bah, lookY: 1 }], [.4, { ...glare, lookY: 1 }], [1.16, { ...glare, lookY: 1 }]],
+  drenched: [[.13, { ...bah, lookY: -.91 }], [.37, { ...glare, lookY: -.91 }],
+    [.57, bah], [.74, glare], [.88, bah], [1.08, glare]],
   twin: [[.05, glare], [.15, soft], [.23, soft]],
   float: [[.19, bah], [.51, glare], [.83, bah], [1.26, soft], [1.64, soft], [1.83, glare]],
   friend: { kind: 2, scene: [[.15, glare], [.65, glare], [1.06, { ...soft, toward: 1 }], [1.57, { ...soft, toward: -.6 }]] },

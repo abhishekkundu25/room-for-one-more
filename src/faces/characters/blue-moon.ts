@@ -14,6 +14,7 @@ export const blueMoon: Character = {
   ],
   drop: [[.15, dream], [.39, sigh], [.71, { ...sigh, gape: .25 }]],
   squeeze: [[.24, { ...dream, lid: -.64, squint: 0 }], [1.17, dream], [1.61, sigh]],
+  drenched: [[.29, { ...dream, gape: .45 }], [.68, bliss], [1.08, { ...dream, smile: .88 }]],
   twin: [[.07, { open: 1, wide: .86, gape: .48 }], [.21, { open: .62, warmth: .65, smile: .8 }]],
   float: [[.41, { ...dream, smile: 1, gape: .6 }], [.86, bliss], [1.71, bliss], [2.19, { ...dream, smile: 1 }]],
 };
