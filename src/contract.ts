@@ -170,7 +170,7 @@ export type GameEvent =
   /** A small feat is done for the first time. */
   | { readonly kind: "feat"; readonly id: string; readonly text: string }
   /** One of the largest kind has got riper, and is nearly there from about 0.75 on. */
-  | { readonly kind: "ripe"; readonly slot: number; readonly share: number }
+  | { readonly kind: "ripe"; readonly slot: number; readonly share: number; readonly lesson?: string }
   /** It holds its breath: `seconds` later it bursts. */
   | { readonly kind: "brim"; readonly slot: number; readonly seconds: number }
   | { readonly kind: "burst"; readonly slot: number; readonly x: number; readonly y: number; readonly gain: number }
