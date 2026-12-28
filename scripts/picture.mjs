@@ -238,7 +238,10 @@ try {
     await page.reload()
     await page.evaluate(() => picture.prepare(() => {}))
     console.log(await page.evaluate(bench, false))
-    if (process.argv.includes('ripe')) console.log(await page.evaluate(bench, true))
+    if (process.argv.includes('ripe')) {
+      console.log(await page.evaluate(bench, true))
+      console.log(await page.evaluate(ripening, true))
+    }
   }
 } finally {
   await browser?.close()

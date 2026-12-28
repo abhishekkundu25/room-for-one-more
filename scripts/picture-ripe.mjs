@@ -1,4 +1,4 @@
-export function ripening() {
+export async function ripening(measure = false) {
   const canvas = document.querySelector('canvas')
   const sheet = document.createElement('canvas')
   const desktop = innerWidth > innerHeight
@@ -97,14 +97,53 @@ export function ripening() {
   hear({ kind: 'brim', slot: 0, seconds: 0.25 })
   const x = j.x[0],
     y = j.y[0]
+  const tick = () => new Promise(requestAnimationFrame)
   for (let n = 1; n <= 15; n++) {
+    if (measure) await tick()
     frame(true)
+    if (measure) continue
     if (n === 10) save('brim')
     if (n >= 10) smile(n - 10)
   }
+  let last = measure ? await tick() : 0
   jar.burst(0)
   hear({ kind: 'burst', slot: 0, x, y, gain: 6000 })
   if (j.id[0] || juice.end !== 600 || !juice.front.some(Boolean)) throw Error('No burst')
+  if (measure) {
+    const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    const queries = [],
+      gaps = []
+    for (let n = 0; n < 360; n++) {
+      if (timer) {
+        const query = gl.createQuery()
+        queries.push(query)
+        gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+      }
+      frame()
+      if (timer) gl.endQuery(timer.TIME_ELAPSED_EXT)
+      const now = await tick()
+      gaps.push(now - last)
+      last = now
+    }
+    await tick()
+    const gpu = []
+    for (const q of queries) {
+      if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6)
+      gl.deleteQuery(q)
+    }
+    if (timer && gl.getParameter(timer.GPU_DISJOINT_EXT)) throw Error('Timer interrupted')
+    gpu.sort((a, b) => a - b)
+    return {
+      burstFrames: gaps.length,
+      late: gaps.filter((g) => g > 25).length,
+      worstGap: Math.max(...gaps),
+      samples: gpu.length,
+      median: gpu[gpu.length >> 1],
+      p99: gpu[Math.floor(0.99 * gpu.length)],
+      peak: gpu.at(-1),
+      aboveSix: gpu.filter((t) => t > 6).length,
+    }
+  }
   for (let n = 1; n <= 360; n++) {
     frame()
     if (n <= 2) smile(n + 5)

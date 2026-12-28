@@ -10,7 +10,7 @@ Return the body colour with inclusions, before eyes and highlights. Both colours
 
 ## Preparing the first frame
 
-Before play, await `picture.prepare?.(told)`. The first eight tenths count completed shader programs. All eight start to compile as soon as the picture is made, side by side where `KHR_parallel_shader_compile` is available. The ninth tenth is the submission of a 96 × 160 offscreen frame with a great merge, Float, liquid and glass beads. The last tenth waits until the GPU has finished it. The page can resize the canvas during preparation.
+Before play, await `picture.prepare?.(told)`. The first eight tenths count completed shader programs. All eight start to compile as soon as the picture is made, side by side where `KHR_parallel_shader_compile` is available. The ninth tenth is the submission of a 96 × 160 offscreen frame with a ripe body, a merge wave, Float, the syrup refraction and glass beads. The last tenth waits until the GPU has finished it. The page can resize the canvas during preparation.
 
 ## Drawing less
 
@@ -46,7 +46,21 @@ The held body and eyes follow the ring centre. The eyes and the landing light sh
 
 When two melt, the next material spreads from the neck. Both skins see the same new filling in coordinates measured from their midpoint. The shape of that shared disc comes from the two radii and the separation. The solver takes over with the actual joined ring at birth. An intervening birth in a chain can change the predicted seed of the inclusions.
 
-## Checks
+## Cloud Nine
+
+The band speeds up with the share of drops. Its clock picks up at the old phase each time. Until there is a match the row has no use for a second filling, so its four values carry speed, offset, the stage of opening and the negative share. The colour and rising bubbles move with shader time alone. The jar supplies the shiver. During the breath the band stops and the face dissolves in the last 50 ms. The final ring stays in one spare row for up to 0.2 s as the skin opens. Only the living bodies cast light.
+
+The sign of each drop’s radius in the vertex buffer distinguishes syrup on the near glass. These drops trail down the pane. Both kinds contribute to one mass field. Only during the burst, the liquid pass reads a 512 × 870 copy of the scene behind the jar, bending the view according to the local slope. The extra colour buffer takes 1,781,760 bytes. A slow swell lifts the pool at the walls and the upper edge catches the light. The buffer is allocated once. Opening the album suspends the effect.
+
+### Checks on the burst
+
+Run `node scripts/picture.mjs ripe check motion peak bench` and repeat with `webkit`. The `ripe` option puts pictures in `.builds/ripe/`. The phone and desktop strips are `ripe.png` and `desk.png`. The last six frames of the breath and the first two of the burst are in `smile.png`. Compare the edge of the pool every quarter second in `meniscus.png`. The scene uses a scripted pile, the real jar, faces and syrup, and fixed steps of 1/60 s. Twelve draws of an otherwise motionless ripe jelly stayed calm without any texture uploads. No new programs linked after preparation.
+
+At a drawing size of 2880 × 1800 on this Mac, the six seconds of drainage took 360 animation callbacks in each browser. None exceeded 25 ms. Chromium reported a median GPU time of 3.319 ms, p99 of 8.158 ms and a peak of 9.716 ms. **20 of 360 samples exceeded 6 ms.** WebKit had no GPU timer. Neither test measures a physical display.
+
+In the stress scene, 60 stationary bodies sit behind the 600 drops held at frame 18. Each of 11 batches draws 16 frames with a fresh wave. The Chromium GPU timer gave a median of 5.196 ms per frame. The slowest batch was 5.924 ms, and a previous run reached 6.367 ms. Elapsed time including one readback per batch was 2.34 ms per frame in Chromium and 2.38 ms in WebKit at the median. The discrepancy between the timer and elapsed time persisted with a full-size copy. The scaled copy uses less memory. On ordinary scenes, 11 pairs of 16 frames alternating with the renderer at `0612e30` gave median GPU increases of 0.037 ms with 60 bodies and 0.024 ms in Float.
+
+## Other checks
 
 Run each separately on port 5730. Pictures land in `.builds/20/`.
 
@@ -58,9 +72,9 @@ node scripts/picture-game.mjs
 
 The first two build the picture fixture. They check the aim round trip and framing at 320 × 568, 568 × 320, 390 × 844, 844 × 390, 1440 × 900 and 1920 × 800. They check the rings of the largest playable hand and the largest kind, then follow a throw to verify that the rim stays fixed throughout Float. Both browsers restored a forced context loss and kept the hand clear over a fresh splash. The test samples the hand before and after adding juice at the bottom of the jar. Both kept the picture still after a simulated hard landing with reduced motion enabled and mapped the coordinates of a press back to the same point during a spill.
 
-The same 22 bodies after 70 drops appear in `high.png` at density 2 and `low.png` at density 1. The glass and small highlights lose sharpness at density 1. The two images use the same geometry, light fields and effects. The largest shader passed to WebGL measured 16,037 characters and the largest linked program used three samplers. The vertex shader reads the body data with texelFetch. There is no shadow map, textureLod or uniform block. Windows hardware was unavailable.
+The same 22 bodies after 70 drops appear in `high.png` at density 2 and `low.png` at density 1. The glass and small highlights lose sharpness at density 1. The two images use the same geometry, light fields and effects. The largest shader passed to WebGL measured 17,936 characters and the largest linked program used four samplers. The vertex shader reads the body data with texelFetch. There is no shadow map, textureLod or uniform block. Windows hardware was unavailable.
 
-At 1440 × 900 with density 2, the Chromium GPU timer gave 3.678 ms per frame at the median and 3.740 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 3.56 ms per frame. Resolution starts at device density up to 5.2 million pixels, on touch devices at no more than 2. See `src/picture/pace.ts` for how it follows the speed of the device.
+At 1440 × 900 with density 2, the Chromium GPU timer gave 2.838 ms per frame at the median and 2.921 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 2.75 ms per frame. Resolution starts at device density up to 5.2 million pixels, on touch devices at no more than 2. See `src/picture/pace.ts` for how it follows the speed of the device.
 
 To isolate the cost of the expressions, two builds in the same Chromium page alternated the body code from 78c6fb7 and the new code. Across 11 pairs of 16 frames with all 60 faces acting, the median paired increase was 0.071 ms of GPU time. With three acting it was 0.024 ms. Packing the 60 bodies took 0.013 to 0.014 ms per update in both builds, measured in 11 batches of 400. These numbers exclude character direction and simulation.
 
