@@ -79,3 +79,53 @@ it("keeps ordinary merges dry, splashes on gold or chain four, and never pays tw
   juice.hear({ ...merge, of: 6 }, j);
   expect(juice.end).toBe(gold);
 });
+
+it("drenches the pile and front glass separately, then drains the deep pool before six seconds", () => {
+  const jar = makeJar(3),
+    j = jar.jellies,
+    juice = makeJuice(22);
+  for (const [kind, x] of [[10, -0.12], [5, 0.32], [2, 0.04], [4, -0.32]]) {
+    jar.hold(kind, x);
+    jar.drop();
+    jar.step(3, () => {});
+  }
+  const event = { kind: "burst" as const, slot: 0, x: j.x[0], y: j.y[0], gain: 1 };
+  jar.burst!(0);
+  juice.hear(event, j);
+  expect(juice.end).toBe(600);
+  expect(new Set(juice.kind).size).toBeGreaterThanOrEqual(5);
+  const front = juice.front!;
+  expect(front.filter(Boolean).length).toBe(480);
+  const wet = new Set();
+  for (let frame = 1; frame <= 360; frame++) {
+    jar.step(1 / 60, () => {});
+    juice.step(1 / 60, j, false);
+    if (frame <= 120) {
+      for (let k = 1; k < j.end; k++) {
+        if (wet.has(k)) continue;
+        for (let i = 0; i < juice.end; i++) {
+          if (front[i]) continue;
+          for (let p = k * 48; p < k * 48 + 48; p += 2) {
+            if (Math.hypot(j.ring[p] - juice.x[i], j.ring[p + 1] - juice.y[i]) < 0.023) wet.add(k);
+          }
+        }
+      }
+    }
+    if (frame === 36) {
+      expect(Math.max(...juice.y)).toBeGreaterThan(1);
+      expect(Math.min(...juice.x)).toBeLessThan(-0.4);
+      expect(Math.max(...juice.x)).toBeGreaterThan(0.4);
+    }
+    if (frame === 120) expect(juice.y.filter((v) => v > 0.15).length).toBeGreaterThan(300);
+    if (frame === 240) {
+      const pool = juice.y.slice(0, juice.end);
+      expect(pool.filter((v) => v < 0.15).length).toBeGreaterThan(420);
+      expect(pool.filter((v) => v > 0.06 && v < 0.15).length).toBeGreaterThan(40);
+    }
+    if (frame === 300) expect(juice.end).toBeGreaterThan(0);
+  }
+  expect(wet.size).toBe(3);
+  expect(juice.end).toBe(0);
+  juice.hear({ kind: "merge", slot: -1, x: 0, y: 0.5, of: 7 }, j);
+  expect(front.slice(0, juice.end).some(Boolean)).toBe(false);
+});

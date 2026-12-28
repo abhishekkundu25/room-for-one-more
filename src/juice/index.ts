@@ -116,7 +116,10 @@ export const makeJuice: MakeJuice = (seed) => {
           const height = tip - reach * (1 - t) - y[i];
           vx[i] = front[i] ? (target - x[i]) * 2.5 : dx * 5;
           vy[i] = front[i] ? Math.sqrt(9.3 * Math.max(0.02, height)) : dy * 5 + 0.8;
-          radius[i] = width + 0.003 * random() + 0.004 * (1 - t) ** 3;
+          // Thin the neck behind a heavy tip. A bead left on the glass lags the main run.
+          const bead = front[i] && n === last - 1 && col % 2 === 0;
+          const size = width + 0.003 * random();
+          radius[i] = bead ? 0.008 : size + 0.006 * (1 - t) ** 4 - 0.006 * t * (1 - t);
           kind[i] = rainbow[(lane + (across > 0 ? 1 : 0)) % rainbow.length];
           life[i] = 5.2 + 0.65 * random();
         }
