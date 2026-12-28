@@ -1,40 +1,39 @@
 # Rules and players
 
-Careful play with a saved star found **the secret in 7 of 120 games** on the updated soft jar, about once in 17 games. The guest rule stayed the same.
+**Half the careful games with a saved star saw Cloud Nine burst.** The median game lasted 6:24. Careful aim with a saved star scored 3.91 times random and 1.49 times instant use. Spending immediately beat never spending by a factor of 1.92. Dropping down the centre earned 39.2% of the careful score.
 
-## How often the secret appeared
+## The 200 games with ripening
 
-We played 120 consecutive local dates starting on 1 January 2026. The first, second and third groups of 40 games found the secret two, two and three times. Of the 120 games, 64 reached Cloud Nine. We replayed those 64 with a proposed change to guest selection and verified that Cloud Nine first appeared on the same drop every time. The trial raised the count to 11 of 120. The existing rule already met the aim of about once in 15 to 20 careful games. Seven observations leave considerable uncertainty about the true rate.
+Each row plays the same 40 dates in the soft jar. Drops, time, points and the share earned in the air are means. The two median columns show the middle time and score. The final three columns count games that reached Cloud Nine, saw at least one burst or found the secret. A game can count in more than one column.
 
-The 120 games averaged 148.7 drops, 6:28 and 58,394 points. Floats paid 39.9% of each game's points on average. The median duration was 6:07. Of the 120 games, 67 lasted five to seven minutes, 16 were shorter and 37 longer. All ended on a valid spill and 119 gave at least two seconds of warning.
+| Player | Drops | Time | Median time | Points | Median points | Best | In air | Cloud Nine | Burst | Secret |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Careful, saved | 187.6 | 8:07 | 6:24 | 83,096 | 55,378 | 276,418 | 36.9% | 20 | 20 | 1 |
+| Careful, instant | 172.1 | 7:42 | 6:33 | 55,775 | 39,971 | 284,195 | 47.5% | 20 | 19 | 1 |
+| Careful, never | 102.8 | 4:17 | 4:06 | 29,052 | 26,786 | 48,765 | 0% | 1 | 0 | 0 |
+| Random, saved | 93.9 | 4:08 | 4:02 | 21,270 | 19,786 | 44,964 | 61.2% | 0 | 0 | 0 |
+| Centre, saved | 129.3 | 5:43 | 5:40 | 32,574 | 30,182 | 99,460 | 56.6% | 6 | 5 | 0 |
 
-## The 200 games on matched dates
+- On matched dates, careful saved beat random 40 times, centre 37 times and instant 30 times. Instant beat never 33 times. The targets were at least twice random, centre at most 60% of saved, saved at least 1.25 times instant and instant at least 1.10 times never.
+- Each drop allows 0.45 seconds for the refill and 2.05 seconds to watch and aim. The player waits the full interval again after a float. The first star in the careful saved games took 61 seconds on average. The first 70 drops earned 31.3% of the final score.
+- Three games passed 15 minutes. Careful saved games 16 and 30 lasted 16:13 and 22:49. Instant game 19 lasted 21:03. The longest game ended naturally after 527 drops and four bursts. We raised the simulation limit from 500 to 1,000 drops to observe the end. The game itself has no drop limit.
+- All 200 games ended on a spill on the correct side with the final score intact. None spilled within two seconds of any of the 57 bursts, during a float, in the first two seconds back or below half the jar by estimated resting circle area. In 199 games danger stayed at least 0.1 for two seconds before the spill. Instant game 12 gave 1.35 seconds of warning.
+- All 695 float totals matched their individual awards. With careful placement, two of 145 saved floats and 30 of 337 instant floats earned nothing. The median float ending after the first Cloud Nine paid 8,314 points for careful saved. Lowering the Clear sky cap from 12,000 to 6,000 brought that to 7,237 but widened the ratio of best to median score from 4.99 to 5.04. We kept the cap.
+- Only one of 40 careful saved games found the secret, below the aim of one in 15 to 25. This sample is too small to estimate its frequency precisely. Before ripening, seven of 120 careful saved games found it. Those earlier results are in `docs/rules.md` at `416aa15`.
 
-The first 40 games above also form the first row below. On these dates careful aim with a saved star scored **2.71 times random** and **1.44 times instant use**. Spending immediately beat never spending by a factor of **1.43**. Dropping in the centre earned **51.1%** of the careful score.
+The measurements used the soft jar at `ad7c080`, sizes at `e06a51b` and rules at `6038ebc`. These dates helped tune the rules. The results describe simulated players and cannot predict a stranger's reaction time or skill. The earlier 800 games, including the other shortcuts and planner with the old rim and scoring, are in `docs/rules.md` at `43ef260`.
 
-Each row plays the same 40 dates in the soft jar. Drops, time, points, floats and the share earned in the air are means. Warned counts games with danger at least 0.1 continuously for two seconds before the first spill. The final columns count games reaching Jam or higher, Cloud Nine and the secret, including the last chain.
+## When Cloud Nine bursts
 
-| Player | Drops | Time | Points | Median | Best | Floats | In air | Warned | Jam | Cloud Nine | Secret |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Careful, saved | 150.7 | 6:34 | 58,607 | 54,549 | 154,569 | 3.60 | 39.6% | 39 | 37 | 21 | 2 |
-| Careful, instant | 148.7 | 6:42 | 40,685 | 36,781 | 100,657 | 8.33 | 50.5% | 38 | 37 | 21 | 2 |
-| Careful, never | 102.2 | 4:16 | 28,451 | 26,253 | 47,679 | 0 | 0% | 40 | 15 | 1 | 0 |
-| Random, saved | 95.3 | 4:12 | 21,592 | 20,488 | 44,964 | 2.03 | 61.3% | 40 | 15 | 0 | 0 |
-| Centre, saved | 123.3 | 5:27 | 29,949 | 30,182 | 63,746 | 3.40 | 57.8% | 40 | 27 | 7 | 0 |
+Each Cloud Nine ripens over the next twelve drops. Quick drops count together when the pile comes to rest. Waiting and floating add nothing. The first time one reaches nine drops, a line explains the choice. A match takes priority. A full jelly waits for the chain to end, the lip to clear and the pile to settle.
 
-- On matched dates, careful saved beat random 39 times, centre 35 times and instant 29 times. Instant beat never 31 times. The targets were at least twice random, centre at most 60% of saved, saved at least 1.25 times instant and instant at least 1.10 times never.
-- Each drop allows 0.45 seconds for the refill and 2.05 seconds to watch and aim. The player waits the full interval again after a float. In the 40 careful saved games, the first star took 61 seconds on average. The first 70 drops earned 37.7% of the final score.
-- All 694 float totals matched their individual awards. Four of 144 saved floats and 32 of 333 instant floats earned nothing with careful placement. The target for a careful saved game was 35% to 50% in the air.
-- Every game ended on a spill on the correct side, with the last score intact. None came during a float, in the two seconds after returning or with less than half the jar filled by estimated resting circle area. Careful saved game 30 gave 0.30 seconds of warning. Instant games 7 and 12 gave 1.45 and 1.35 seconds. The other 197 games gave at least two seconds.
-- The clinging rim had stretched careful games to 8:15 in an earlier 40-game trial. We enlarged the radii by about 9% and kept the rim height. At 7% the centre scored 64% of careful. At 8% the careful mean reached 7:01. These dates helped tune the rules. The results describe the simulated players and do not predict a stranger's reaction time or skill.
-
-The measurements used the soft jar at `70a85a9`, sizes at `e06a51b` and rules at `f86d918`. The previous jar gave one secret in 40 careful saved games. Its comparison is in `docs/rules.md` at `b477ba8`. The earlier 800 games, including the other shortcuts and planner with the old rim and scoring, are in `docs/rules.md` at `43ef260`.
+The jar holds still for a quarter of a second. The burst pays 6,000 once, adds no charge and gives the pile two seconds of protection. A star tapped during the pause starts just after the burst. The secret has a base price of 15,000.
 
 ## How the game pays
 
 A pair of kind k is worth 10 × 1.6ᵏ, rounded. Aim straight onto a mate to triple that base for the rest of the chain, including the direct hit. Straight means the release position is within 70% of the mate's radius from its centre when they start melting. Each successive link adds ten more points. A waiting star doubles the whole award. Using the star or dropping starts a new chain.
 
-Each grounded merge adds three units of juice plus the kind and its position in the chain. The position counts up to four. The first star takes 120 units. Each use lowers the next price by ten, down to 60. A full star waits. There is room for one.
+Each grounded merge adds three units of juice plus the kind and its position in the chain. The position counts up to four. The first star takes 120 units. Until the first burst, each use lowers the next price by ten, down to 60. The first burst raises the cost to 180. Each further burst adds 60. The player keeps the fraction already filled. A full star waits. There is room for one.
 
 In the air, multiply the plain price by the number of merges so far in this float, including this one. A pair worth 41 earns 41 first or 123 third. Gold multiplies a merge by ten on the ground or in the air. Clearing the final pair adds 500 plus half the points earned on the ground since the previous return, rounded down. The bonus stops at 12,000 and gold cannot multiply it. No charge builds in the air. The total on return includes every merge and the clear bonus.
 
@@ -47,8 +46,8 @@ The score event gives the plain price and the combined multiplier. Any remaining
 - Only a spill ends play. Drops lock on the first spill. The game waits for landing or 2.5 seconds and allows active merges and 0.7 seconds for the next link.
 - The first six draws use kinds 1 and 2. After that each of the first five kinds has a 20% chance. From drops 80 through 136 the odds gradually move to 10%, 11%, 14%, 27%, 38%. Today uses the player's local date and keeps the order across midnight on reload.
 - The first game has no guests. After that one arrives every 15 to 20 drops, waiting longer if a guest remains. Wild upgrades the first eligible neighbour. Gold lasts through the next eight drops. The ninth makes it ordinary. Each guest gets a short lesson the first time it reaches the hand.
-- Every feat counts as soon as it happens. Only the visible goal earns an announcement. When all 24 are complete, the next goal alternates between beating the longest chain and beating the most merges in one float. Older saves recover what the shelf, completed goals and current game can establish. They cannot recover personal records that were never stored.
-- The game saves at once at a drop, a star, a spill and the end. Everything else gathers for up to two seconds, and `save()` writes it when a panel opens or the page is hidden or closed. Reloading resumes from the latest checkpoint, including the guest, remaining float, points earned in it and safe fall.
+- Every feat counts as soon as it happens. Only the visible goal earns an announcement. When all 25 are complete, the next goal alternates between beating the longest chain and beating the most merges in one float. Older saves recover what the shelf, completed goals and current game can establish. They cannot recover personal records that were never stored.
+- The game saves at once at a drop, a star, a spill and the end. Everything else gathers for up to two seconds, and `save()` writes it when a panel opens or the page is hidden or closed. Reloading resumes from the latest checkpoint, including each jelly’s ripeness, drops still settling, time left in a held breath, guest, remaining float, points earned in it and safe fall.
 
 ## Repeat the comparison
 
@@ -64,6 +63,4 @@ for player in careful random centre; do
 done
 node scripts/rules.ts soft 40 careful 1 150 instant
 node scripts/rules.ts soft 40 careful 1 150 never
-node scripts/rules.ts soft 40 careful 41 150 hold
-node scripts/rules.ts soft 40 careful 81 150 hold
 ```
