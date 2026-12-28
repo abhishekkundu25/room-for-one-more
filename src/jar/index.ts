@@ -32,7 +32,8 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     press = floats(),
     age = floats(),
     turn = floats();
-  const melt = floats(),
+  const ripe = floats(),
+    melt = floats(),
     mate = new Int16Array(MOST).fill(-1),
     ring = new Float32Array(MOST * span);
   const touch = new Uint8Array(MOST * MOST);
@@ -177,7 +178,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     }
     if (bands[0].slot === i) bands[0].slot = -1;
     if (bands[1].slot === i) bands[1].slot = -1;
-    creep[i] = flight[i] = guest[i] = 0;
+    ripe[i] = creep[i] = flight[i] = guest[i] = 0;
     id[i] = 0;
     if (mate[i] >= 0) {
       melt[mate[i]] = 0;
@@ -961,6 +962,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
     guest,
     flight,
     creep,
+    ripe,
   ];
   function save() {
     const jellies = [];
@@ -1029,6 +1031,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
           body.motion.length !== 30 &&
           body.motion.length !== 31 &&
           body.motion.length !== 32 &&
+          body.motion.length !== 33 &&
           body.motion.length !== columns.length) ||
         !body.motion.every(Number.isFinite)
       )
@@ -1082,6 +1085,7 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
       press,
       poke,
       shiver,
+      ripe,
       get fingerX() {
         return finger.x;
       },
@@ -1132,6 +1136,25 @@ export function solver(seed: number, give: number): ReturnType<MakeJar> {
         flight[i] = Math.abs(vx[i]) + Math.abs(vy[i]) > 0.18 ? 72 : 0;
       }
       band.slot = -1;
+    },
+    ripen(slot, share) {
+      if (id[slot] && kind[slot] === RADIUS.length - 1) ripe[slot] = Math.max(0, Math.min(1, share));
+    },
+    burst(slot) {
+      if (!id[slot] || kind[slot] !== RADIUS.length - 1 || place[slot] !== 2 || mate[slot] >= 0 || floating) return;
+      for (let i = 0; i < end; i++) {
+        if (i === slot || !id[i] || place[i] !== 2) continue;
+        const dx = x[i] - x[slot], dy = y[i] - y[slot];
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 1.25 * (radius[i] + radius[slot]) || !d) continue;
+        vx[i] += 0.24 * dx / d;
+        vy[i] += 0.24 * dy / d;
+        pulse(i, 1);
+      }
+      remove(slot);
+      safe = 2 * HZ;
+      still = quietTicks = 0;
+      level.unrest = 1;
     },
     tame(slot) {
       guest[slot] = 0;

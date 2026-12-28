@@ -228,6 +228,24 @@ export const makeJuice: MakeJuice = (seed) => {
       airborne = floating = poured = false;
     },
     hear(event, j) {
+      if (event.kind === "burst") {
+        const start = event.slot * 2 * RING;
+        end = cap;
+        for (let i = 0; i < cap; i++) {
+          const edge = Math.floor(i / 25);
+          const p = start + 2 * edge, q = start + 2 * ((edge + 1) % RING);
+          const u = (i % 5) / 5, t = Math.floor(i % 25 / 5) / 4;
+          const dx = j.ring[p] * (1 - u) + j.ring[q] * u - event.x;
+          const dy = j.ring[p + 1] * (1 - u) + j.ring[q + 1] * u - event.y;
+          x[i] = event.x + dx * (0.7 + 0.3 * t);
+          y[i] = event.y + dy * (0.7 + 0.3 * t);
+          vx[i] = dx * (2 + 4 * t);
+          vy[i] = dy * (2 + 4 * t) + 1;
+          radius[i] = 0.011 + 0.003 * random();
+          kind[i] = edge % 6;
+          life[i] = 5 + 0.8 * random();
+        }
+      }
       if (event.kind === "float") floating = event.on;
       if (event.kind === "melt") {
         const { a, b } = event;
