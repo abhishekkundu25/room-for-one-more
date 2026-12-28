@@ -10,7 +10,7 @@ import { makeSound } from "./sound";
 import { engrave, lettering } from "./page/name";
 import { threePairs } from "./page/star";
 import { hand } from "./page/hand";
-import { clearAwards, complete, discover, gain, payout, praise } from "./page/awards";
+import { clearAwards, complete, discover, gain, paying, payout, praise } from "./page/awards";
 import { photo } from "./page/photo";
 import { pour, POUR_TIME } from "./page/pour";
 import { points } from "./page/points";
@@ -60,6 +60,7 @@ const controls = hand(canvas, game, picture, () => start(game.state.mode), toggl
 
 const star = el("star"), lesson = el("lesson");
 el("bonus").textContent = "×" + STAR_BONUS;
+let ripeLesson = "";
 let taughtDirect = keep.get("direct") === "1";
 let learning = keep.get("floated") !== "1";
 let seen = Number(keep.get("stars") ?? (learning ? 0 : 1));
@@ -252,6 +253,16 @@ function hear(event: GameEvent) {
   sound.hear(event, game.jar.jellies);
   faces.hear(event);
   juice.hear(event, game.jar.jellies);
+  if (event.kind === "ripe" && event.lesson) {
+    ripeLesson = event.lesson;
+    note(ripeLesson, true);
+  }
+  if (event.kind === "brim") controls.hold(true);
+  if (event.kind === "burst") {
+    if (ripeLesson && lesson.textContent === ripeLesson) note("");
+    controls.hold(false);
+    payout(event, game.state);
+  }
   if (event.kind === "word") praise(event, picture, game.jar.jellies);
   if (event.kind === "feat") complete(event.text);
   if (event.kind === "star") offerStar(true, true);
@@ -346,13 +357,16 @@ function draw(time: number) {
   // Breath and dust stay soft at 30 pictures a second, and at 15 once the game has ended.
   // The gaps are a little shorter than that, to hit every second refresh at 60 and at any other rhythm.
   const gap = shelf.open || game.state.phase !== "over" ? 26 : 60;
-  if (picture.calm && !stirred && time - last < gap) return;
+  if (picture.calm && !stirred && !controls.holding && !paying && time - last < gap) return;
   stirred = false;
   const dt = last ? Math.min((time - last) / 1000, picture.calm ? .07 : .05) : 0;
   last = time;
   if (!paused()) {
     controls.step(dt);
+    const holding = controls.holding;
     game.step(dt, hear);
+    // A star pressed during the breath can start a float just after the burst.
+    if (holding && !controls.holding) controls.ready();
     next.classList.toggle("queued", controls.queued);
     invite();
     faces.step(dt, game.jar.jellies, game.state.danger);

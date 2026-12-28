@@ -11,6 +11,7 @@ const gains = document.getElementById("gains")!;
 const done = document.getElementById("done")!;
 const queue: number[] = [];
 let waiting = "";
+export let paying = false;
 
 function announce() {
   const kind = queue[0];
@@ -43,8 +44,9 @@ function count(merges: number) {
   return word;
 }
 
-export function payout(event: Extract<GameEvent, {kind: "float"}>, state: State) {
-  if (event.on) {
+export function payout(event: Extract<GameEvent, {kind: "float" | "burst"}>, state: State) {
+  const burst = event.kind === "burst";
+  if (!burst && event.on) {
     if (event.merges) count(event.merges);
     return;
   }
@@ -55,39 +57,53 @@ export function payout(event: Extract<GameEvent, {kind: "float"}>, state: State)
     score.textContent = points(state.total);
     return;
   }
+  document.getElementById("sum")?.remove();
   for (const gain of gains.querySelectorAll(":scope > span")) gain.remove();
   const sum = lettering("+" + points(event.gain), "sum");
+  paying = true;
+  if (burst) {
+    sum.classList.add("burst");
+    for (const letter of sum.querySelectorAll("canvas")) {
+      const drip = document.createElement("i");
+      drip.style.animationDelay = letter.style.animationDelay;
+      letter.replaceWith(drip);
+      drip.append(letter);
+    }
+  }
   gains.append(sum);
   if (sum.offsetWidth > innerWidth * .8) {
     sum.style.fontSize = parseFloat(getComputedStyle(sum).fontSize) * innerWidth * .8 / sum.offsetWidth + "px";
   }
-  const to = score.getBoundingClientRect();
+  const to = score.getBoundingClientRect(), origin = sum.getBoundingClientRect();
   const at = (box: DOMRect, size: number) => {
-    const x = box.x + box.width / 2 - innerWidth / 2;
-    const y = box.y + box.height / 2 - innerHeight * .36;
+    const x = box.x + box.width / 2 - origin.x - origin.width / 2;
+    const y = box.y + box.height / 2 - origin.y - origin.height / 2;
     return `translate(${x}px,${y}px) scale(${size})`;
   };
   const flight = sum.animate(still.matches ? [
     { opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 },
   ] : [
-    { transform: from ? at(from, .35) : "scale(.35)", easing: "ease-out" },
+    { transform: from ? at(from, .35) : "scale(.35)", easing: "ease-out", opacity: burst ? 0 : 1 },
+    { opacity: 1, offset: .08 },
     { transform: "scale(1.07, 1.16)", offset: .21 },
     { transform: "scale(1.05, .94)", offset: .30 },
     { transform: "none", offset: .41 },
-    { transform: "none", offset: .69, easing: "ease-in" },
+    { transform: "none", offset: .59 },
+    { transform: burst ? "translateY(.26em)" : "none", offset: .69, easing: "ease-in" },
     { transform: at(to, .25), opacity: 1, offset: .97 },
     { transform: at(to, .22), opacity: 0 },
-  ], 1350);
+  ], { delay: burst ? 190 : 0, duration: burst ? 1710 : 1350, fill: "both" });
   flight.onfinish = () => {
     if (!sum.isConnected) return;
     sum.remove();
+    paying = false;
     score.textContent = points(state.total);
     if (!still.matches) score.animate([{ scale: "1.22 .83" }, { scale: ".96 1.1" }, { scale: "1" }], 320);
   };
 }
 
 export function gain(event: Extract<GameEvent, {kind: "score"}>, picture: Picture, floating: boolean) {
-  if (!floating && !document.getElementById("sum")) score.textContent = points(event.total);
+  if (!floating && !paying) score.textContent = points(event.total);
   const point = picture.onScreen(event.x, event.y);
   const target = (floating ? count(event.chain) : score).getBoundingClientRect();
   const dy = target.top + target.height / 2 - point.y;
@@ -197,6 +213,7 @@ export function praise(event: Extract<GameEvent, {kind: "word"}>, picture: Pictu
 }
 
 export function clearAwards() {
+  paying = false;
   waiting = "";
   for (const animation of done.getAnimations()) animation.cancel();
   done.hidden = true;

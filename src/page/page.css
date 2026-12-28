@@ -507,3 +507,35 @@ header:has(#star:not([hidden])) #score {
   body:has(#count) #points span { display: none }
 }
 body:has(#sum) #aim { visibility: hidden }
+
+#sum.burst { top: 44% }
+#sum.burst strong { top: auto; bottom: 100% }
+#sum.burst i { display: flex; position: relative }
+@media (prefers-reduced-motion: no-preference) {
+  #sum.burst strong { animation: dissolve 1.2s both }
+  #sum.burst i { animation: trickle 1.45s both }
+  #sum.burst i::after {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: 66%; translate: -50% 0;
+    width: .17em; height: .49em; border-radius: 50% 50% 48% 48% / 84% 84% 16% 16%;
+    background: radial-gradient(ellipse 22% 12% at 32% 77%, #fffce0, transparent),
+                linear-gradient(#ffbe6b00, #ffad47 40%, #ff902f 76%, #fff096);
+    transform-origin: top;
+    animation: bead 1.45s both; animation-delay: inherit;
+  }
+  #sum.burst i:nth-child(2n)::after { height: .66em }
+  #sum.burst i:nth-child(3n)::after { height: .32em; width: .14em }
+  #sum.burst i:first-child::after { top: 61%; height: .37em }
+  @keyframes dissolve { 0%, 77% { opacity: 1 } 100% { opacity: 0 } }
+  @keyframes trickle {
+    0%, 64% { transform: none }
+    80% { transform: translateY(.12em) scale(.86, 1.23) }
+    91% { transform: translateY(.26em) scale(1.05, .87) }
+    100% { transform: none }
+  }
+  @keyframes bead {
+    0%, 58%, 100% { transform: scale(.1, 0); opacity: 0 }
+    73% { transform: scale(.8, .54); opacity: 1 }
+    86% { transform: scale(1, 1.28); opacity: 1 }
+    95% { transform: scale(.7, .88); opacity: 1 }
+  }
+}

@@ -3,6 +3,7 @@ import { RADIUS, type Game, type Picture } from "../contract";
 
 export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Picture, "jarX" | "onScreen">, restart: () => void, mute: () => void, paused: () => boolean) {
   let pointer = -1, x = 0, direction = 0, last = 0;
+  let brim = false;
   let queuedX = 0, expires = 0, landing = 0, replay = 0;
   const thrown = new Set<number>();
   const keys = arrows(game.jar);
@@ -22,7 +23,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   function aim(at: number) {
     const limit = .5 - RADIUS[game.state.phase === "falling" ? game.state.next : game.state.holds];
     x = Math.max(-limit, Math.min(limit, at));
-    game.aim(x);
+    if (!brim) game.aim(x);
   }
   function move(e: PointerEvent) {
     const at = picture.jarX(e.clientX);
@@ -32,13 +33,13 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   }
   function drop() {
     if (landing > 1e-9 || replay > 1e-9) return;
-    if (game.state.phase === "falling") {
+    if (brim || game.state.phase === "falling") {
       queuedX = x;
       expires = performance.now() + 600;
     } else game.drop();
   }
   function ready() {
-    if (!expires || game.state.phase !== "ready") return;
+    if (brim || !expires || game.state.phase !== "ready") return;
     if (performance.now() < expires && !game.state.floats) {
       // Hovering after a tap must not move the promised drop.
       game.aim(queuedX);
@@ -84,7 +85,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   function float() {
     if (!game.state.hasStar || paused()) return;
     game.float?.();
-    if (game.state.floats) cancel();
+    if (brim || game.state.floats) cancel();
   }
   canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
   canvas.oncontextmenu = e => e.preventDefault();
@@ -191,6 +192,11 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
   });
   return {
     cancel, float, ready,
+    get holding() { return brim; },
+    hold(on: boolean) {
+      brim = on;
+      if (!on) game.aim(x);
+    },
     get hover() { return hover; },
     get queued() { return expires > 0 && performance.now() < expires; },
     hit(a: number, b: number) { return thrown.has(j.id[a]) || thrown.has(j.id[b]); },
@@ -200,6 +206,7 @@ export function hand(canvas: HTMLCanvasElement, game: Game, picture: Pick<Pictur
       landing = .4;
     },
     reset(delay = 0) {
+      brim = false;
       cancel();
       thrown.clear();
       landing = x = 0;

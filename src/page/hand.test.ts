@@ -265,3 +265,40 @@ it("lets the first jelly move during replay but ignores a second tap on Again", 
   tick(.7);
   expect(drops).toEqual([.125]);
 });
+
+it("keeps the hand still and releases only the last promised drop after a burst", () => {
+  const { canvas, game, controls, finger, drops, tap, tick } = taps();
+  const aim = vi.spyOn(game, "aim");
+  controls.hold(true);
+  tap(300);
+  tick(.1);
+  tap(250);
+  canvas.onpointermove!({ ...finger, pointerType: "mouse" });
+  tick(.15);
+  expect(aim).not.toHaveBeenCalled();
+  expect(game.state.drops).toBe(0);
+  expect(controls.queued).toBe(true);
+  controls.hold(false);
+  controls.ready();
+  tick(.01);
+  tick(.5);
+  expect(drops).toEqual([-.25]);
+  expect(controls.queued).toBe(false);
+});
+
+it("cancels a drop under a panel without ending the breath, and clears both on restart", () => {
+  const { controls, tap, tick, drops } = taps();
+  controls.hold(true);
+  tap(325);
+  controls.cancel();
+  expect(controls.holding).toBe(true);
+  controls.hold(false);
+  controls.ready();
+  tick(.2);
+  controls.hold(true);
+  tap(300);
+  controls.reset();
+  tap(250);
+  tick(.1);
+  expect(drops).toEqual([-.25]);
+});

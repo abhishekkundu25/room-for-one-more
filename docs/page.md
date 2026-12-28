@@ -71,3 +71,9 @@ The shelf button opens the album. A sleeping shadow stays unnamed until the play
 Selecting a portrait pauses the game and reuses the canvas for one jelly. Its own jar handles fingertip pressure. The face follows its own clock. Press, drag or use Space on the focused portrait. Album returns focus to the selected jelly. Escape, the close button or a tap outside returns to the game.
 
 Run `node scripts/page-album.mjs` against the same preview as the loading check. It opens the album while a match is falling and checks the score after play resumes. A second run with every discovery in the save checks all thirteen portraits and four phone layouts. Use `node scripts/page-art.mjs --strip` to update only the small pictures.
+
+## Cloudburst
+
+The rules send the one-time lesson, the quarter-second pause, the gain and the word. During the pause the hand stays still. A tap or Space reserves one drop at the chosen spot. A later tap replaces it. A star pressed in that interval starts a float after the burst and takes priority over the drop. The page keeps drawing at full speed through the pause and payout. With reduced motion the sum fades in place.
+
+Run `node scripts/page-burst.mjs` against the page preview on port 5740. It writes `.builds/04/ripe.json`, a save with Cloud Nine at eleven drops, and checks a separate save at eight. In each browser it plays through the burst, queues two taps, checks the single drop and the score, and continues to the spill and restart. A second pass presses the star with reduced motion. The numbered pictures are milliseconds from the burst, with the page animations and jar advanced together in 50 ms steps.
