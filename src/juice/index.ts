@@ -6,6 +6,7 @@ const ceiling = 1.64,
   stride = cells + 2,
   rows = Math.ceil(ceiling * cells);
 const firstWet = 7;
+const rainbow = [5, 2, 4, 1, 3, 5];
 export function splashes(event: GameEvent, floating = false) {
   if (event.kind === "merge") return event.of >= firstWet || event.guest === 2;
   return event.kind === "score" && !floating && event.chain === 4 && event.of < firstWet;
@@ -19,6 +20,7 @@ export const makeJuice: MakeJuice = (seed) => {
     vy = field(),
     radius = field(),
     life = field(),
+    front = new Uint8Array(cap),
     kind = new Int8Array(cap);
   const heads = new Int16Array(stride * (rows + 2)),
     next = new Int16Array(cap);
@@ -68,8 +70,55 @@ export const makeJuice: MakeJuice = (seed) => {
           vx[i] = dx * kick - dy * twist;
           vy[i] = dy * kick + dx * twist + 0.38 + 0.33 * t;
           radius[i] = mist ? 0.004 + 0.003 * random() : 0.01 + 0.004 * random() - 0.0015 * t;
+          front[i] = 0;
           kind[i] = of;
           life[i] = 4.1 + random() * 0.8;
+        }
+      }
+    }
+  }
+  // A fifth goes into the pile from all around the skin. Six fans rise in front of it.
+  function drench(j: Jellies, slot: number, cx: number, cy: number) {
+    const start = slot * 2 * RING;
+    let right = 0;
+    for (let k = 1; k < RING; k++)
+      if (j.ring[start + 2 * k] > j.ring[start + 2 * right]) right = k;
+    end = cap;
+    for (let fan = 0; fan < 6; fan++) {
+      const lane = fan < 3 ? 5 - fan * 2 : 2 * (fan - 3);
+      const crest = (fan < 3 ? 0.98 : 0.73) + random() * 0.17;
+      const lean = (random() - 0.5) * 0.29;
+      const fingers = 3 + Math.floor(random() * 3);
+      const base = right + 4 * fan;
+      for (let col = -1; col < fingers; col++) {
+        const across = col / (fingers - 1) - 0.5;
+        const tip = crest + 0.22 * across * across + random() * 0.13;
+        const width = 0.011 + random() * 0.004;
+        const reach = 0.35 + random() * 0.26;
+        const bend = 0.15 * across + 0.08 * (random() - 0.5);
+        const first = col < 0 ? 0 : 20 + Math.floor((80 * col) / fingers);
+        const last = col < 0 ? 20 : 20 + Math.floor((80 * (col + 1)) / fingers);
+        for (let n = first; n < last; n++) {
+          const i = fan * 100 + n,
+            t = (n - first + random()) / (last - first);
+          const arc = base + (col < 0 ? 4 * t : 2 + across * 1.3 + (random() - 0.5) * 0.22);
+          const edge = Math.floor(arc);
+          const p = start + 2 * (edge % RING),
+            q = start + 2 * ((edge + 1) % RING);
+          const u = arc - edge,
+            dx = j.ring[p] * (1 - u) + j.ring[q] * u - cx,
+            dy = j.ring[p + 1] * (1 - u) + j.ring[q + 1] * u - cy;
+          const distance = col < 0 ? 1 : 0.36 + 0.64 * t;
+          x[i] = cx + dx * distance;
+          y[i] = cy + dy * distance;
+          front[i] = col < 0 ? 0 : 1;
+          const target = (lane - 2.5) * 0.18 + (fan < 3 ? -1 : 1) * bend * t * t + lean * (1 - t) ** 2;
+          const height = tip - reach * (1 - t) - y[i];
+          vx[i] = front[i] ? (target - x[i]) * 2.5 : dx * 5;
+          vy[i] = front[i] ? Math.sqrt(9.3 * Math.max(0.02, height)) : dy * 5 + 0.8;
+          radius[i] = width + 0.003 * random() + 0.004 * (1 - t) ** 3;
+          kind[i] = rainbow[(lane + (across > 0 ? 1 : 0)) % rainbow.length];
+          life[i] = 5.2 + 0.65 * random();
         }
       }
     }
@@ -79,7 +128,7 @@ export const makeJuice: MakeJuice = (seed) => {
     const dx = x[k] - x[i],
       dy = y[k] - y[i],
       sq = dx * dx + dy * dy;
-    if (sq >= 0.029 * 0.029) return;
+    if (sq >= 0.029 * 0.029 || front[i] !== front[k]) return;
     const d = Math.sqrt(sq) || 1e-6,
       rest = 0.66 * (radius[i] + radius[k]);
     const stretch = d - rest;
@@ -149,7 +198,8 @@ export const makeJuice: MakeJuice = (seed) => {
       top = Math.min(rows - 1, Math.floor((t + 0.02) * cells));
     for (let row = bottom; row <= top; row++)
       for (let col = left; col <= right; col++)
-        for (let i = heads[(row + 1) * stride + col + 1]; i >= 0; i = next[i]) wet(j, k, i, floats);
+        for (let i = heads[(row + 1) * stride + col + 1]; i >= 0; i = next[i])
+          if (!front[i]) wet(j, k, i, floats);
   }
 
   function flow(j: Jellies, floats: boolean) {
@@ -167,8 +217,15 @@ export const makeJuice: MakeJuice = (seed) => {
     }
     heads.fill(-1);
     for (let i = 0; i < end; i++) {
-      vx[i] *= floats ? 0.966 : 0.99;
-      vy[i] = floats ? vy[i] * 0.966 : vy[i] * 0.99 - 0.057;
+      if (front[i] && !floats) {
+        // The thin film clings on the way down. As it gathers into thicker rivulets it runs faster.
+        const drag = vy[i] > 0 ? 0.99 : Math.min(0.93, 0.35 + 28 * radius[i] + 0.2 * Math.max(0, 3.5 - life[i]));
+        vx[i] *= vy[i] > 0 ? 0.97 : 0.84;
+        vy[i] = vy[i] * drag - 0.057;
+      } else {
+        vx[i] *= floats ? 0.966 : 0.99;
+        vy[i] = floats ? vy[i] * 0.966 : vy[i] * 0.99 - 0.057;
+      }
       x[i] = Math.max(-0.499, Math.min(0.499, x[i] + vx[i] / 60));
       y[i] = Math.max(0.001, Math.min(ceiling - 0.001, y[i] + vy[i] / 60));
       const cell = (1 + Math.floor(y[i] * cells)) * stride + 1 + Math.floor((x[i] + 0.5) * cells);
@@ -198,7 +255,8 @@ export const makeJuice: MakeJuice = (seed) => {
         vy[i] *= -0.22;
       }
       life[i] -= 1 / 60;
-      if (life[i] < 1) radius[i] *= 0.94;
+      if (front[i] && y[i] < 0.095 && life[i] > 0.62) radius[i] += (0.021 - radius[i]) * 0.12;
+      if (life[i] < (front[i] ? 0.62 : 1)) radius[i] *= 0.94;
       if (life[i] <= 0) {
         end--;
         x[i] = x[end];
@@ -206,6 +264,7 @@ export const makeJuice: MakeJuice = (seed) => {
         vx[i] = vx[end];
         vy[i] = vy[end];
         kind[i] = kind[end];
+        front[i] = front[end];
         radius[i] = radius[end];
         life[i] = life[end];
         i--;
@@ -222,30 +281,14 @@ export const makeJuice: MakeJuice = (seed) => {
     vy,
     radius,
     kind,
+    front,
     clear() {
       end = old = ticks = 0;
       state = seed;
       airborne = floating = poured = false;
     },
     hear(event, j) {
-      if (event.kind === "burst") {
-        const start = event.slot * 2 * RING;
-        end = cap;
-        for (let i = 0; i < cap; i++) {
-          const edge = Math.floor(i / 25);
-          const p = start + 2 * edge, q = start + 2 * ((edge + 1) % RING);
-          const u = (i % 5) / 5, t = Math.floor(i % 25 / 5) / 4;
-          const dx = j.ring[p] * (1 - u) + j.ring[q] * u - event.x;
-          const dy = j.ring[p + 1] * (1 - u) + j.ring[q + 1] * u - event.y;
-          x[i] = event.x + dx * (0.7 + 0.3 * t);
-          y[i] = event.y + dy * (0.7 + 0.3 * t);
-          vx[i] = dx * (2 + 4 * t);
-          vy[i] = dy * (2 + 4 * t) + 1;
-          radius[i] = 0.011 + 0.003 * random();
-          kind[i] = edge % 6;
-          life[i] = 5 + 0.8 * random();
-        }
-      }
+      if (event.kind === "burst") drench(j, event.slot, event.x, event.y);
       if (event.kind === "float") floating = event.on;
       if (event.kind === "melt") {
         const { a, b } = event;
