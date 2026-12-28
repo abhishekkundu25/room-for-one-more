@@ -48,7 +48,7 @@ The score event gives the plain price and the combined multiplier. Any remaining
 - The first six draws use kinds 1 and 2. After that each of the first five kinds has a 20% chance. From drops 80 through 136 the odds gradually move to 10%, 11%, 14%, 27%, 38%. Today uses the player's local date and keeps the order across midnight on reload.
 - The first game has no guests. After that one arrives every 15 to 20 drops, waiting longer if a guest remains. Wild upgrades the first eligible neighbour. Gold lasts through the next eight drops. The ninth makes it ordinary. Each guest gets a short lesson the first time it reaches the hand.
 - Every feat counts as soon as it happens. Only the visible goal earns an announcement. When all 24 are complete, the next goal alternates between beating the longest chain and beating the most merges in one float. Older saves recover what the shelf, completed goals and current game can establish. They cannot recover personal records that were never stored.
-- The game saves at drops, refills, merges, settling, the first grab and each second of a float. Reloading resumes from the latest checkpoint, including the guest, remaining float, points earned in it and safe fall.
+- The game saves at once at a drop, a star, a spill and the end. Everything else gathers for up to two seconds, and `save()` writes it when a panel opens or the page is hidden or closed. Reloading resumes from the latest checkpoint, including the guest, remaining float, points earned in it and safe fall.
 
 ## Repeat the comparison
 

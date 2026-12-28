@@ -6,7 +6,7 @@ A tap or Space while a jelly falls reserves the next drop at that spot for up to
 
 Next uses the jar’s scale where it fits. On portrait phones the title gives way to a larger preview after the first drop. On tighter screens all five diameters shrink in the same proportion. A tap on Again starts the new game immediately. For 0.35 seconds you can aim but a second tap cannot drop the first jelly. The old pile falls away during this time unless reduced motion is on. Only the new game sees input and scores.
 
-The opening goal wraps between sentences on a narrow phone. The first score retires it. A discovery lasts one second and waits its turn if two arrive together. The game keeps going. Opening a drawer pauses play. A hidden tab cancels the frame request and starts again without counting the hidden time.
+The opening goal wraps between sentences on a narrow phone. The first score retires it. A discovery lasts one second and waits its turn if two arrive together. The game keeps going. Opening a drawer pauses play and stops the drawing. Any touch or key shows in the next frame, even when the jar is calm. A hidden tab cancels the frame request and starts again without counting the hidden time.
 
 Only the rules decide when play is over. The page keeps stepping after the spill and after the result. The result shows the kinds in order, outlines the largest of this game and darkens those never made. On wide screens the camera can leave less space on one side, so the page measures the glass before placing the result. Save picture draws the current jar again before copying its pixels, since WebGL can discard them after a frame. Only Share can invoke the system share sheet.
 
@@ -53,7 +53,7 @@ Run the two browser checks for the star against the build above with `node scrip
 
 ## Waking up
 
-The sleeping glass and the delayed hint are in the HTML. Light counts completed work, with one step each for the code and styles, sound setup, decoded portraits and first drawn frame, and ten for graphics preparation. These are milestones, not a time estimate. On the first visit the hop ends with the pixels and position of the real hand. Input or resizing ends it early. Repeat visits, restored games and reduced motion skip the hop.
+The sleeping glass and the delayed hint are in the HTML. Light counts completed work, with one step each for the code and styles, sound setup, decoded portraits and first drawn frame, and ten for graphics preparation. These are milestones, not a time estimate. The browser learns of the code, the styles and the portraits from the head of the page. The sound opens while the graphics compile, and the letters for praise are cut afterwards, one at a time. On the first visit the hop ends with the pixels and position of the real hand. Input or resizing ends it early. Repeat visits, restored games and reduced motion skip the hop.
 
 For the slow start and recovery checks, use the following build and preview, then run `node scripts/page-load.mjs` in another shell.
 

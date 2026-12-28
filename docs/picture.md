@@ -10,7 +10,15 @@ Return the body colour with inclusions, before eyes and highlights. Both colours
 
 ## Preparing the first frame
 
-Before play, await `picture.prepare?.(told)`. The first eight tenths count completed shader programs. Three starts all eight with `compileAsync` and uses `KHR_parallel_shader_compile` when available. The ninth tenth is the submission of a 96 × 160 offscreen frame with a great merge, Float, liquid and glass beads. The last tenth waits for the GPU to return a pixel. The page can resize the canvas during preparation.
+Before play, await `picture.prepare?.(told)`. The first eight tenths count completed shader programs. All eight start to compile as soon as the picture is made, side by side where `KHR_parallel_shader_compile` is available. The ninth tenth is the submission of a 96 × 160 offscreen frame with a great merge, Float, liquid and glass beads. The last tenth waits until the GPU has finished it. The page can resize the canvas during preparation.
+
+## Drawing less
+
+`calm` says that no skin moved and no face acted in the last 0.15 seconds, and that no effect runs. The page then draws 30 pictures a second, or 15 after the end. The jar's soft light and the rows of the bodies are only sent again when they have changed.
+
+The room and the back glass skip what does not show at a pixel. The front pane is a rectangle around the glass, widened for the aiming arc, the spark and the bands, and the whole screen for a wave, an impact or the secret. A new effect in `glass.glsl` has to fit `fitPane` in `stage.ts`.
+
+`src/picture/gl.ts` is all there is between the shaders and WebGL 2. Each texture has a unit for itself and shaders find it by its name. Bind the next target before sending rows, and send buffers whole. Doing either differently made the graphics chip take twice as long between two pictures without a pause. After a lost context everything is made again from memory.
 
 ## Faces and album
 
@@ -27,7 +35,7 @@ Call `portrait(dt, jellies, faces, x, y, r)` with one jelly in slot zero. All th
 1. One instanced pass into two 384-square buffers gives a soft light field and sharper silhouettes for refraction. Both use the same ring spline as the body. A sample above each body estimates how much the pile shades it. The silhouette across its edge supplies a neighbour's colour.
 2. When there is juice, add the mass and colour of up to 600 drops to a 640 × 1088 texture. It reaches 1.7 jar widths above the foot. Fast drops stretch along the flow, slow ones spread against the floor and walls. Above the rim each drop thins and fades before reaching the sides or top of the field. The texture uses half floats when supported and bytes otherwise.
 3. Draw the room, table and back glass. In Float, shade the clouds at a quarter of each screen dimension and draw the stars at full resolution. Two heights in the light field feed the pool on the stone. Tilt and stretch from the ring move both the pool and the light inside the jelly.
-4. One instanced mesh draws every body. A row of float texels holds each ring and its appearance. A cubic B-spline through 24 controls defines a dome with 96 meridians and 12 bands. Under pressure its depth increases. A rib's contribution to curvature grows with the square of its frequency, so its silhouette amplitude falls accordingly. The tangent steers the reflection. The same mesh, program and texture count serve every Look. Interior styles branch, so their individual operations can differ.
+4. One instanced mesh draws every body. A row of float texels holds each ring and its appearance. A cubic B-spline through 24 controls defines a dome of nine rings, with 24 points in the middle and 96 at the edge. Under pressure its depth increases. A rib's contribution to curvature grows with the square of its frequency, so its silhouette amplitude falls accordingly. The tangent steers the reflection. The same mesh, program and texture count serve every Look. Interior styles branch, so their individual operations can differ.
 5. Shade the liquid after the bodies. The slope of the combined mass gives a single curved reflection where streams meet. The film thins over a jelly so its face stays visible.
 6. Draw the foreground reflections, front lip, aiming glow and the secret. A point of light carries each increase in charge to the rim. A merge of kind 7 or higher sends a ring of colour through the pile.
 7. The juice solver and the beads on the front glass share `splashes`. Large pairs (kind 7 and up), Gold and the fourth merge in a chain outside Float can splash. A Gold merge that also qualifies by chain gets a single spray. Landings stay dry.
@@ -52,7 +60,7 @@ The first two build the picture fixture. They check the aim round trip and frami
 
 The same 22 bodies after 70 drops appear in `high.png` at density 2 and `low.png` at density 1. The glass and small highlights lose sharpness at density 1. The two images use the same geometry, light fields and effects. The largest shader passed to WebGL measured 16,037 characters and the largest linked program used three samplers. The vertex shader reads the body data with texelFetch. There is no shadow map, textureLod or uniform block. Windows hardware was unavailable.
 
-At 1440 × 900 with density 2, the Chromium GPU timer gave 3.678 ms per frame at the median and 3.740 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 3.56 ms per frame. Resolution starts at device density up to 5.2 million pixels. Nine intervals over 25 ms in 90 frames lower density by a quarter down to 1. A resize re-evaluates it.
+At 1440 × 900 with density 2, the Chromium GPU timer gave 3.678 ms per frame at the median and 3.740 ms in the slowest batch on this Mac. Each of the 11 batches drew 16 frames of Float with 60 stationary bodies, both grips, 600 drops and a kind 7 merge at the start of each batch. This measures rendering alone. WebKit exposed no GPU timer. Its median elapsed time including one readback per batch was 3.56 ms per frame. Resolution starts at device density up to 5.2 million pixels, on touch devices at no more than 2. See `src/picture/pace.ts` for how it follows the speed of the device.
 
 To isolate the cost of the expressions, two builds in the same Chromium page alternated the body code from 78c6fb7 and the new code. Across 11 pairs of 16 frames with all 60 faces acting, the median paired increase was 0.071 ms of GPU time. With three acting it was 0.024 ms. Packing the 60 bodies took 0.013 to 0.014 ms per update in both builds, measured in 11 batches of 400. These numbers exclude character direction and simulation.
 

@@ -24,6 +24,7 @@ try {
       let bytes = 0;
       cdp.on("Network.loadingFinished", e => { bytes += e.encodedDataLength; });
       await cdp.send("Network.enable");
+      await cdp.send("Performance.enable");
       if (slow) {
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
         await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 7.5e5 / 8 });
@@ -45,12 +46,14 @@ try {
       const shown = await (await page.waitForFunction(() => window.shown)).jsonValue();
       const paint = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime);
       await page.waitForTimeout(300);
-      if (round >= 0) all[build].push([shown, paint, bytes]);
+      await cdp.send("HeapProfiler.collectGarbage");
+      const { metrics } = await cdp.send("Performance.getMetrics");
+      if (round >= 0) all[build].push([shown, paint, bytes, metrics.find(m => m.name === "JSHeapUsedSize").value]);
       await context.close();
     }
     for (const build of [old, now]) {
-      const [shown, paint, bytes] = [0, 1, 2].map(k => middle(all[build].map(r => r[k])));
-      console.log(name.padEnd(40), build.padEnd(8), "first picture", shown.toFixed(0), "ms, sleeping glass", paint?.toFixed(0), "ms, loaded", (bytes / 1000).toFixed(0), "kB");
+      const [shown, paint, bytes, heap] = [0, 1, 2, 3].map(k => middle(all[build].map(r => r[k])));
+      console.log(name.padEnd(40), build.padEnd(8), "first picture", shown.toFixed(0), "ms, sleeping glass", paint?.toFixed(0), "ms, loaded", (bytes / 1000).toFixed(0), "kB, script memory", (heap / 1e6).toFixed(1), "MB");
     }
     console.log("  difference, middle of pairs", middle(all[old].map((r, i) => all[now][i][0] - r[0])).toFixed(0), "ms");
   }

@@ -10,7 +10,7 @@ import { serve } from "./perf-serve.mjs";
 const [old, now, ...rest] = process.argv.slice(2);
 const option = (name, usual) => rest.find(a => a.startsWith(name + "="))?.split("=")[1] ?? usual;
 const rounds = Number(option("rounds", 5)), hz = Number(option("hz", 60)), slow = Number(option("slow", 1)), seconds = Number(option("seconds", 5));
-const shape = option("size", "phone") === "desk" ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 };
+const shape = option("size", "phone") === "desk" ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true };
 // `only=star` waits with a star in the corner. Seconds of each in one minute: thinking, dropping, a float, the end, a panel.
 const minute = { calm: 22, drops: 20, float: 6, end: 8, panel: 4 };
 const only = option("only")?.split(",") ?? Object.keys(minute);
@@ -50,6 +50,7 @@ function saves() {
 
 function instruments(hz) {
   window.drawn = 0;
+  window.longest = 0;
   window.graphics = 0;
   window.pending = [];
   let gl, timer;
@@ -91,8 +92,12 @@ function instruments(hz) {
     const query = timer && gl.createQuery();
     drew = false;
     if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+    const start = performance.now();
     try { f(time); }
-    finally { if (query) gl.endQuery(timer.TIME_ELAPSED_EXT); }
+    finally {
+      window.longest = Math.max(window.longest, performance.now() - start);
+      if (query) gl.endQuery(timer.TIME_ELAPSED_EXT);
+    }
     if (drew) {
       window.drawn++;
       if (query) pending.push(query);
@@ -154,10 +159,10 @@ async function scene(build, name) {
     const { metrics } = await cdp.send("Performance.getMetrics");
     const page_ = await page.evaluate(() => [drawn, graphics]);
     return { drawn: page_[0], graphics: page_[1], main: metrics.find(m => m.name === "TaskDuration").value * 1000,
-      style: metrics.filter(m => m.name === "LayoutDuration" || m.name === "RecalcStyleDuration").reduce((sum, m) => sum + m.value * 1000, 0),
       processor: all.processInfo.reduce((sum, p) => sum + p.cpuTime * 1000, 0), at: performance.now() };
   };
   const before = await read();
+  await page.evaluate(() => { longest = 0; });
   const end = before.at + seconds * 1000;
   let seed = 5;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -177,8 +182,9 @@ async function scene(build, name) {
     } else await wait(Math.min(250, Math.max(0, end - performance.now())));
   }
   const after = await read(), span = (after.at - before.at) / 1000;
+  const longest = await page.evaluate(() => longest);
   await context.close();
-  return Object.fromEntries(["drawn", "graphics", "main", "style", "processor"].map(key => [key, (after[key] - before[key]) / span]));
+  return { ...Object.fromEntries(["drawn", "graphics", "main", "processor"].map(key => [key, (after[key] - before[key]) / span])), longest };
 }
 
 try {
@@ -189,16 +195,16 @@ try {
     }
   }
   const total = { [old]: {}, [now]: {} };
-  console.log(`${hz} Hz, processor ${slow}x slower, ${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, middle of ${rounds}; milliseconds in a second`);
+  console.log(`${hz} Hz, processor ${slow}x slower, ${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, middle of ${rounds}; milliseconds in a second, and the longest single one`);
   for (const name of only) for (const build of [old, now]) {
     const row = {};
-    for (const key of ["drawn", "graphics", "main", "style", "processor"]) {
+    for (const key of ["drawn", "graphics", "main", "processor", "longest"]) {
       row[key] = middle(all[name][build].map(r => r[key]));
       total[build][key] = (total[build][key] ?? 0) + row[key] * minute[name];
     }
     console.log(name.padEnd(6), build.padEnd(8), Object.entries(row).map(([key, value]) => key + " " + value.toFixed(1).padStart(6)).join("   "));
   }
-  if (only.length === 5) for (const key of ["drawn", "graphics", "main", "style", "processor"]) {
+  if (only.length === 5) for (const key of ["drawn", "graphics", "main", "processor"]) {
     const a = total[old][key], b = total[now][key];
     console.log("minute", key.padEnd(10), a.toFixed(0).padStart(7), "->", b.toFixed(0).padStart(7), `(${(100 * (b / a - 1)).toFixed(0)} %)`);
   }
